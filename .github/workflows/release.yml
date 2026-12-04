@@ -62,7 +62,7 @@ jobs:
           releaseBody: "Consulte o CHANGELOG.md e as notas da versão neste repositório."
           releaseDraft: true
           prerelease: false
-          uploadUpdaterJson: true
+          includeUpdaterJson: true
           updaterJsonPreferNsis: true
           args: --bundles nsis,msi
 
@@ -126,3 +126,22 @@ jobs:
           } else {
             Write-Host "Sem $notes; mantendo o texto padrão da release."
           }
+
+      - name: Patch updater notes in latest.json
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $notesPath = "docs/releases/$tag.md"
+          if (-not (Test-Path $notesPath)) {
+            Write-Host "Sem $notesPath; mantendo notes padrão no latest.json."
+            exit 0
+          }
+          New-Item -ItemType Directory -Force -Path "updater" | Out-Null
+          gh release download $tag -p latest.json --dir updater --clobber
+          $json = Get-Content "updater/latest.json" -Raw | ConvertFrom-Json
+          $json.notes = (Get-Content $notesPath -Raw)
+          $json | ConvertTo-Json -Depth 20 | Out-File "updater/latest.json" -Encoding utf8 -NoNewline
+          gh release upload $tag "updater/latest.json" --clobber
+          Write-Host "latest.json atualizado com as notas de $notesPath"
