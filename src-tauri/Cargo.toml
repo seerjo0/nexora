@@ -1,0 +1,56 @@
+[package]
+name = "nexora"
+version = "5.0.0"
+description = "Nexora - hub multichat modular para Windows (WhatsApp + Telegram), fork do ZapZap, reescrito em Rust + Tauri 2"
+authors = ["Nexora contributors"]
+edition = "2021"
+rust-version = "1.92"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/seerjo0/Nexora"
+publish = false
+
+[lib]
+name = "nexora_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png", "unstable", "devtools"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+anyhow = "1"
+url = "2"
+base64 = "0.22"
+
+# Plugins Tauri 2
+tauri-plugin-notification = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-deep-link = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-process = "2"
+
+# Registro do AppUserModelID (toasts nativos do Windows em app não empacotado)
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+notify-rust = "4"
+# ShellExecuteW direto no processo → o navegador abre em primeiro plano.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+# Nexora 5.0.0 — performance máxima (Rust + Tauri 2)
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,3411 @@
+// =============================================================================
+// Nexora 5.0.0 — hub multichat modular para Windows (WhatsApp + Telegram)
+//
+// Reescrita completa em **Rust + Tauri 2** (era Python + PyQt6 + QtWebEngine),
+// mantendo a funcionalidade do fork ZapZazp/ZapZap com melhor desempenho:
+//
+//   • contas de **múltiplos serviços** (WhatsApp Web e Telegram Web) com
+//     **WebView2 isolado por conta** (perfil próprio, cookies/storage/cache
+//     independentes) em %LOCALAPPDATA%\com.nexora.app\profiles\<id>
+//   • arquitetura modular: `Service` descreve URL, hosts permitidos, prefixo de
+//     janela, cor padrão e capacidades de cada mensageiro
+//   • instância única + repasse de argumentos/deep-links
+//     `nexora://`, `whatsapp://`, `tg://` e `https://t.me/*`
+//   • notificações nativas Windows (tauri-plugin-notification) + badge de não-lidas
+//   • bandeja do sistema com badge/menu + fechar→bandeja
+//   • tema claro/escuro/auto + **accent color** + fonte + densidade + **CSS/JS customizado**
+//     global e por conta + CSS extra (`custom_css_app`, ex-QSS) + tema escuro do WA
+//   • downloads (pasta padrão do Windows / "Salvar como"), CSS/JS por conta, atalhos
+//   • autostart no logon (HKCU Run, tauri-plugin-autostart), estado da janela
+//   • persistência JSON em %APPDATA%\com.nexora.app, dados em %LOCALAPPDATA%\com.nexora.app
+//   • protocolos `nexora://` + `whatsapp://` + `tg://`, AppUserModelID `com.nexora.app`
+// =============================================================================
+
+use std::fs;
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
+
+use serde::{Deserialize, Serialize};
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Emitter, Manager, State, WebviewUrl, WindowEvent,
+};
+#[cfg(not(windows))]
+use tauri_plugin_notification::NotificationExt;
+
+// --------------------------------------------------------------- diagnóstico
+/// Log simples em `%APPDATA%\com.nexora.app\logs\nexora.log` para depurar em campo.
+static LOG_LOCK: Mutex<()> = Mutex::new(());
+fn log_line(app: &AppHandle, msg: &str) {
+    let dir = app_data_dir(app).join("logs");
+    let _g = LOG_LOCK.lock();
+    if fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    if let Ok(mut f) = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("nexora.log"))
+    {
+        let _ = writeln!(f, "[{}] {}", APP_NAME, msg);
+    }
+}
+
+// ----------------------------------------------------------------- constantes
+pub const APP_NAME: &str = "Nexora";
+pub const APP_ID: &str = "com.nexora.app";
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const WHATSAPP_URL: &str = "https://web.whatsapp.com/";
+pub const TELEGRAM_URL: &str = "https://web.telegram.org/a/";
+pub const MAX_ACCOUNTS: usize = 8;
+
+pub const ACCOUNT_COLORS: [&str; 8] = [
+    "#21c063", "#00a8f3", "#ff8c00", "#e01b24", "#9141ac", "#13c2c2", "#d63384", "#6c757d",
+];
+
+// --------------------------------------------------------------- serviços
+/// Serviços de mensagem suportados. Cada serviço é uma pequena "receita" que o
+/// restante do app consulta em vez de assumir WhatsApp em todo lugar. Para
+/// adicionar um novo mensageiro, basta acrescentar uma variante e preencher os
+/// métodos abaixo (URL, hosts internos, prefixo de janela, cor e capacidades).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Service {
+    Whatsapp,
+    Telegram,
+}
+
+impl Default for Service {
+    fn default() -> Self {
+        Self::Whatsapp
+    }
+}
+
+impl Service {
+    pub const ALL: [Service; 2] = [Service::Whatsapp, Service::Telegram];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Service::Whatsapp => "whatsapp",
+            Service::Telegram => "telegram",
+        }
+    }
+
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Service::Whatsapp => "WhatsApp",
+            Service::Telegram => "Telegram",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        match id.trim().to_ascii_lowercase().as_str() {
+            "whatsapp" | "wa" => Some(Service::Whatsapp),
+            "telegram" | "tg" => Some(Service::Telegram),
+            _ => None,
+        }
+    }
+
+    pub fn url(self) -> &'static str {
+        match self {
+            Service::Whatsapp => WHATSAPP_URL,
+            Service::Telegram => TELEGRAM_URL,
+        }
+    }
+
+    /// Prefixo dos labels dos webviews filhos (`wa-<id>` / `tg-<id>`).
+    pub fn window_prefix(self) -> &'static str {
+        match self {
+            Service::Whatsapp => "wa",
+            Service::Telegram => "tg",
+        }
+    }
+
+    pub fn default_color(self) -> &'static str {
+        match self {
+            Service::Whatsapp => "#21c063",
+            Service::Telegram => "#229ED9",
+        }
+    }
+
+    /// Foto do próprio perfil capturada do DOM. O WhatsApp tem um shim dedicado;
+    /// no Telegram o usuário envia uma imagem (o layout do TWeb muda com frequência).
+    pub fn supports_avatar_capture(self) -> bool {
+        matches!(self, Service::Whatsapp)
+    }
+
+    /// Domínios que devem continuar DENTRO do webview da conta (navegação,
+    /// mídia, CDNs e links internos do próprio serviço).
+    pub fn allowed_hosts(self) -> &'static [&'static str] {
+        match self {
+            Service::Whatsapp => &[
+                "web.whatsapp.com",
+                "web.whatsapp.net",
+                "wa.me",
+                "whatsapp.com",
+                "webtp.whatsapp.net",
+                "static.whatsapp.net",
+                "mmg.whatsapp.net",
+                "mmg.fbna1.com",
+                "lookaside.fbsbx.com",
+                "scontent.whatsapp.net",
+                "static.mmast.whatsapp.net",
+                "i.wa.cdn.whatsapp.net",
+            ],
+            Service::Telegram => &[
+                "web.telegram.org",
+                "telegram.org",
+                "t.me",
+                "telegram.me",
+                "telegram.dog",
+                "telesco.pe",
+                "cdn-telegram.org",
+                "telegram-cdn.org",
+            ],
+        }
+    }
+
+    /// Domínios usados pelo shim JS para não interceptar navegação interna.
+    pub fn internal_domains(self) -> &'static [&'static str] {
+        match self {
+            Service::Whatsapp => &["whatsapp.com", "whatsapp.net", "wa.me"],
+            Service::Telegram => &[
+                "telegram.org",
+                "telegram.me",
+                "telegram.dog",
+                "t.me",
+                "telesco.pe",
+                "cdn-telegram.org",
+                "telegram-cdn.org",
+            ],
+        }
+    }
+
+    pub fn is_allowed_url(self, raw: &str) -> bool {
+        let s = raw.trim();
+        let lower = s.to_ascii_lowercase();
+        // Navegações internas do Chromium (blob de mídia, about:blank, data: etc.)
+        if lower.starts_with("about:")
+            || lower.starts_with("blob:")
+            || lower.starts_with("data:")
+            || lower.starts_with("devtools:")
+            || lower.starts_with("chrome-extension:")
+            || lower.starts_with("edge:")
+        {
+            return true;
+        }
+        if self == Service::Telegram && lower.starts_with("tg://") {
+            return true;
+        }
+        if self == Service::Whatsapp && lower.starts_with("whatsapp://") {
+            return true;
+        }
+        if lower.starts_with("nexora://") {
+            return true;
+        }
+        match url::Url::parse(s) {
+            Ok(u) => match u.host_str() {
+                Some(host) => {
+                    let host = host.to_ascii_lowercase();
+                    self.allowed_hosts()
+                        .iter()
+                        .any(|a| host == *a || host.ends_with(&format!(".{a}")))
+                }
+                None => false,
+            },
+            Err(_) => false,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------- tipos
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Account {
+    pub id: String,
+    pub name: String,
+    pub color: String,
+    /// Serviço de mensagem desta conta. Contas antigas (ou arquivos sem o campo)
+    /// caem em WhatsApp por compatibilidade.
+    #[serde(default)]
+    pub service: Service,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default = "default_true")]
+    pub notifications: bool,
+    #[serde(default)]
+    pub unread: u32,
+    #[serde(default = "default_zoom")]
+    pub zoom: f64,
+    #[serde(default)]
+    pub custom_css: String,
+    #[serde(default)]
+    pub custom_js: String,
+    /// Foto personalizada do perfil (data URL JPEG/PNG). Vazio = iniciais + cor.
+    #[serde(default)]
+    pub avatar: String,
+}
+
+fn default_true() -> bool {
+    true
+}
+fn default_zoom() -> f64 {
+    1.0
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct AccountsFile {
+    pub version: u32,
+    pub accounts: Vec<Account>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Settings {
+    // geral
+    #[serde(default)]
+    pub autostart: bool,
+    #[serde(default)]
+    pub start_minimized: bool,
+    #[serde(default = "default_true")]
+    pub close_to_tray: bool,
+    #[serde(default = "default_true")]
+    pub tray_enabled: bool,
+    #[serde(default)]
+    pub mute_all: bool,
+    // aparência
+    #[serde(default = "default_theme")]
+    pub theme: String, // "auto" | "light" | "dark"
+    #[serde(default = "default_accent")]
+    pub accent_color: String,
+    #[serde(default)]
+    pub compact: bool,
+    #[serde(default = "default_font_size")]
+    pub font_size: u32,
+    #[serde(default)]
+    pub font_family: String,
+    #[serde(default)]
+    pub custom_css_app: String, // CSS extra da nossa UI (ex-QSS)
+    #[serde(default)]
+    pub force_wa_dark: bool,
+    // WhatsApp customizado (global; por conta em Account)
+    #[serde(default)]
+    pub global_css: String,
+    #[serde(default)]
+    pub global_js: String,
+    // notificações
+    #[serde(default = "default_true")]
+    pub notifications_enabled: bool,
+    #[serde(default = "default_true")]
+    pub notifications_show_title: bool,
+    #[serde(default = "default_true")]
+    pub notifications_show_message: bool,
+    // downloads
+    #[serde(default)]
+    pub downloads_path: String,
+    #[serde(default)]
+    pub downloads_ask: bool,
+    #[serde(default)]
+    pub downloads_open_folder: bool,
+    // avançado
+    #[serde(default)]
+    pub devtools: bool,
+    // links e protocolos
+    #[serde(default = "default_true")]
+    pub links_whatsapp: bool,
+    #[serde(default = "default_true")]
+    pub links_telegram: bool,
+    // UI
+    #[serde(default)]
+    pub sidebar_collapsed: bool,
+}
+
+fn default_theme() -> String {
+    "auto".into()
+}
+fn default_accent() -> String {
+    "#21c063".into()
+}
+fn default_font_size() -> u32 {
+    9
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            autostart: false,
+            start_minimized: false,
+            close_to_tray: true,
+            tray_enabled: true,
+            mute_all: false,
+            theme: default_theme(),
+            accent_color: default_accent(),
+            compact: false,
+            font_size: default_font_size(),
+            font_family: String::new(),
+            custom_css_app: String::new(),
+            force_wa_dark: false,
+            global_css: String::new(),
+            global_js: String::new(),
+            notifications_enabled: true,
+            notifications_show_title: true,
+            notifications_show_message: true,
+            downloads_path: String::new(),
+            downloads_ask: false,
+            downloads_open_folder: false,
+            devtools: false,
+            links_whatsapp: true,
+            links_telegram: true,
+            sidebar_collapsed: false,
+        }
+    }
+}
+
+pub struct AppState {
+    accounts: Mutex<Vec<Account>>,
+    settings: Mutex<Settings>,
+    active_account: Mutex<String>,
+    /// false enquanto um modal (configurações / nova conta) está aberto —
+    /// webviews nativos tapariam o HTML do diálogo por cima.
+    webviews_visible: Mutex<bool>,
+    /// largura lógica da sidebar (muda ao colapsar) — usada no layout dos webviews.
+    sidebar_px: Mutex<f64>,
+    /// instante (epoch ms) da última notificação mostrada **por conta** — evita toast
+    /// duplicado quando o mesmo evento chega pelo shim JS e pelo título da página,
+    /// sem bloquear notificações simultâneas de contas diferentes.
+    last_notify_ms: Mutex<std::collections::HashMap<String, u128>>,
+    /// Anti-duplicidade de abertura de links (shim JS + `on_new_window`/`on_navigation`).
+    last_link_ms: Mutex<std::collections::HashMap<String, u128>>,
+    /// Deep link pendente por conta: se o webview ainda está carregando, a URL é
+    /// aplicada em `on_page_load`. Também funciona para contas recém-criadas.
+    pending_nav: Mutex<std::collections::HashMap<String, String>>,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self {
+            accounts: Mutex::new(Vec::new()),
+            settings: Mutex::new(Settings::default()),
+            active_account: Mutex::new(String::new()),
+            webviews_visible: Mutex::new(true),
+            sidebar_px: Mutex::new(SIDEBAR_EXPANDED),
+            last_notify_ms: Mutex::new(std::collections::HashMap::new()),
+            last_link_ms: Mutex::new(std::collections::HashMap::new()),
+            pending_nav: Mutex::new(std::collections::HashMap::new()),
+        }
+    }
+}
+
+// -------------------------------------------------------------------- caminhos
+fn app_data_dir(app: &AppHandle) -> PathBuf {
+    app.path()
+        .app_data_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
+}
+fn local_data_dir(app: &AppHandle) -> PathBuf {
+    // Windows: %LOCALAPPDATA%\com.nexora.app (Tauri app_local_data_dir); fallback app_data.
+    app.path()
+        .app_local_data_dir()
+        .unwrap_or_else(|_| app_data_dir(app))
+}
+fn profiles_dir(app: &AppHandle) -> PathBuf {
+    local_data_dir(app).join("profiles")
+}
+fn accounts_file(app: &AppHandle) -> PathBuf {
+    app_data_dir(app).join("accounts.json")
+}
+fn settings_file(app: &AppHandle) -> PathBuf {
+    app_data_dir(app).join("nexora-settings.json")
+}
+
+// ----------------------------------------------------------------- persistência
+fn load_json<T: serde::de::DeserializeOwned + Default>(path: &PathBuf) -> T {
+    match fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
+        Err(_) => T::default(),
+    }
+}
+
+fn save_json<T: Serialize>(path: &PathBuf, value: &T) {
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Ok(text) = serde_json::to_string_pretty(value) {
+        let tmp = path.with_extension("tmp");
+        if fs::write(&tmp, text).is_ok() {
+            let _ = fs::rename(&tmp, path);
+        }
+    }
+}
+
+fn load_accounts(app: &AppHandle) -> Vec<Account> {
+    let file: AccountsFile = load_json(&accounts_file(app));
+    file.accounts
+}
+fn save_accounts(app: &AppHandle, accounts: &[Account]) {
+    save_json(
+        &accounts_file(app),
+        &AccountsFile {
+            version: 1,
+            accounts: accounts.to_vec(),
+        },
+    );
+}
+fn load_settings(app: &AppHandle) -> Settings {
+    load_json(&settings_file(app))
+}
+fn save_settings(app: &AppHandle, settings: &Settings) {
+    save_json(&settings_file(app), settings);
+}
+
+// --------------------------------------------------------------- WebView por conta
+fn profile_dir(app: &AppHandle, id: &str) -> PathBuf {
+    profiles_dir(app).join(format!("nexora-{id}"))
+}
+
+/// Onde o WebView2 pode ter gravado o perfil nomeado de uma conta: no `data_directory`
+/// da própria conta e no diretório de dados local padrão (caso o ambiente seja
+/// compartilhado entre os webviews da mesma janela).
+fn profile_lookup_roots(app: &AppHandle) -> Vec<PathBuf> {
+    let mut v = vec![local_data_dir(app), profiles_dir(app)];
+    if let Some(parent) = local_data_dir(app).parent() {
+        v.push(parent.join(APP_ID));
+    }
+    v
+}
+
+fn account_window_label(service: Service, id: &str) -> String {
+    format!("{}-{id}", service.window_prefix())
+}
+
+fn is_account_window_label(label: &str) -> bool {
+    Service::ALL
+        .iter()
+        .any(|s| label.starts_with(&format!("{}-", s.window_prefix())))
+}
+
+/// Label do webview de uma conta, prefirindo o que já existe (o serviço pode ter
+/// mudado em um arquivo editado à mão). Cai para o serviço salvo ou WhatsApp.
+fn window_label_for_id(app: &AppHandle, id: &str) -> String {
+    for service in Service::ALL {
+        let label = account_window_label(service, id);
+        if app.get_webview(&label).is_some() {
+            return label;
+        }
+    }
+    let service = app
+        .state::<AppState>()
+        .accounts
+        .lock()
+        .ok()
+        .and_then(|accounts| accounts.iter().find(|a| a.id == id).map(|a| a.service))
+        .unwrap_or_default();
+    account_window_label(service, id)
+}
+
+/// **Tudo na MESMA janela do Nexora** (Etapa 10): em vez de janelas separadas por
+/// conta, cada conta vira um **webview filho embutido** na janela `main`, à direita
+/// da sidebar; troca de conta = mostrar/esconder o webview certo. Sessão WebView2
+/// continua **isolada por conta** (`data_directory`).
+const SIDEBAR_EXPANDED: f64 = 200.0;
+const SIDEBAR_COLLAPSED: f64 = 56.0;
+
+fn main_window(app: &AppHandle) -> Option<tauri::window::Window> {
+    app.get_window("main")
+}
+
+/// Área de conteúdo (à direita da sidebar) em **pixels físicos**, respeitando o
+/// DPI/scale do Windows. Retorna (x, y, w, h).
+fn content_bounds(app: &AppHandle) -> (f64, f64, f64, f64) {
+    let sidebar_logical = app
+        .state::<AppState>()
+        .sidebar_px
+        .lock()
+        .map(|v| *v)
+        .unwrap_or(SIDEBAR_EXPANDED);
+    if let Some(win) = main_window(app) {
+        let scale = win.scale_factor().unwrap_or(1.0);
+        if let Ok(phys) = win.inner_size() {
+            let sidebar = sidebar_logical * scale;
+            let w = (phys.width as f64 - sidebar).max(1.0);
+            let h = (phys.height as f64).max(1.0);
+            return (sidebar, 0.0, w, h);
+        }
+    }
+    (sidebar_logical, 0.0, 900.0, 700.0)
+}
+
+/// Posiciona todos os webviews de conta na área de conteúdo (à direita da sidebar)
+/// e mostra só o da conta ativa; esconde os demais. Chamado no start, resize,
+/// scale-change e troca de conta. Se um modal estiver aberto (`webviews_visible=false`),
+/// esconde TODOS (senão o webview nativo taparia o diálogo HTML por cima).
+fn layout_account_webviews(app: &AppHandle) {
+    let (x, y, w, h) = content_bounds(app);
+
+    let st = app.state::<AppState>();
+    let active = st.active_account.lock().unwrap().clone();
+    let active_label = if active.is_empty() {
+        String::new()
+    } else {
+        window_label_for_id(app, &active)
+    };
+    let visible = st.webviews_visible.lock().map(|v| *v).unwrap_or(true);
+
+    for (label, webview) in app.webviews() {
+        if !is_account_window_label(&label) {
+            continue;
+        }
+        // webviews nativos precisam de coordenadas FÍSICAS (com escala do SO)
+        let _ = webview.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
+            x: x.round() as i32,
+            y: y.round() as i32,
+        }));
+        let _ = webview.set_size(tauri::Size::Physical(tauri::PhysicalSize {
+            width: w.round() as u32,
+            height: h.round() as u32,
+        }));
+        if visible && label == active_label {
+            let _ = webview.show();
+        } else {
+            let _ = webview.hide();
+        }
+    }
+}
+
+/// Reposiciona/mostra os webviews SEM bloquear a thread chamadora: envia para a
+/// *main thread* (as APIs de webview só funcionam lá). Chamado de comandos (worker
+/// threads) e do `setup` diferido. Nunca chamar `add_child` da main thread!
+fn schedule_layout(app: &AppHandle) {
+    let app2 = app.clone();
+    let _ = app.run_on_main_thread(move || layout_account_webviews(&app2));
+}
+
+/// **Isolamento real de sessão por conta (WebView2):** além de `data_directory`,
+/// cada conta recebe um `profile_identifier` (16 bytes) único. No Windows o WebView2
+/// cria um **perfil por identificador** (cookies, IndexedDB, storage independentes),
+/// então duas contas nunca abrem a mesma sessão. Determinístico pelo id da conta.
+fn profile_ident(id: &str) -> [u8; 16] {
+    let mut bytes = [0u8; 16];
+    for (i, b) in id.bytes().take(16).enumerate() {
+        bytes[i] = b;
+    }
+    bytes
+}
+
+fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::Result<()> {
+    let service = account.service;
+    let label = account_window_label(service, &account.id);
+
+    // já existe nesta janela? apenas mostra/reposiciona.
+    if let Some(view) = app.get_webview(&label) {
+        let _ = view.show();
+        let _ = view.set_focus();
+        schedule_layout(app);
+        return Ok(());
+    }
+
+    // garante que é a conta ativa antes de reposicionar
+    {
+        let st = app.state::<AppState>();
+        *st.active_account.lock().unwrap() = account.id.clone();
+    }
+
+    let url = url::Url::parse(service.url()).expect("valid service url");
+    let data_dir = profile_dir(app, &account.id);
+    let _ = fs::create_dir_all(&data_dir);
+    let ident = profile_ident(&account.id);
+    let ident_hex: String = ident.iter().map(|b| format!("{b:02x}")).collect();
+    log_line(
+        app,
+        &format!("create webview label={} profile={}", label, ident_hex),
+    );
+
+    let settings = app.state::<AppState>().settings.lock().unwrap().clone();
+
+    let app_for_load = app.clone();
+    let id_for_load = account.id.clone();
+    let label_for_load = label.clone();
+
+    let mut builder = tauri::WebviewBuilder::new(&label, WebviewUrl::External(url))
+        .data_directory(data_dir)
+        // perfil WebView2 exclusivo → cookies/storage separados mesmo se o ambiente for compartilhado
+        .profile_identifier(profile_ident(&account.id))
+        // intercepta a Notification API ANTES dos scripts do serviço: assim os
+        // toasts nativos do Windows usam o remetente/mensagem reais.
+        .initialization_script(notify_shim_js(service))
+        // **arrastar-e-soltar arquivos no WhatsApp**: o Tauri por padrão instala um handler
+        // OLE que CONSOME o drag-drop e impede o HTML5 nativo do WebView2. Desativar →
+        // soltar arquivo em web.whatsapp.com funciona (anexos, imagens, docs).
+        .disable_drag_drop_handler();
+
+    // Links abertos via `window.open`/target=_blank → o `on_navigation` não vê.
+    // Aqui negamos a janela popup e mandamos o link para o destino certo (navegador,
+    // ou o próprio webview do serviço quando é um deep link do Telegram).
+    let app_for_popup = app.clone();
+    let label_popup = label.clone();
+    builder = builder.on_new_window(move |popup_url, _features| {
+        let target = popup_url.to_string();
+        log_line(&app_for_popup, &format!("on_new_window: {target}"));
+        if service == Service::Telegram {
+            if let Some(web) = telegram_web_url(&target) {
+                if let Some(view) = app_for_popup.get_webview(&label_popup) {
+                    let _ = view.eval(format!("window.location.href = {web:?};"));
+                }
+                return tauri::webview::NewWindowResponse::Deny;
+            }
+        }
+        // link de conversa de outro serviço (ex.: wa.me aberto no Telegram)
+        if service_link(&target).is_some_and(|(svc, _)| svc != service)
+            && route_service_link(&app_for_popup, &target)
+        {
+            return tauri::webview::NewWindowResponse::Deny;
+        }
+        if target.starts_with("http://") || target.starts_with("https://") {
+            if !service.is_allowed_url(&target) {
+                let app = app_for_popup.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = open_external(&app, &target).await;
+                });
+                return tauri::webview::NewWindowResponse::Deny;
+            }
+        }
+        tauri::webview::NewWindowResponse::Deny
+    });
+
+    // Permissões do WebView2: microfone liberado (gravação de áudio). Notificações
+    // ficam negadas DE PROPÓSITO: o toast é emitido pelo Rust (shim JS + fallback por
+    // título); se o WebView2 também notificasse, o usuário veria toast duplicado.
+    builder = builder.on_permission_request(|_webview, kind| match kind {
+        tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
+        tauri::webview::PermissionKind::Notifications => tauri::webview::PermissionResponse::Deny,
+        _ => tauri::webview::PermissionResponse::Default,
+    });
+
+    // Downloads: pasta configurável, "Salvar como…" e abrir a pasta ao concluir.
+    // AppState é lido a cada evento, então mudanças em Configurações valem na hora.
+    let app_for_dl = app.clone();
+    builder = builder.on_download(move |webview, event| match event {
+        tauri::webview::DownloadEvent::Requested { destination, .. } => {
+            let (ask, folder) = {
+                let st = app_for_dl.state::<AppState>();
+                let s = st.settings.lock().unwrap();
+                (s.downloads_ask, s.downloads_path.clone())
+            };
+            // pasta só é usada se existir/criar com sucesso (senão mantém o padrão)
+            let folder = {
+                let trimmed = folder.trim();
+                if trimmed.is_empty() {
+                    None
+                } else {
+                    let dir = PathBuf::from(trimmed);
+                    if dir.is_absolute() && fs::create_dir_all(&dir).is_ok() {
+                        Some(dir)
+                    } else {
+                        None
+                    }
+                }
+            };
+
+            #[cfg(windows)]
+            {
+                if ask {
+                    let owner = webview
+                        .window()
+                        .hwnd()
+                        .map(|h| h.0 as windows_sys::Win32::Foundation::HWND)
+                        .unwrap_or(std::ptr::null_mut());
+                    match save_as_dialog(
+                        owner,
+                        destination,
+                        folder.as_ref().and_then(|p| p.to_str()),
+                    ) {
+                        Some(path) => {
+                            *destination = path;
+                            return true;
+                        }
+                        None => return false, // cancelado → cancela o download
+                    }
+                }
+            }
+            #[cfg(not(windows))]
+            let _ = ask;
+
+            if let Some(dir) = folder {
+                if let Some(name) = destination.file_name().map(|n| n.to_os_string()) {
+                    *destination = dir.join(name);
+                }
+            }
+            true
+        }
+        tauri::webview::DownloadEvent::Finished { path, success, .. } => {
+            let open_folder = {
+                let st = app_for_dl.state::<AppState>();
+                let s = st.settings.lock().unwrap();
+                s.downloads_open_folder
+            };
+            if success && open_folder {
+                if let Some(p) = path {
+                    #[cfg(windows)]
+                    reveal_in_explorer(&p);
+                    #[cfg(not(windows))]
+                    let _ = p;
+                }
+            }
+            true
+        }
+        _ => true,
+    });
+
+    // Política de links: só domínios do serviço na janela; resto abre no navegador.
+    // No Telegram, t.me/tg:// viram deep link dentro do próprio Telegram Web.
+    builder = builder.on_navigation(move |nav_url| {
+        let target = nav_url.to_string();
+        if service == Service::Telegram {
+            if let Some(web) = telegram_web_url(&target) {
+                if let Some(view) = app_for_load.get_webview(&label_for_load) {
+                    let _ = view.eval(format!("window.location.href = {web:?};"));
+                }
+                return false;
+            }
+        }
+        // link de conversa de outro serviço → conta correspondente
+        if service_link(&target).is_some_and(|(svc, _)| svc != service)
+            && route_service_link(&app_for_load, &target)
+        {
+            return false;
+        }
+        if service.is_allowed_url(&target) {
+            true
+        } else {
+            let app = app_for_load.clone();
+            log_line(&app, &format!("on_navigation (bloqueado): {target}"));
+            tauri::async_runtime::spawn(async move {
+                let _ = open_external(&app, &target).await;
+            });
+            false
+        }
+    });
+
+    // Não-lidas a partir do título `(N) WhatsApp` + toast quando o número sobe.
+    let app_title = app.clone();
+    let id_title = id_for_load.clone();
+    builder = builder.on_document_title_changed(move |_win, title| {
+        // clique esquerdo num link externo (capturado pelo shim JS antes do WhatsApp)
+        if let Some(target) = parse_link_title(&title) {
+            let target = target.trim().to_string();
+            log_line(&app_title, &format!("clique em link (shim): {target}"));
+            let app = app_title.clone();
+            tauri::async_runtime::spawn(async move {
+                if !route_service_link(&app, &target)
+                    && (target.starts_with("http://") || target.starts_with("https://"))
+                {
+                    let _ = open_external(&app, &target).await;
+                }
+            });
+            return;
+        }
+        // foto de perfil capturada da página do WhatsApp (canvas → data URL)
+        if let Some(data) = parse_avatar_title(&title) {
+            if data.starts_with("data:image/") && valid_image_data_url(&data) {
+                store_account_avatar(&app_title, &id_title, &data);
+                log_line(
+                    &app_title,
+                    &format!(
+                        "avatar capturado do {} conta={id_title} ({} bytes)",
+                        service.display_name(),
+                        data.len()
+                    ),
+                );
+            } else {
+                let reason = if data.starts_with("data:image/") {
+                    "avatar capturado invalido/truncado"
+                } else {
+                    "avatar do servico nao encontrado"
+                };
+                log_line(&app_title, &format!("{reason} conta={id_title}"));
+                let _ = app_title.emit("avatar-capture-failed", ());
+            }
+            return;
+        }
+        // canal de notificação rica do shim JS (conta + contato + mensagem)
+        if let Some((contact, message)) = parse_notify_title(&title) {
+            notify_from_page(&app_title, &id_title, &contact, &message);
+            return;
+        }
+        let unread = parse_unread(&title);
+        let prev = {
+            let st = app_title.state::<AppState>();
+            let accs = st.accounts.lock().unwrap();
+            accs.iter()
+                .find(|a| a.id == id_title)
+                .map(|a| a.unread)
+                .unwrap_or(0)
+        };
+        set_account_unread(&app_title, &id_title, unread);
+        if unread > prev {
+            maybe_notify_unread(&app_title, &id_title, unread);
+        }
+    });
+
+    // aplica customizações (CSS/JS global + por conta, tema escuro WA), zoom e mute ao carregar
+    let app_load = app.clone();
+    let id_load = id_for_load.clone();
+    let zoom = account.zoom;
+    let acc_custom_js = account.custom_js.clone();
+    let mute = settings.mute_all;
+    let builder = builder
+        .background_color(if settings.force_wa_dark {
+            tauri::webview::Color(11, 20, 26, 255) // #0b141a
+        } else {
+            tauri::webview::Color(245, 245, 245, 255)
+        })
+        .on_page_load(move |win, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                let app = app_load.clone();
+                let id = id_load.clone();
+                let win = win.clone();
+                let acc_custom_js = acc_custom_js.clone();
+                tauri::async_runtime::spawn(async move {
+                    apply_account_customizations(
+                        &app,
+                        &win,
+                        &id,
+                        service,
+                        zoom,
+                        mute,
+                        &acc_custom_js,
+                    );
+                    // deep link recebido antes da página terminar de carregar
+                    let pending = app
+                        .state::<AppState>()
+                        .pending_nav
+                        .lock()
+                        .unwrap()
+                        .remove(&id);
+                    if let Some(target) = pending {
+                        let _ = win.eval(format!("window.location.href = {target:?};"));
+                    }
+                });
+            }
+        });
+
+    // insere como webview filho NA MESMA janela `main`, ocupando a área de conteúdo.
+    // Coordenadas FÍSICAS (com escala do SO), senão fica 1x1 no HiDPI e parece "nada".
+    if let Some(window) = main_window(app) {
+        let (x, y, w, h) = content_bounds(app);
+        let _child = window.add_child(
+            builder,
+            tauri::Position::Physical(tauri::PhysicalPosition {
+                x: x.round() as i32,
+                y: y.round() as i32,
+            }),
+            tauri::Size::Physical(tauri::PhysicalSize {
+                width: w.round() as u32,
+                height: h.round() as u32,
+            }),
+        )?;
+        schedule_layout(app);
+    }
+
+    Ok(())
+}
+
+fn parse_unread(title: &str) -> u32 {
+    let title = title.trim();
+    if let Some(rest) = title.strip_prefix('(') {
+        if let Some(end) = rest.find(')') {
+            if let Ok(n) = rest[..end].trim().parse::<u32>() {
+                return n;
+            }
+        }
+    }
+    0
+}
+
+fn set_account_unread(app: &AppHandle, id: &str, unread: u32) {
+    let st = app.state::<AppState>();
+    let total = {
+        let mut accounts = st.accounts.lock().unwrap();
+        if let Some(acc) = accounts.iter_mut().find(|a| a.id == id) {
+            acc.unread = unread;
+        }
+        accounts.iter().map(|a| a.unread).sum::<u32>()
+    };
+    update_tray_badge(app, total);
+    let _ = app.emit("unread-changed", total);
+    let _ = app.emit("accounts-changed", ());
+}
+
+/// Mostra/oculta o ícone da bandeja (o tray é criado sempre; a preferência só controla a
+/// visibilidade). Sem isso, "Mostrar ícone na bandeja" não teria efeito.
+fn apply_tray_visibility(app: &AppHandle, visible: bool) {
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_visible(visible);
+    }
+}
+
+fn update_tray_badge(app: &AppHandle, total: u32) {
+    if let Some(tray) = app.tray_by_id("main") {
+        let tip = if total > 0 {
+            format!("{APP_NAME} — {total} não lidas")
+        } else {
+            APP_NAME.to_string()
+        };
+        let _ = tray.set_tooltip(Some(tip));
+    }
+    // título da janela com badge, como no app original
+    if let Some(win) = main_window(app) {
+        let title = if total > 0 {
+            format!("({total}) {APP_NAME}")
+        } else {
+            APP_NAME.to_string()
+        };
+        let _ = win.set_title(&title);
+    }
+}
+
+// ------------------------------------------------------------------- deep links
+/// Converte um link de conversa do WhatsApp para a URL do WhatsApp Web.
+fn whatsapp_chat_url(arg: &str) -> Option<String> {
+    let lower = arg.to_ascii_lowercase();
+    let looks_whatsapp = lower.starts_with("whatsapp://")
+        || lower.starts_with("nexora://")
+        || lower.contains("wa.me/")
+        || lower.contains("api.whatsapp.com/send")
+        || lower.contains("web.whatsapp.com/send");
+    if !looks_whatsapp {
+        return None;
+    }
+    extract_phone(arg).map(|phone| format!("{WHATSAPP_URL}send?phone={phone}"))
+}
+
+/// Converte links `https://t.me/...` em equivalentes `tg://...`.
+fn tme_to_tg(raw: &str) -> Option<String> {
+    let u = url::Url::parse(raw).ok()?;
+    let host = u.host_str()?.to_ascii_lowercase();
+    if !matches!(
+        host.as_str(),
+        "t.me" | "telegram.me" | "www.t.me" | "www.telegram.me"
+    ) {
+        return None;
+    }
+    let path = u.path().trim_start_matches('/').trim_end_matches('/');
+    if path.is_empty() {
+        return None;
+    }
+    let segs: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    if segs.is_empty() {
+        return None;
+    }
+    let params: Vec<(String, String)> =
+        url::form_urlencoded::parse(u.query().unwrap_or("").as_bytes())
+            .into_owned()
+            .collect();
+    let param = |key: &str| {
+        params
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(key))
+            .map(|(_, v)| v.clone())
+    };
+
+    let first = segs[0];
+    let out = match first {
+        // links de pré-visualização pública: /s/<canal>[/<post>]
+        "s" | "S" => {
+            let username = segs.get(1)?;
+            let mut q = format!("tg://resolve?domain={username}");
+            if let Some(post) = segs
+                .get(2)
+                .filter(|s| s.chars().all(|c| c.is_ascii_digit()))
+            {
+                q.push_str(&format!("&post={post}"));
+            }
+            q
+        }
+        // mensagem em canal privado: /c/<canal>/<post>
+        "c" | "C" => {
+            let channel = segs.get(1)?;
+            let post = segs.get(2)?;
+            if !channel.chars().all(|c| c.is_ascii_digit())
+                || !post.chars().all(|c| c.is_ascii_digit())
+            {
+                return None;
+            }
+            format!("tg://privatepost?channel={channel}&post={post}")
+        }
+        "share" if segs.get(1) == Some(&"url") => {
+            let mut q = String::from("tg://msg_url");
+            if let Some(url) = param("url") {
+                q.push_str("?url=");
+                q.push_str(
+                    &url::form_urlencoded::byte_serialize(url.as_bytes()).collect::<String>(),
+                );
+            }
+            if let Some(text) = param("text") {
+                q.push_str(if q.contains('?') { "&text=" } else { "?text=" });
+                q.push_str(
+                    &url::form_urlencoded::byte_serialize(text.as_bytes()).collect::<String>(),
+                );
+            }
+            q
+        }
+        "joinchat" => format!("tg://join?invite={}", segs.get(1)?),
+        "addstickers" => format!("tg://addstickers?set={}", segs.get(1)?),
+        "addemoji" => format!("tg://addemoji?set={}", segs.get(1)?),
+        "login" => format!("tg://login?token={}", segs.get(1)?),
+        "setlanguage" => format!("tg://setlanguage?lang={}", segs.get(1)?),
+        "socks" | "proxy" => {
+            let mut q = format!("tg://{first}");
+            for (i, (k, v)) in params.iter().enumerate() {
+                q.push_str(if i == 0 { "?" } else { "&" });
+                q.push_str(k);
+                q.push('=');
+                q.push_str(v);
+            }
+            q
+        }
+        invite if invite.starts_with('+') => format!("tg://join?invite={}", &invite[1..]),
+        username => {
+            let mut q = format!("tg://resolve?domain={username}");
+            if let Some(post) = segs
+                .get(1)
+                .filter(|s| s.chars().all(|c| c.is_ascii_digit()))
+            {
+                q.push_str(&format!("&post={post}"));
+            }
+            for key in ["single", "comment", "start", "startgroup", "ref"] {
+                match param(key) {
+                    // `?single` é um flag sem valor
+                    Some(value) if value.is_empty() && key == "single" => {
+                        q.push_str("&single");
+                    }
+                    Some(value) if !value.is_empty() => {
+                        q.push('&');
+                        q.push_str(key);
+                        q.push('=');
+                        q.push_str(&value);
+                    }
+                    _ => {}
+                }
+            }
+            q
+        }
+    };
+    if out.starts_with("tg://msg_url") && !out.contains('?') {
+        return None;
+    }
+    Some(out)
+}
+
+/// Converte `tg://...` / `https://t.me/...` na URL do Telegram Web A que processa
+/// deep links via `#?tgaddr=`. Retorna `None` para links que não são do Telegram.
+fn telegram_web_url(target: &str) -> Option<String> {
+    let trimmed = target.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let tg = if lower.starts_with("tg://") {
+        trimmed.to_string()
+    } else if lower.starts_with("https://t.me/")
+        || lower.starts_with("http://t.me/")
+        || lower.starts_with("https://telegram.me/")
+        || lower.starts_with("http://telegram.me/")
+        || lower.starts_with("https://www.telegram.me/")
+        || lower.starts_with("http://www.telegram.me/")
+        || lower.starts_with("https://www.t.me/")
+        || lower.starts_with("http://www.t.me/")
+    {
+        tme_to_tg(trimmed)?
+    } else {
+        return None;
+    };
+    let encoded: String = url::form_urlencoded::byte_serialize(tg.as_bytes()).collect();
+    Some(format!("{TELEGRAM_URL}#?tgaddr={encoded}"))
+}
+
+/// Classifica um link externo e devolve o serviço + URL para abrir dentro do app.
+fn service_link(target: &str) -> Option<(Service, String)> {
+    if let Some(url) = whatsapp_chat_url(target) {
+        return Some((Service::Whatsapp, url));
+    }
+    if let Some(url) = telegram_web_url(target) {
+        return Some((Service::Telegram, url));
+    }
+    None
+}
+
+/// Extrai número de telefone de `whatsapp://send?phone=`, `whatsapp://chat?phone=`,
+/// `whatsapp://NUM`, `nexora://...`, `wa.me/NUM`, `api.whatsapp.com/send?phone=NUM`.
+pub fn extract_phone(message: &str) -> Option<String> {
+    let lower = message.to_lowercase();
+    // parâmetro `phone=` explícito tem prioridade
+    for key in ["phone=", "?phone=", "&phone="] {
+        if let Some(idx) = lower.find(key) {
+            let after = &message[idx + key.len()..];
+            let digits: String = after
+                .chars()
+                .take_while(|c| {
+                    c.is_ascii_digit()
+                        || *c == '+'
+                        || *c == ' '
+                        || *c == '-'
+                        || *c == '('
+                        || *c == ')'
+                })
+                .filter(|c| c.is_ascii_digit())
+                .collect();
+            if !digits.is_empty() {
+                return Some(digits);
+            }
+        }
+    }
+    // whatsapp://NUM  /  nexora://NUM  /  wa.me/NUM
+    for prefix in [
+        "whatsapp://send?phone=",
+        "whatsapp://chat?phone=",
+        "whatsapp://",
+        "nexora://",
+        "wa.me/",
+    ] {
+        if let Some(idx) = lower.find(&prefix.to_lowercase()) {
+            let after = &message[idx + prefix.len()..];
+            let digits: String = after
+                .chars()
+                .take_while(|c| c.is_ascii_digit() || *c == '+')
+                .filter(|c| c.is_ascii_digit())
+                .collect();
+            if !digits.is_empty() {
+                return Some(digits);
+            }
+        }
+    }
+    None
+}
+
+/// `ShellExecuteW` no próprio processo (quem entrega a URL ao navegador padrão).
+#[cfg(windows)]
+fn shell_open_url(url: &str) -> Result<(), isize> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        AllowSetForegroundWindow, ASFW_ANY, SW_SHOWNORMAL,
+    };
+
+    fn wide(s: &str) -> Vec<u16> {
+        OsStr::new(s)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    }
+
+    // Autoriza o navegador (outro processo) a ativar a própria janela.
+    let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+
+    let op = wide("open");
+    let file = wide(url);
+    let h = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            op.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // retorno <= 32 é código de erro do ShellExecute (SE_ERR_*)
+    let code = h as isize;
+    if code <= 32 {
+        Err(code)
+    } else {
+        Ok(())
+    }
+}
+
+/// Entrega a URL ao navegador padrão do Windows (com fallbacks).
+#[cfg(windows)]
+fn open_url_with_shell(url: &str) -> Result<&'static str, String> {
+    use std::process::Command;
+
+    match shell_open_url(url) {
+        Ok(()) => Ok("ShellExecuteW"),
+        Err(code) => {
+            // intermediário clássico
+            if Command::new("rundll32.exe")
+                .args(["url.dll,FileProtocolHandler", url])
+                .spawn()
+                .is_ok()
+            {
+                return Ok("rundll32");
+            }
+            // último recurso: quoting explícito para o cmd não interpretar `&`/`^`
+            if Command::new("cmd")
+                .args(["/C", "start", "", &format!("\"{url}\"")])
+                .spawn()
+                .is_ok()
+            {
+                return Ok("cmd start");
+            }
+            Err(format!("ShellExecuteW={code}"))
+        }
+    }
+}
+
+// ------------------------------------------------------------ downloads (Windows)
+//
+// O WebView2 dispara `DownloadEvent::Requested` antes de gravar o arquivo; mudar
+// `destination` e devolver `true` grava exatamente onde queremos. As preferências
+// são lidas do `AppState` a cada download (refletem mudanças feitas em Configurações).
+
+/// Diálogo nativo "Salvar como" (comdlg32) para o download em andamento.
+/// Roda na thread da interface — o mesmo contexto do callback do WebView2.
+#[cfg(windows)]
+fn save_as_dialog(
+    owner: windows_sys::Win32::Foundation::HWND,
+    suggested: &std::path::Path,
+    initial_dir: Option<&str>,
+) -> Option<PathBuf> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Controls::Dialogs::{
+        GetSaveFileNameW, OFN_EXPLORER, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST,
+        OPENFILENAMEW,
+    };
+
+    fn wide(s: &OsStr) -> Vec<u16> {
+        s.encode_wide().chain(std::iter::once(0)).collect()
+    }
+
+    let name = suggested
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_else(|| std::ffi::OsString::from("download"));
+    let mut file_buf = vec![0u16; 1024];
+    let name_w = wide(&name);
+    let n = name_w.len().min(file_buf.len() - 1);
+    file_buf[..n].copy_from_slice(&name_w[..n]);
+
+    let filter: Vec<u16> = "Todos os arquivos\0*.*\0\0".encode_utf16().collect();
+    let title: Vec<u16> = "Salvar download\0".encode_utf16().collect();
+    let init_w: Option<Vec<u16>> = initial_dir
+        .filter(|d| !d.is_empty())
+        .map(|d| wide(OsStr::new(d)));
+
+    let mut ofn: OPENFILENAMEW = unsafe { std::mem::zeroed() };
+    ofn.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as u32;
+    ofn.hwndOwner = owner;
+    ofn.lpstrFilter = filter.as_ptr();
+    ofn.lpstrFile = file_buf.as_mut_ptr();
+    ofn.nMaxFile = file_buf.len() as u32;
+    ofn.lpstrTitle = title.as_ptr();
+    if let Some(dir) = &init_w {
+        ofn.lpstrInitialDir = dir.as_ptr();
+    }
+    ofn.Flags = OFN_EXPLORER | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+
+    let ok = unsafe { GetSaveFileNameW(&mut ofn) };
+    if ok == 0 {
+        return None; // usuário cancelou
+    }
+    let len = file_buf
+        .iter()
+        .position(|&c| c == 0)
+        .unwrap_or(file_buf.len());
+    if len == 0 {
+        return None;
+    }
+    Some(PathBuf::from(String::from_utf16_lossy(&file_buf[..len])))
+}
+
+/// Abre o Explorador com o arquivo baixado já selecionado.
+#[cfg(windows)]
+fn reveal_in_explorer(path: &std::path::Path) {
+    use std::os::windows::process::CommandExt;
+    let _ = std::process::Command::new("explorer.exe")
+        .raw_arg(format!("/select,\"{}\"", path.display()))
+        .spawn();
+}
+
+// --------------------------------------------------- foco no navegador (Windows)
+//
+// Causa real do "cliquei no link e nada aconteceu": a URL CHEGA ao navegador
+// (o Vivaldi registra a visita e cria um renderer no mesmo segundo), mas o
+// Chromium abre a aba em segundo plano e/ou mantém a janela minimizada sem
+// ativá-la. Nem `ShellExecuteW` nem `explorer.exe` mudam isso.
+//
+// Por isso, depois de entregar a URL, o Nexora — que é o processo em primeiro
+// plano no momento do clique — localiza a janela do navegador padrão, restaura
+// (se minimizada) e chama `SetForegroundWindow` explicitamente.
+
+/// Executável associado a `https`. O Windows 11 grava a escolha **atual** em
+/// `UserChoiceLatest`; a chave legada `UserChoice` pode estar desatualizada.
+#[cfg(windows)]
+fn default_browser_exe() -> Option<String> {
+    use winreg::enums::HKEY_CLASSES_ROOT;
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let base = hkcu
+        .open_subkey(r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https")
+        .ok()?;
+    let prog_id: String = base
+        .open_subkey(r"UserChoiceLatest\ProgId")
+        .and_then(|k| k.get_value("ProgId"))
+        .or_else(|_| {
+            base.open_subkey("UserChoice")
+                .and_then(|k| k.get_value("ProgId"))
+        })
+        .ok()?;
+
+    let hkcr = RegKey::predef(HKEY_CLASSES_ROOT);
+    let cmd: String = hkcr
+        .open_subkey(format!(r"{prog_id}\shell\open\command"))
+        .and_then(|k| k.get_value(""))
+        .ok()?;
+
+    // ex.: "C:\Program Files\Vivaldi\Application\vivaldi.exe" --single-argument %1
+    let cmd = cmd.trim();
+    let exe = if let Some(rest) = cmd.strip_prefix('"') {
+        rest.split('"').next().unwrap_or("")
+    } else {
+        cmd.split_whitespace().next().unwrap_or("")
+    };
+    if exe.to_ascii_lowercase().ends_with(".exe") {
+        Some(exe.to_string())
+    } else {
+        None
+    }
+}
+
+#[cfg(windows)]
+fn process_exe_path(pid: u32) -> Option<String> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return None;
+        }
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(handle, 0, buf.as_mut_ptr(), &mut len);
+        CloseHandle(handle);
+        if ok == 0 {
+            None
+        } else {
+            Some(String::from_utf16_lossy(&buf[..len as usize]))
+        }
+    }
+}
+
+#[cfg(windows)]
+struct BrowserWindowSearch {
+    exe_lower: String,
+    /// (janela, tem barra de título, área em px²)
+    windows: Vec<(windows_sys::Win32::Foundation::HWND, bool, i64)>,
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn browser_window_enum(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    lparam: windows_sys::Win32::Foundation::LPARAM,
+) -> windows_sys::core::BOOL {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindow, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsIconic,
+        IsWindowVisible, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, WS_CAPTION, WS_EX_TOOLWINDOW,
+    };
+
+    let search = &mut *(lparam as *mut BrowserWindowSearch);
+    // só janelas principais visíveis (ignora tool windows/owned)
+    if IsWindowVisible(hwnd) == 0 || !GetWindow(hwnd, GW_OWNER).is_null() {
+        return 1;
+    }
+    let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+    if ex_style & WS_EX_TOOLWINDOW != 0 {
+        return 1;
+    }
+    let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+    let has_caption = style & WS_CAPTION == WS_CAPTION;
+    // minimizada: o rect fica fora da tela/pequeno; considera o tamanho restaurado
+    let (w, h) = if IsIconic(hwnd) != 0 {
+        (1280, 720)
+    } else {
+        let mut rect = RECT::default();
+        if GetWindowRect(hwnd, &mut rect) == 0 {
+            return 1;
+        }
+        (
+            (rect.right - rect.left).max(0),
+            (rect.bottom - rect.top).max(0),
+        )
+    };
+    let area = w as i64 * h as i64;
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(hwnd, &mut pid);
+    if pid != 0 {
+        if let Some(exe) = process_exe_path(pid) {
+            if exe.to_ascii_lowercase() == search.exe_lower {
+                search.windows.push((hwnd, has_caption, area));
+            }
+        }
+    }
+    1
+}
+
+/// Janelas do processo do navegador, na ordem z (frente → fundo), preferindo a
+/// janela principal (com barra de título e tamanho normal). Isso evita trazer o
+/// "Picture-in-picture" para a frente em vez da janela do navegador.
+#[cfg(windows)]
+fn find_browser_windows(exe: &str) -> Vec<windows_sys::Win32::Foundation::HWND> {
+    use windows_sys::Win32::Foundation::LPARAM;
+    use windows_sys::Win32::UI::WindowsAndMessaging::EnumWindows;
+
+    let mut search = BrowserWindowSearch {
+        exe_lower: exe.to_ascii_lowercase(),
+        windows: Vec::new(),
+    };
+    unsafe {
+        EnumWindows(Some(browser_window_enum), &mut search as *mut _ as LPARAM);
+    }
+    let wins = search.windows;
+
+    let strict: Vec<_> = wins
+        .iter()
+        .filter(|(_, caption, area)| *caption && *area >= 60_000)
+        .map(|(hwnd, _, _)| *hwnd)
+        .collect();
+    if !strict.is_empty() {
+        return strict;
+    }
+    let big: Vec<_> = wins
+        .iter()
+        .filter(|(_, _, area)| *area >= 60_000)
+        .map(|(hwnd, _, _)| *hwnd)
+        .collect();
+    if !big.is_empty() {
+        return big;
+    }
+    wins.into_iter().map(|(hwnd, _, _)| hwnd).collect()
+}
+
+#[cfg(windows)]
+fn window_pid(hwnd: windows_sys::Win32::Foundation::HWND) -> u32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+    pid
+}
+
+#[cfg(windows)]
+fn bring_window_to_front(hwnd: windows_sys::Win32::Foundation::HWND) {
+    use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
+        SetForegroundWindow, ShowWindow, SW_RESTORE,
+    };
+
+    unsafe {
+        if IsIconic(hwnd) != 0 {
+            ShowWindow(hwnd, SW_RESTORE);
+        }
+        // técnica clássica para vencer o "foreground lock" do Windows
+        let fg = GetForegroundWindow();
+        let cur_tid = GetCurrentThreadId();
+        let fg_tid = if fg.is_null() {
+            0
+        } else {
+            let mut fg_pid = 0u32;
+            GetWindowThreadProcessId(fg, &mut fg_pid)
+        };
+        let attached =
+            fg_tid != 0 && fg_tid != cur_tid && AttachThreadInput(cur_tid, fg_tid, 1) != 0;
+        SetForegroundWindow(hwnd);
+        BringWindowToTop(hwnd);
+        if attached {
+            AttachThreadInput(cur_tid, fg_tid, 0);
+        }
+    }
+}
+
+/// Traz a janela do navegador para a frente e **mantém** o foco por um instante.
+///
+/// O WhatsApp Web reativa a janela do Nexora logo após o clique (o `window.open`
+/// é negado e o app recupera o foco), o que desfazia a ativação do navegador.
+/// Por isso esperamos o clique terminar e reafirmamos o foco enquanto o primeiro
+/// plano for o próprio Nexora; assim que o navegador fica estável, paramos.
+#[cfg(windows)]
+fn focus_browser_window(exe: &str) -> bool {
+    use std::time::{Duration, Instant};
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+
+    let our_pid = std::process::id();
+    std::thread::sleep(Duration::from_millis(350));
+
+    let start = Instant::now();
+    let mut stable_since: Option<Instant> = None;
+    let mut ever = false;
+
+    while start.elapsed() < Duration::from_secs(4) {
+        if let Some(&hwnd) = find_browser_windows(exe).first() {
+            let pid = window_pid(hwnd);
+            let fg = unsafe { GetForegroundWindow() };
+            let fg_pid = if fg.is_null() { 0 } else { window_pid(fg) };
+
+            if fg_pid == pid {
+                ever = true;
+                let since = stable_since.get_or_insert_with(Instant::now);
+                if since.elapsed() >= Duration::from_millis(700) {
+                    return true;
+                }
+            } else if fg_pid == our_pid || fg_pid == 0 {
+                // o Nexora recuperou o foco (ou está em transição): reativa
+                bring_window_to_front(hwnd);
+                stable_since = None;
+            } else {
+                // outro app assumiu o primeiro plano: não roubar o foco
+                return ever;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(180));
+    }
+    ever
+}
+
+async fn open_external(app: &AppHandle, target: &str) -> tauri::Result<()> {
+    // só http(s); abre no navegador padrão do sistema
+    if target.starts_with("http://") || target.starts_with("https://") {
+        // O mesmo clique pode chegar por dois caminhos (shim JS e on_new_window/
+        // on_navigation): abre uma vez só.
+        {
+            let st = app.state::<AppState>();
+            let now = now_ms();
+            let mut last = st.last_link_ms.lock().unwrap();
+            if now.saturating_sub(*last.get(target).unwrap_or(&0)) < 1500 {
+                log_line(app, &format!("link duplicado ignorado: {target}"));
+                return Ok(());
+            }
+            last.insert(target.to_string(), now);
+            if last.len() > 64 {
+                last.retain(|_, ts| now.saturating_sub(*ts) < 120_000);
+            }
+        }
+        log_line(app, &format!("open_external: {target}"));
+        #[cfg(windows)]
+        {
+            match open_url_with_shell(target) {
+                Ok(method) => log_line(
+                    app,
+                    &format!("link aberto no navegador ({method}): {target}"),
+                ),
+                Err(err) => log_line(app, &format!("falha ao abrir link ({err}): {target}")),
+            }
+            // o shell entrega a URL, mas o navegador não se ativa sozinho
+            if let Some(exe) = default_browser_exe() {
+                let app_focus = app.clone();
+                let current = target.to_string();
+                std::thread::spawn(move || {
+                    let ok = focus_browser_window(&exe);
+                    log_line(
+                        &app_focus,
+                        &format!("foco no navegador ({exe}) ok={ok}: {current}"),
+                    );
+                });
+            } else {
+                log_line(app, "foco no navegador: executavel padrao nao resolvido");
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = app.shell().open(target.to_string(), None);
+        }
+    }
+    Ok(())
+}
+
+/// Abre uma URL de conversa na conta do serviço mais adequada: primeiro a conta
+/// ativa se for do serviço, senão a primeira conta daquele serviço. Se não houver
+/// conta, abre no navegador padrão.
+fn open_chat_in_service(app: &AppHandle, service: Service, url: String) {
+    let st = app.state::<AppState>();
+    let (account, active_id) = {
+        let accounts = st.accounts.lock().unwrap();
+        let active_id = st.active_account.lock().unwrap().clone();
+        let account = accounts
+            .iter()
+            .find(|a| a.id == active_id && a.service == service)
+            .or_else(|| accounts.iter().find(|a| a.service == service))
+            .cloned();
+        (account, active_id)
+    };
+    let Some(account) = account else {
+        log_line(
+            app,
+            &format!(
+                "sem conta {}; abrindo no navegador: {url}",
+                service.display_name()
+            ),
+        );
+        let app2 = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = open_external(&app2, &url).await;
+        });
+        return;
+    };
+
+    if active_id != account.id {
+        *st.active_account.lock().unwrap() = account.id.clone();
+        let _ = app.emit("active-account", account.id.clone());
+    }
+
+    let app2 = app.clone();
+    let id = account.id.clone();
+    let svc = account.service;
+    st.pending_nav
+        .lock()
+        .unwrap()
+        .insert(id.clone(), url.clone());
+    std::thread::spawn(move || {
+        if let Err(e) = create_or_focus_account_window(&app2, &account) {
+            log_line(&app2, &format!("open_chat webview: {e}"));
+            return;
+        }
+        let label = account_window_label(svc, &id);
+        for _ in 0..100 {
+            if let Some(view) = app2.get_webview(&label) {
+                let result = view.eval(format!("window.location.href = {url:?};"));
+                if result.is_ok() {
+                    app2.state::<AppState>()
+                        .pending_nav
+                        .lock()
+                        .unwrap()
+                        .remove(&id);
+                }
+                log_line(
+                    &app2,
+                    &format!("deep link aberto em {} conta={id}", svc.display_name()),
+                );
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        log_line(&app2, &format!("open_chat: webview {label} nao apareceu"));
+    });
+}
+
+/// Roteia um link de mensageiro (WhatsApp/Telegram) para a conta do serviço,
+/// respeitando as preferências de "Links e protocolos". Devolve `false` quando o
+/// link não é de um serviço conhecido (o chamador decide o fallback).
+fn route_service_link(app: &AppHandle, target: &str) -> bool {
+    let Some((service, url)) = service_link(target) else {
+        return false;
+    };
+    let allowed = {
+        let st = app.state::<AppState>();
+        let s = st.settings.lock().unwrap();
+        match service {
+            Service::Whatsapp => s.links_whatsapp,
+            Service::Telegram => s.links_telegram,
+        }
+    };
+    if allowed {
+        open_chat_in_service(app, service, url);
+    } else {
+        let fallback = if target.starts_with("http://") || target.starts_with("https://") {
+            target.to_string()
+        } else {
+            url
+        };
+        let app2 = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = open_external(&app2, &fallback).await;
+        });
+    }
+    true
+}
+
+fn handle_external_message(app: &AppHandle, message: &str) {
+    let msg = message.trim();
+    if msg.is_empty() {
+        return;
+    }
+    // 1) deep links de mensageiros (whatsapp://, tg://, t.me, wa.me) → conta no app
+    if route_service_link(app, msg) {
+        // tratado (conta do serviço ou navegador, conforme as preferências)
+    }
+    // 2) links http(s) comuns → navegador padrão
+    else if msg.starts_with("http://") || msg.starts_with("https://") {
+        let target = msg.to_string();
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = open_external(&app_clone, &target).await;
+        });
+    }
+    // 3) sempre traz a janela principal para frente
+    schedule_show_main_window(app);
+    let _ = app.emit("external-message", msg.to_string());
+}
+
+// ------------------------------------------------------------------- injeção WA
+fn wa_customizations_css(app: &AppHandle, account_id: &str) -> String {
+    let st = app.state::<AppState>();
+    let s = st.settings.lock().unwrap().clone();
+    let acc_css = st
+        .accounts
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|a| a.id == account_id)
+        .map(|a| a.custom_css.clone())
+        .unwrap_or_default();
+    let mut css = String::new();
+    if s.force_wa_dark {
+        css.push_str(WA_DARK_CSS);
+    }
+    if !s.global_css.is_empty() {
+        css.push_str("\n/* global */\n");
+        css.push_str(&s.global_css);
+    }
+    if !acc_css.is_empty() {
+        css.push_str("\n/* conta */\n");
+        css.push_str(&acc_css);
+    }
+    css
+}
+
+const WA_DARK_CSS: &str = r#"
+:root { color-scheme: dark; }
+body { background-color: #0b141a !important; }
+"#;
+
+/// Substitui a `Notification` API da página para produzir toasts ricos no Windows
+/// (conta + contato + prévia da mensagem).
+///
+/// O IPC do Tauri **bloqueia** comandos vindos de origem remota sem uma capability
+/// `remote` explícita, e o CSP do WhatsApp bloqueia fetch para localhost. Por isso o
+/// payload vai por um canal que o Rust já observa: o `document.title`.
+/// Formato: `\u2063WN\u2063<base64(json{"t":contato,"b":mensagem})>` — restaurado
+/// logo em seguida para o título original do WhatsApp.
+/// Modelo do shim de notificação/links. O host `__NEXORA_INTERNAL_HOSTS__` é
+/// substituído pelos domínios internos do serviço da conta.
+const NOTIFY_SHIM_TEMPLATE: &str = r#"
+(function () {
+  if (window.__nexoraNotifyShim) return;
+  window.__nexoraNotifyShim = true;
+  var MARK = '\u2063WN\u2063';
+  function b64(str) {
+    try {
+      var bytes = new TextEncoder().encode(str);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    } catch (e) { return ''; }
+  }
+  function send(title, opts) {
+    try {
+      var body = String((opts && opts.body) || '');
+      var payload = MARK + b64(JSON.stringify({ t: String(title || ''), b: body, n: Date.now() }));
+      var prev = document.title;
+      document.title = payload;
+      setTimeout(function () {
+        try { if (document.title === payload) document.title = prev; } catch (e) {}
+      }, 200);
+    } catch (e) {}
+  }
+  function NexoraNotification(title, opts) {
+    send(title, opts);
+    this.title = title;
+    this.body = (opts && opts.body) || '';
+    this.onclick = null;
+    this.onclose = null;
+    this.onerror = null;
+    this.close = function () {};
+    this.addEventListener = function () {};
+    this.removeEventListener = function () {};
+  }
+  NexoraNotification.permission = 'granted';
+  NexoraNotification.maxActions = 2;
+  NexoraNotification.requestPermission = function (cb) {
+    if (typeof cb === 'function') { try { cb('granted'); } catch (e) {} }
+    return Promise.resolve('granted');
+  };
+  try {
+    Object.defineProperty(window, 'Notification', {
+      configurable: true, writable: true, value: NexoraNotification
+    });
+  } catch (e) {
+    try { window.Notification = NexoraNotification; } catch (e2) {}
+  }
+  // alguns builds do WhatsApp Web notificam via Service Worker
+  try {
+    if (window.ServiceWorkerRegistration && ServiceWorkerRegistration.prototype.showNotification) {
+      ServiceWorkerRegistration.prototype.showNotification = function (title, opts) {
+        send(title, opts);
+        return Promise.resolve();
+      };
+    }
+  } catch (e) {}
+
+  // -------------------------------------------------------------------------
+  // Clique esquerdo em links externos
+  // -------------------------------------------------------------------------
+  // O clique esquerdo de links de conversa não passava pelo `on_new_window` do
+  // Tauri (o WhatsApp trata o evento no próprio JS). Aqui, na fase de CAPTURA,
+  // interceptamos o clique num <a href> externo ANTES do WhatsApp, cancelamos o
+  // comportamento padrão e entregamos a URL ao Rust pelo título.
+  var LINK_MARK = '\u2063WL\u2063';
+  function sendLink(url) {
+    try {
+      var payload = LINK_MARK + b64(url);
+      var prev = document.title;
+      document.title = payload;
+      setTimeout(function () {
+        try { if (document.title === payload) document.title = prev; } catch (e) {}
+      }, 250);
+    } catch (e) {}
+  }
+  function externalHref(target) {
+    try {
+      var a = target && target.closest ? target.closest('a[href]') : null;
+      if (!a) return '';
+      var href = a.href || a.getAttribute('href') || '';
+      if (!/^https?:\/\//i.test(href)) return '';
+      var host = new URL(href).hostname.toLowerCase();
+      var internal = __NEXORA_INTERNAL_HOSTS__;
+      for (var i = 0; i < internal.length; i++) {
+        var d = internal[i];
+        if (host === d || host.endsWith('.' + d)) {
+          return ''; // navegação interna do serviço: deixa o app cuidar
+        }
+      }
+      return href;
+    } catch (e) { return ''; }
+  }
+  var pendingLink = null;
+  var suppressClickUntil = 0;
+  window.addEventListener('click', function (ev) {
+    try {
+      if (ev.button !== 0) return;
+      if (Date.now() < suppressClickUntil) {
+        ev.preventDefault();
+        if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+        ev.stopPropagation();
+        return;
+      }
+      var href = externalHref(ev.target);
+      if (!href) return;
+      ev.preventDefault();
+      if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+      ev.stopPropagation();
+      sendLink(href);
+    } catch (e) {}
+  }, true);
+
+  // Fallback: alguns builds do WhatsApp abrem o link no `mouseup`/`pointerup` e o
+  // evento `click` acaba não chegando. Detecta mouseup sobre o mesmo link, com pouco
+  // deslocamento (para não abrir ao arrastar/selecionar texto).
+  window.addEventListener('mousedown', function (ev) {
+    if (ev.button !== 0) { pendingLink = null; return; }
+    var href = externalHref(ev.target);
+    pendingLink = href
+      ? { x: ev.clientX, y: ev.clientY, href: href, t: Date.now() }
+      : null;
+  }, true);
+  window.addEventListener('mouseup', function (ev) {
+    try {
+      if (ev.button !== 0 || !pendingLink) { pendingLink = null; return; }
+      var href = externalHref(ev.target);
+      var dx = Math.abs(ev.clientX - pendingLink.x);
+      var dy = Math.abs(ev.clientY - pendingLink.y);
+      var same = !!href && href === pendingLink.href &&
+        dx < 8 && dy < 8 && (Date.now() - pendingLink.t) < 1500;
+      pendingLink = null;
+      if (!same) return;
+      ev.preventDefault();
+      if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+      ev.stopPropagation();
+      suppressClickUntil = Date.now() + 700;
+      sendLink(href);
+    } catch (e) {}
+  }, true);
+})();
+"#;
+
+/// Monta o shim JS para o serviço da conta, trocando a lista de domínios internos.
+fn notify_shim_js(service: Service) -> String {
+    let hosts = serde_json::to_string(service.internal_domains()).unwrap_or_else(|_| "[]".into());
+    NOTIFY_SHIM_TEMPLATE.replace("__NEXORA_INTERNAL_HOSTS__", &hosts)
+}
+
+/// Injeta JS na conta para capturar a foto do próprio perfil do WhatsApp.
+/// O resultado volta como data URL pelo mesmo canal de título (marcador `WA`).
+const WA_AVATAR_CAPTURE_JS: &str = r#"
+(function () {
+  var MARK = '\u2063WA\u2063';
+  function b64(str) {
+    try {
+      var bytes = new TextEncoder().encode(str);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    } catch (e) { return ''; }
+  }
+  function send(data) {
+    try {
+      var payload = MARK + b64(data || '');
+      var prev = document.title;
+      document.title = payload;
+      setTimeout(function () {
+        try { if (document.title === payload) document.title = prev; } catch (e) {}
+      }, 300);
+    } catch (e) {}
+  }
+  function toDataUrl(img) {
+    try {
+      var w = img.naturalWidth || img.width || 0;
+      var h = img.naturalHeight || img.height || 0;
+      if (!w || !h) return '';
+      var s = Math.min(w, h);
+      // O título da página é truncado em 4096 caracteres pelo WebView2. O payload
+      // é base64, então precisamos de uma imagem pequena: WebP em 128px e, se
+      // necessário, reduzindo tamanho/qualidade até caber com folga.
+      var sizes = [128, 112, 96, 80];
+      var quals = [0.8, 0.66, 0.52, 0.4];
+      var last = '';
+      var c = document.createElement('canvas');
+      var ctx = c.getContext('2d');
+      for (var si = 0; si < sizes.length; si++) {
+        var size = sizes[si];
+        c.width = size; c.height = size;
+        try {
+          ctx.clearRect(0, 0, size, size);
+          ctx.drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+        } catch (e) { return ''; }
+        for (var qi = 0; qi < quals.length; qi++) {
+          var d = '';
+          try { d = c.toDataURL('image/webp', quals[qi]); } catch (e) {}
+          if (!d || d.indexOf('data:image/webp') !== 0) {
+            try { d = c.toDataURL('image/jpeg', quals[qi]); } catch (e) { d = ''; }
+          }
+          if (!d) return '';
+          last = d;
+          if (d.length <= 2900) return d;
+        }
+      }
+      return last.length <= 2900 ? last : '';
+    } catch (e) { return ''; }
+  }
+  function viaBlob(src, done) {
+    try {
+      fetch(src, { credentials: 'include', cache: 'force-cache' })
+        .then(function (r) { return r.blob(); })
+        .then(function (blob) {
+          var u = URL.createObjectURL(blob);
+          var im = new Image();
+          im.onload = function () { var d = toDataUrl(im); URL.revokeObjectURL(u); done(d); };
+          im.onerror = function () { URL.revokeObjectURL(u); done(''); };
+          im.src = u;
+        })
+        .catch(function () { done(''); });
+    } catch (e) { done(''); }
+  }
+  function viaCors(src, done) {
+    try {
+      var im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = function () { done(toDataUrl(im)); };
+      im.onerror = function () { done(''); };
+      im.src = src;
+    } catch (e) { done(''); }
+  }
+  function attempt(list, i) {
+    if (i >= list.length) { send(''); return; }
+    var im = list[i];
+    var src = im.currentSrc || im.src || '';
+    var direct = toDataUrl(im);
+    if (direct) { send(direct); return; }
+    viaCors(src, function (d) {
+      if (d) { send(d); return; }
+      viaBlob(src, function (d2) {
+        if (d2) send(d2); else attempt(list, i + 1);
+      });
+    });
+  }
+  // 1) avatar do próprio perfil (cabeçalho da barra lateral)
+  // 2) seletores por texto alternativo/idioma
+  // 3) fallback: qualquer imagem de cabeçalho
+  var groups = [
+    ['#side header img', '#side img[alt*="Perfil" i]', '#side img[alt*="Profile" i]'],
+    ['[data-testid="default-user"] img', 'img[alt*="Foto do perfil" i]', 'img[alt*="Profile photo" i]'],
+    ['header img']
+  ];
+  for (var g = 0; g < groups.length; g++) {
+    var list = [];
+    for (var k = 0; k < groups[g].length; k++) {
+      try {
+        document.querySelectorAll(groups[g][k]).forEach(function (im) {
+          if (list.indexOf(im) < 0) list.push(im);
+        });
+      } catch (e) {}
+    }
+    list = list.filter(function (im) {
+      var w = im.naturalWidth || im.width || 0;
+      var h = im.naturalHeight || im.height || 0;
+      return w >= 24 && h >= 24;
+    });
+    if (list.length) {
+      list.sort(function (a, b) {
+        return ((b.naturalWidth || 0) * (b.naturalHeight || 0)) -
+               ((a.naturalWidth || 0) * (a.naturalHeight || 0));
+      });
+      attempt(list, 0);
+      return;
+    }
+  }
+  send('');
+})();
+"#;
+
+/// Prefixo/sufixo invisível usado pelo shim JS para transportar o payload no título.
+const NOTIFY_MARK: &str = "\u{2063}WN\u{2063}";
+/// Canal do clique esquerdo em link (shim JS → Rust).
+const LINK_MARK: &str = "\u{2063}WL\u{2063}";
+/// Canal da foto de perfil capturada da página do WhatsApp.
+const AVATAR_MARK: &str = "\u{2063}WA\u{2063}";
+
+fn decode_marked(title: &str, mark: &str) -> Option<String> {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let rest = title.trim().strip_prefix(mark)?;
+    let bytes = STANDARD.decode(rest.trim()).ok()?;
+    String::from_utf8(bytes).ok()
+}
+
+/// Decodifica o clique do shim JS → URL.
+fn parse_link_title(title: &str) -> Option<String> {
+    decode_marked(title, LINK_MARK)
+}
+
+/// Decodifica a foto capturada (data URL). Vazio = não encontrada na página.
+fn parse_avatar_title(title: &str) -> Option<String> {
+    decode_marked(title, AVATAR_MARK)
+}
+
+/// Confere se o data URL contém mesmo uma imagem completa (evita salvar um JPEG
+/// truncado se o canal do título cortar o payload).
+fn valid_image_data_url(data: &str) -> bool {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let Some((meta, payload)) = data.split_once(',') else {
+        return false;
+    };
+    if !meta.starts_with("data:image/") || meta.contains(";base64") == false {
+        return false;
+    }
+    let Ok(bytes) = STANDARD.decode(payload.trim()) else {
+        return false;
+    };
+    if bytes.len() < 32 {
+        return false;
+    }
+    if bytes.starts_with(&[0xFF, 0xD8]) {
+        // JPEG: precisa terminar com EOI (FF D9)
+        return bytes.ends_with(&[0xFF, 0xD9]);
+    }
+    if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        // WebP: tamanho RIFF deve bater com o arquivo completo
+        let riff = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
+        return riff.saturating_add(8) == bytes.len();
+    }
+    // PNG: assinatura + chunk IEND no final
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        return bytes.windows(4).any(|w| w == b"IEND");
+    }
+    false
+}
+
+/// Persiste a foto personalizada de uma conta e avisa a UI.
+fn store_account_avatar(app: &AppHandle, id: &str, data: &str) {
+    let st = app.state::<AppState>();
+    {
+        let mut accounts = st.accounts.lock().unwrap();
+        if let Some(acc) = accounts.iter_mut().find(|a| a.id == id) {
+            acc.avatar = data.to_string();
+            save_accounts(app, &accounts);
+        } else {
+            return;
+        }
+    }
+    let _ = app.emit("accounts-changed", ());
+    let _ = app.emit("avatar-updated", id.to_string());
+}
+
+/// Decodifica o título especial do shim → (contato/grupo, mensagem).
+fn parse_notify_title(title: &str) -> Option<(String, String)> {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let rest = title.trim().strip_prefix(NOTIFY_MARK)?;
+    let bytes = STANDARD.decode(rest.trim()).ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    Some((
+        v.get("t")?.as_str()?.to_string(),
+        v.get("b")?.as_str()?.to_string(),
+    ))
+}
+
+fn truncate_chars(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
+    out.push('…');
+    out
+}
+
+/// Toast "rico" a partir da Notification API do WhatsApp: título = nome do perfil,
+/// corpo = "Contato: mensagem".
+fn notify_from_page(app: &AppHandle, account_id: &str, contact: &str, message: &str) {
+    let st = app.state::<AppState>();
+    let (enabled, muted, show_contact, show_msg) = {
+        let s = st.settings.lock().unwrap();
+        (
+            s.notifications_enabled,
+            s.mute_all,
+            s.notifications_show_title,
+            s.notifications_show_message,
+        )
+    };
+    if !enabled || muted {
+        return;
+    }
+    let (name, acc_notif) = {
+        let accs = st.accounts.lock().unwrap();
+        match accs.iter().find(|a| a.id == account_id) {
+            Some(a) => (a.name.clone(), a.notifications),
+            None => return,
+        }
+    };
+    if !acc_notif {
+        return;
+    }
+    {
+        let mut last = st.last_notify_ms.lock().unwrap();
+        let now = now_ms();
+        // dois eventos muito próximos = mesmo toast (shim + título do WhatsApp)
+        if now.saturating_sub(*last.get(account_id).unwrap_or(&0)) < 1200 {
+            return;
+        }
+        last.insert(account_id.to_string(), now);
+    }
+    let contact = contact.trim();
+    let message = message.trim();
+    let body = if !show_msg {
+        "Nova mensagem…".to_string()
+    } else if show_contact && !contact.is_empty() {
+        format!("{contact}: {message}")
+    } else {
+        message.to_string()
+    };
+    let body = truncate_chars(&body, 240);
+    // título = nome do perfil (sempre); o contato aparece como prefixo no corpo
+    match show_toast(app, &name, &body) {
+        Ok(()) => log_line(app, &format!("toast conta={account_id} contato={contact}")),
+        Err(e) => log_line(app, &format!("toast erro: {e}")),
+    }
+}
+
+/// Injeta CSS customizado + JS + zoom + mute numa janela de conta do serviço.
+fn apply_account_customizations(
+    app: &AppHandle,
+    win: &tauri::webview::Webview,
+    account_id: &str,
+    service: Service,
+    zoom: f64,
+    mute: bool,
+    acc_custom_js: &str,
+) {
+    let css = wa_customizations_css(app, account_id);
+    if let Ok(css_json) = serde_json::to_string(&css) {
+        let _ = win.eval(format!(
+            "(function(){{var s=document.getElementById('nexora-custom-css');\
+             if(!s){{s=document.createElement('style');s.id='nexora-custom-css';document.head.appendChild(s);}}\
+             s.textContent={css_json};}})();"
+        ));
+    }
+    let _ = win.eval(format!("document.body.style.zoom='{zoom}';"));
+    // notificações nativas do Windows (toast com remetente/mensagem reais)
+    let _ = win.eval(notify_shim_js(service));
+    if mute {
+        let _ = win
+            .eval("document.querySelectorAll('audio,video').forEach(function(m){m.muted=true;});");
+    }
+    // JS global + por conta (rodado depois do CSS)
+    let (global_js, _acc_js) = {
+        let st = app.state::<AppState>();
+        let s = st.settings.lock().unwrap().clone();
+        (s.global_js.clone(), String::new())
+    };
+    if !global_js.trim().is_empty() {
+        let _ = win.eval(global_js.clone());
+    }
+    if !acc_custom_js.trim().is_empty() {
+        let _ = win.eval(acc_custom_js.to_string());
+    }
+}
+
+// ---------------------------------------------------------------------- TRAY
+fn now_ms() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
+}
+
+/// Mostra/restaura a janela principal. Usado pela bandeja e pela segunda instância
+/// (quando o usuário "abre o app de novo" com ele escondido na bandeja).
+///
+/// IMPORTANTE: usa `get_window` (Window) e NÃO `get_webview_window`. O Tauri só
+/// considera "webview window" uma janela cujo webview tem o mesmo label da janela;
+/// como as contas são webviews filhas (`wa-*`) na janela `main`, `get_webview_window("main")`
+/// passa a retornar **None** depois que a primeira conta abre — era exatamente por isso
+/// que a bandeja não trazia a janela de volta.
+fn show_main_window(app: &AppHandle) {
+    match main_window(app) {
+        Some(win) => {
+            let before = win.is_visible().unwrap_or(false);
+            let r_show = win.show();
+            let r_unmin = win.unminimize();
+            let r_focus = win.set_focus();
+            let after = win.is_visible().unwrap_or(false);
+            log_line(
+                app,
+                &format!(
+                    "show_main_window: antes={before} show={r_show:?} unmin={r_unmin:?} focus={r_focus:?} depois={after}"
+                ),
+            );
+        }
+        None => log_line(app, "show_main_window: janela main não encontrada"),
+    }
+    let visible = app
+        .state::<AppState>()
+        .webviews_visible
+        .lock()
+        .map(|v| *v)
+        .unwrap_or(true);
+    if visible {
+        // reposiciona/reexibe os webviews das contas (não bloqueia a main thread)
+        schedule_layout(app);
+    }
+}
+
+/// Agenda `show_main_window` fora da thread que chamou. Necessário porque o
+/// callback do plugin de instância única roda dentro de um `WM_COPYDATA`: chamar
+/// `show()` ali pode ser engolido (ou travar esperando o event loop).
+fn schedule_show_main_window(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        show_main_window(&app);
+    });
+}
+
+/// Notificação de fallback: o título do WhatsApp (`(N) WhatsApp`) sobe quando chega
+/// mensagem. Como o WebView2 pode bloquear a Notification API da página, usamos o
+/// título como gatilho confiável. O shim JS (com título/mensagem reais) tem
+/// prioridade: se ele notificou há menos de 6s, não duplicamos.
+fn maybe_notify_unread(app: &AppHandle, account_id: &str, unread: u32) {
+    // ignora os primeiros 12s: a página pode restaurar mensagens antigas ao abrir
+    if let Some(start) = START_MS.get() {
+        if now_ms().saturating_sub(*start) < 12_000 {
+            return;
+        }
+    }
+    // não incomodar se a janela está visível e em foco (o usuário está vendo)
+    if let Some(win) = main_window(app) {
+        if win.is_visible().unwrap_or(false) && win.is_focused().unwrap_or(false) {
+            return;
+        }
+    }
+    let st = app.state::<AppState>();
+    {
+        let s = st.settings.lock().unwrap();
+        if !s.notifications_enabled || s.mute_all {
+            return;
+        }
+    }
+    let name = {
+        let accs = st.accounts.lock().unwrap();
+        match accs.iter().find(|a| a.id == account_id) {
+            Some(a) if a.notifications => Some(a.name.clone()),
+            _ => None,
+        }
+    };
+    let Some(name) = name else { return };
+    {
+        let mut last = st.last_notify_ms.lock().unwrap();
+        let now = now_ms();
+        if now.saturating_sub(*last.get(account_id).unwrap_or(&0)) < 6000 {
+            return;
+        }
+        last.insert(account_id.to_string(), now);
+    }
+    let body = if unread == 1 {
+        "1 nova mensagem".to_string()
+    } else {
+        format!("{unread} novas mensagens")
+    };
+    match show_toast(app, &name, &body) {
+        Ok(()) => log_line(app, &format!("toast unread={unread} conta={account_id}")),
+        Err(e) => log_line(app, &format!("toast erro: {e}")),
+    }
+}
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, "open", "Abrir Nexora", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Configurações", true, None::<&str>)?;
+    let mute = MenuItem::with_id(app, "mute", "Silenciar tudo", true, None::<&str>)?;
+    let sep = PredefinedMenuItem::separator(app)?;
+    let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
+
+    let menu = Menu::with_items(app, &[&open, &settings, &mute, &sep, &quit])?;
+
+    // ícone da bandeja: usa o ícone padrão do app; se indisponível, embute o PNG
+    // (garante que a bandeja SEMPRE exista — sem ela o app ficaria inacessível).
+    let icon = match app.default_window_icon().cloned() {
+        Some(icon) => icon,
+        None => tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?,
+    };
+
+    let _tray = TrayIconBuilder::with_id("main")
+        .icon(icon)
+        .tooltip(APP_NAME)
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(move |app, event| match event.id().as_ref() {
+            "open" => show_main_window(app),
+            "settings" => {
+                let _ = app.emit("open-settings", ());
+                show_main_window(app);
+            }
+            "mute" => {
+                let st = app.state::<AppState>();
+                let mut s = st.settings.lock().unwrap();
+                s.mute_all = !s.mute_all;
+                let muted = s.mute_all;
+                drop(s);
+                let _ = app.emit("mute-changed", muted);
+            }
+            "quit" => {
+                app.exit(0);
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(move |tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                let app = tray.app_handle();
+                show_main_window(app);
+            }
+        })
+        .build(app)?;
+
+    Ok(())
+}
+
+// ===================================================================== TAURI COMMANDS
+#[tauri::command]
+fn app_version() -> String {
+    APP_VERSION.to_string()
+}
+
+#[tauri::command]
+fn list_accounts(state: State<'_, AppState>) -> Vec<Account> {
+    state.accounts.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn add_account(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    color: Option<String>,
+    service: Option<String>,
+) -> Result<Account, String> {
+    let mut accounts = state.accounts.lock().unwrap();
+    if accounts.len() >= MAX_ACCOUNTS {
+        return Err(format!("Limite de {MAX_ACCOUNTS} contas atingido."));
+    }
+    let service = service
+        .as_deref()
+        .and_then(Service::from_id)
+        .unwrap_or_default();
+    let used: Vec<String> = accounts.iter().map(|a| a.color.clone()).collect();
+    let chosen = color.unwrap_or_else(|| {
+        ACCOUNT_COLORS
+            .iter()
+            .find(|c| !used.iter().any(|u| u == *c))
+            .unwrap_or(&ACCOUNT_COLORS[0])
+            .to_string()
+    });
+    let account = Account {
+        id: uuid::Uuid::new_v4().simple().to_string()[..8].to_string(),
+        name: if name.trim().is_empty() {
+            format!("{} {}", service.display_name(), accounts.len() + 1)
+        } else {
+            name.trim().to_string()
+        },
+        color: chosen,
+        service,
+        enabled: true,
+        notifications: true,
+        unread: 0,
+        zoom: 1.0,
+        custom_css: String::new(),
+        custom_js: String::new(),
+        avatar: String::new(),
+    };
+    accounts.push(account.clone());
+    save_accounts(&app, &accounts);
+    drop(accounts);
+    let _ = app.emit("accounts-changed", ());
+    Ok(account)
+}
+
+#[tauri::command]
+fn remove_account(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+    // fecha a janela WebView da conta
+    let label = window_label_for_id(&app, &id);
+    if let Some(win) = app.get_webview(&label) {
+        let _ = win.close();
+    }
+    let mut accounts = state.accounts.lock().unwrap();
+    accounts.retain(|a| a.id != id);
+    save_accounts(&app, &accounts);
+    // remove perfil isolado: pasta de dados E o perfil nomeado do WebView2 (hex do id)
+    let profile = profile_dir(&app, &id);
+    let _ = fs::remove_dir_all(&profile);
+    let hex: String = profile_ident(&id)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    for base in profile_lookup_roots(&app) {
+        let _ = fs::remove_dir_all(base.join("EBWebView").join(format!("WV2Profile_{hex}")));
+    }
+    drop(accounts);
+    let _ = app.emit("accounts-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn rename_account(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+) -> Result<(), String> {
+    let mut accounts = state.accounts.lock().unwrap();
+    if let Some(acc) = accounts.iter_mut().find(|a| a.id == id) {
+        acc.name = name;
+        save_accounts(&app, &accounts);
+    }
+    let _ = app.emit("accounts-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn set_account_color(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    color: String,
+) -> Result<(), String> {
+    let mut accounts = state.accounts.lock().unwrap();
+    if let Some(acc) = accounts.iter_mut().find(|a| a.id == id) {
+        acc.color = color;
+        save_accounts(&app, &accounts);
+    }
+    let _ = app.emit("accounts-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn set_account_avatar(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    avatar: Option<String>,
+) -> Result<(), String> {
+    let data = avatar.unwrap_or_default();
+    if !data.is_empty() {
+        if !data.starts_with("data:image/") {
+            return Err("Formato de imagem inválido.".into());
+        }
+        if data.len() > 4_000_000 {
+            return Err("Imagem muito grande (máx. ~3 MB).".into());
+        }
+        if !valid_image_data_url(&data) {
+            return Err("A imagem enviada está corrompida ou incompleta.".into());
+        }
+    }
+    {
+        let mut accounts = state.accounts.lock().unwrap();
+        match accounts.iter_mut().find(|a| a.id == id) {
+            Some(acc) => {
+                acc.avatar = data;
+                save_accounts(&app, &accounts);
+            }
+            None => return Err("Conta não encontrada.".into()),
+        }
+    }
+    let _ = app.emit("accounts-changed", ());
+    Ok(())
+}
+
+/// Lê a foto do próprio perfil no WhatsApp Web da conta. O resultado chega de forma
+/// assíncrona pelo título da página (`WA_AVATAR_CAPTURE_JS`) e é persistido em
+/// `Account.avatar`; a UI é avisada por `accounts-changed`/`avatar-updated`.
+#[tauri::command]
+fn capture_account_avatar(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<(), String> {
+    let service = state
+        .accounts
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|a| a.id == id)
+        .map(|a| a.service)
+        .ok_or_else(|| "Conta não encontrada.".to_string())?;
+    if !service.supports_avatar_capture() {
+        return Err(format!(
+            "A captura automática está disponível apenas para {}. Envie uma imagem do computador para esta conta.",
+            Service::Whatsapp.display_name()
+        ));
+    }
+    let win = app
+        .get_webview(&window_label_for_id(&app, &id))
+        .ok_or_else(|| {
+            format!(
+                "A conta ainda não está aberta. Abra o {} dela e tente de novo.",
+                service.display_name()
+            )
+        })?;
+    win.eval(WA_AVATAR_CAPTURE_JS)
+        .map_err(|e| format!("Não foi possível ler a página: {e}"))?;
+    log_line(&app, &format!("captura de avatar solicitada conta={id}"));
+    Ok(())
+}
+
+#[tauri::command]
+fn set_account_notifications(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut accounts = state.accounts.lock().unwrap();
+    if let Some(acc) = accounts.iter_mut().find(|a| a.id == id) {
+        acc.notifications = enabled;
+        save_accounts(&app, &accounts);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_account_custom(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    css: Option<String>,
+    js: Option<String>,
+) -> Result<(), String> {
+    let mut accounts = state.accounts.lock().unwrap();
+    if let Some(acc) = accounts.iter_mut().find(|a| a.id == id) {
+        if let Some(c) = css {
+            acc.custom_css = c;
+        }
+        if let Some(j) = js {
+            acc.custom_js = j;
+        }
+        save_accounts(&app, &accounts);
+    }
+    drop(accounts);
+    let _ = app.emit("accounts-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn set_account_zoom(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    zoom: f64,
+) -> Result<(), String> {
+    let zoom = zoom.clamp(0.6, 1.8);
+    {
+        let mut accounts = state.accounts.lock().unwrap();
+        if let Some(acc) = accounts.iter_mut().find(|a| a.id == id) {
+            acc.zoom = zoom;
+            save_accounts(&app, &accounts);
+        }
+    }
+    if let Some(win) = app.get_webview(&window_label_for_id(&app, &id)) {
+        let _ = win.eval(format!("document.body.style.zoom = '{}';", zoom));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn switch_account(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+    *state.active_account.lock().unwrap() = id.clone();
+    let account = state
+        .accounts
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|a| a.id == id)
+        .cloned();
+    if let Some(acc) = account {
+        // add_child BLOQUEIA esperando a main thread → nunca chamar da main thread.
+        let a = app.clone();
+        std::thread::spawn(move || {
+            if let Err(e) = create_or_focus_account_window(&a, &acc) {
+                log_line(&a, &format!("switch_account webview: {}", e));
+            }
+        });
+    }
+    let _ = app.emit("active-account", id);
+    Ok(())
+}
+
+#[tauri::command]
+fn reload_account(app: AppHandle, id: String) -> Result<(), String> {
+    if let Some(win) = app.get_webview(&window_label_for_id(&app, &id)) {
+        let _ = win.eval("location.reload();");
+    }
+    Ok(())
+}
+
+/// Abre/fecha o inspetor (DevTools) da conta ativa. A preferência "Habilitar DevTools"
+/// controla o atalho `Ctrl+Shift+I`; o recurso `devtools` do Tauri precisa estar compilado
+/// no release para o inspetor existir fora de builds de desenvolvimento.
+#[tauri::command]
+fn open_devtools(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    if !state.settings.lock().unwrap().devtools {
+        return Err("Habilite DevTools em Configurações → Avançado.".into());
+    }
+    let active = state.active_account.lock().unwrap().clone();
+    let label = if active.is_empty() {
+        "main".to_string()
+    } else {
+        window_label_for_id(&app, &active)
+    };
+    let webview = app
+        .get_webview(&label)
+        .or_else(|| app.get_webview("main"))
+        .ok_or_else(|| "WebView não encontrado.".to_string())?;
+    if webview.is_devtools_open() {
+        webview.close_devtools();
+    } else {
+        webview.open_devtools();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_mute(app: AppHandle, state: State<'_, AppState>, muted: bool) -> Result<(), String> {
+    {
+        let mut s = state.settings.lock().unwrap();
+        s.mute_all = muted;
+        save_settings(&app, &s);
+    }
+    // aplica imediatamente a TODAS as contas (webviews `wa-*` / `tg-*`)
+    let js = format!(
+        "document.querySelectorAll('audio,video').forEach(function(m){{m.muted={muted};}});"
+    );
+    for (label, webview) in app.webviews() {
+        if is_account_window_label(&label) {
+            let _ = webview.eval(js.clone());
+        }
+    }
+    let _ = app.emit("mute-changed", muted);
+    Ok(())
+}
+
+#[tauri::command]
+fn get_settings(state: State<'_, AppState>) -> Settings {
+    state.settings.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn set_setting(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    key: String,
+    value: serde_json::Value,
+) -> Result<Settings, String> {
+    {
+        let mut s = state.settings.lock().unwrap();
+        apply_setting(&mut s, &key, &value);
+        save_settings(&app, &s);
+    }
+    let snapshot = state.settings.lock().unwrap().clone();
+
+    // efeitos imediatos
+    match key.as_str() {
+        "autostart" => apply_autostart(&app, snapshot.autostart),
+        "tray_enabled" => apply_tray_visibility(&app, snapshot.tray_enabled),
+        "sidebar_collapsed" => {
+            *state.sidebar_px.lock().unwrap() = if snapshot.sidebar_collapsed {
+                SIDEBAR_COLLAPSED
+            } else {
+                SIDEBAR_EXPANDED
+            };
+            schedule_layout(&app);
+        }
+        _ => {}
+    }
+    let _ = app.emit("settings-changed", &snapshot);
+    Ok(snapshot)
+}
+
+fn apply_setting(s: &mut Settings, key: &str, value: &serde_json::Value) {
+    match key {
+        "autostart" => s.autostart = value.as_bool().unwrap_or(s.autostart),
+        "start_minimized" => s.start_minimized = value.as_bool().unwrap_or(s.start_minimized),
+        "close_to_tray" => s.close_to_tray = value.as_bool().unwrap_or(s.close_to_tray),
+        "tray_enabled" => s.tray_enabled = value.as_bool().unwrap_or(s.tray_enabled),
+        "mute_all" => s.mute_all = value.as_bool().unwrap_or(s.mute_all),
+        "theme" => s.theme = value.as_str().unwrap_or(&s.theme).to_string(),
+        "accent_color" => s.accent_color = value.as_str().unwrap_or(&s.accent_color).to_string(),
+        "compact" => s.compact = value.as_bool().unwrap_or(s.compact),
+        "font_size" => s.font_size = value.as_u64().unwrap_or(s.font_size as u64) as u32,
+        "font_family" => s.font_family = value.as_str().unwrap_or(&s.font_family).to_string(),
+        "custom_css_app" => {
+            s.custom_css_app = value.as_str().unwrap_or(&s.custom_css_app).to_string()
+        }
+        "force_wa_dark" => s.force_wa_dark = value.as_bool().unwrap_or(s.force_wa_dark),
+        "global_css" => s.global_css = value.as_str().unwrap_or(&s.global_css).to_string(),
+        "global_js" => s.global_js = value.as_str().unwrap_or(&s.global_js).to_string(),
+        "notifications_enabled" => {
+            s.notifications_enabled = value.as_bool().unwrap_or(s.notifications_enabled)
+        }
+        "notifications_show_title" => {
+            s.notifications_show_title = value.as_bool().unwrap_or(s.notifications_show_title)
+        }
+        "notifications_show_message" => {
+            s.notifications_show_message = value.as_bool().unwrap_or(s.notifications_show_message)
+        }
+        "downloads_path" => {
+            s.downloads_path = value.as_str().unwrap_or(&s.downloads_path).to_string()
+        }
+        "downloads_ask" => s.downloads_ask = value.as_bool().unwrap_or(s.downloads_ask),
+        "downloads_open_folder" => {
+            s.downloads_open_folder = value.as_bool().unwrap_or(s.downloads_open_folder)
+        }
+        "devtools" => s.devtools = value.as_bool().unwrap_or(s.devtools),
+        "links_whatsapp" => s.links_whatsapp = value.as_bool().unwrap_or(s.links_whatsapp),
+        "links_telegram" => s.links_telegram = value.as_bool().unwrap_or(s.links_telegram),
+        "sidebar_collapsed" => s.sidebar_collapsed = value.as_bool().unwrap_or(s.sidebar_collapsed),
+        _ => {}
+    }
+}
+
+fn apply_autostart(app: &AppHandle, enable: bool) {
+    use tauri_plugin_autostart::ManagerExt;
+    let mgr = app.autolaunch();
+    let _ = if enable { mgr.enable() } else { mgr.disable() };
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, enable: bool) -> Result<bool, String> {
+    apply_autostart(&app, enable);
+    let st = app.state::<AppState>();
+    st.settings.lock().unwrap().autostart = enable;
+    save_settings(&app, &st.settings.lock().unwrap());
+    Ok(enable)
+}
+
+#[tauri::command]
+fn is_autostart(app: AppHandle) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn open_data_folder(app: AppHandle, which: String) -> Result<(), String> {
+    let path = match which.as_str() {
+        "profiles" => profiles_dir(&app),
+        "local" => local_data_dir(&app),
+        _ => app_data_dir(&app),
+    };
+    let _ = fs::create_dir_all(&path);
+    // abre no Explorador
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("explorer").arg(path).spawn();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn open_external_url(app: AppHandle, target: String) -> Result<(), String> {
+    // roteia links de mensageiros para a conta certa; o resto vai ao navegador
+    if target.starts_with("http://")
+        || target.starts_with("https://")
+        || target.starts_with("tg://")
+        || target.starts_with("whatsapp://")
+    {
+        handle_external_message(&app, &target);
+    }
+    Ok(())
+}
+
+/// Mostra um toast nativo. No Windows usa `notify-rust` direto (erros de verdade
+/// em vez de serem engolidos pelo plugin) e cai para o AUMID do PowerShell se o
+/// AppUserModelID do app não estiver registrado — assim o toast SEMPRE aparece.
+fn show_toast(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let mut n = notify_rust::Notification::new();
+        n.summary(title).body(body).app_id(APP_ID);
+        match n.show() {
+            Ok(_) => Ok(()),
+            Err(e1) => {
+                let mut fb = notify_rust::Notification::new();
+                fb.summary(title).body(body);
+                match fb.show() {
+                    Ok(_) => {
+                        log_line(app, &format!("toast fallback PowerShell: {e1}"));
+                        Ok(())
+                    }
+                    Err(e2) => {
+                        log_line(app, &format!("toast falhou: {e1} / {e2}"));
+                        Err(format!("{e1} / {e2}"))
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        app.notification()
+            .builder()
+            .title(title)
+            .body(body)
+            .show()
+            .map_err(|e| e.to_string())
+    }
+}
+
+#[tauri::command]
+fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    let st = app.state::<AppState>();
+    let (enabled, show_title, show_msg, muted) = {
+        let s = st.settings.lock().unwrap();
+        (
+            s.notifications_enabled,
+            s.notifications_show_title,
+            s.notifications_show_message,
+            s.mute_all,
+        )
+    };
+    if !enabled || muted {
+        return Ok(());
+    }
+    let title = if show_title {
+        title
+    } else {
+        APP_NAME.to_string()
+    };
+    let body = if show_msg {
+        body
+    } else {
+        "Nova mensagem…".into()
+    };
+    // marca para o fallback por título não duplicar o toast
+    st.last_notify_ms
+        .lock()
+        .unwrap()
+        .insert("__app__".to_string(), now_ms());
+    show_toast(&app, &title, &body)
+}
+
+/// Esconde/mostra os webviews das contas. Chamado quando um diálogo HTML (configurações /
+/// nova conta) abre — senão o webview NATIVO do WhatsApp fica por CIMA do diálogo.
+#[tauri::command]
+fn set_webviews_visible(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    visible: bool,
+) -> Result<(), String> {
+    *state.webviews_visible.lock().unwrap() = visible;
+    layout_account_webviews(&app);
+    Ok(())
+}
+
+/// Colapsa/expande a sidebar do Nexora. Ajusta a largura usada no layout dos webviews
+/// (a área do WhatsApp passa a ocupar o espaço liberado).
+#[tauri::command]
+fn set_sidebar_collapsed(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    collapsed: bool,
+) -> Result<(), String> {
+    let width = if collapsed {
+        SIDEBAR_COLLAPSED
+    } else {
+        SIDEBAR_EXPANDED
+    };
+    *state.sidebar_px.lock().unwrap() = width;
+    state.settings.lock().unwrap().sidebar_collapsed = collapsed;
+    save_settings(&app, &state.settings.lock().unwrap());
+    schedule_layout(&app);
+    Ok(())
+}
+
+// =========================================================================== run
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Caminho de log (definido no `setup`), usado pelo panic hook antes de haver AppHandle.
+static LOG_DIR: OnceLock<PathBuf> = OnceLock::new();
+/// Instante de início do processo — usado para não notificar mensagens antigas no boot.
+static START_MS: OnceLock<u128> = OnceLock::new();
+
+pub fn run() {
+    let _ = START_MS.set(now_ms());
+    // Panics viram registro em disco em vez de só fechar a janela.
+    std::panic::set_hook(Box::new(|info| {
+        if let Some(dir) = LOG_DIR.get() {
+            let _ = fs::create_dir_all(dir);
+            if let Ok(mut f) = fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir.join("panic.log"))
+            {
+                let _ = writeln!(f, "PANIC: {}", info);
+            }
+        }
+    }));
+
+    // ── Instância única ──
+    // O `tauri-plugin-single-instance` já usa um mutex nomeado + janela de mensagens
+    // no Windows. Não usamos lock por arquivo (expirava e deixava abrir 2 instâncias →
+    // 2 ícones na bandeja). O callback abaixo traz a janela existente para frente.
+
+    let mut builder = tauri::Builder::default();
+
+    // Instância única + repasse de argumentos/deep-links (Windows named pipes).
+    builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        // usuário tentou abrir o app de novo (atalho/menu iniciar) com ele na bandeja:
+        // restaura a janela em vez de simplesmente sair. Defere para fora do
+        // WM_COPYDATA, senão o show() pode ser engolido.
+        log_line(app, &format!("single-instance callback args={argv:?}"));
+        schedule_show_main_window(app);
+        for arg in argv.iter().skip(1) {
+            if !arg.starts_with('-') {
+                handle_external_message(app, arg);
+            }
+        }
+    }));
+
+    builder = builder
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                // NÃO salvar/restaurar visibilidade: fechar para a bandeja deixa a janela
+                // escondida e o estado antigo podia reabrir o app invisível.
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .build(),
+        )
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--hideStart"]),
+        ));
+
+    builder
+        .manage(AppState::default())
+        .setup(|app| {
+            let app_handle = app.handle().clone();
+
+            // registra o diretório de log p/ panic hook + diagnósticos
+            let _ = LOG_DIR.set(app_data_dir(&app_handle).join("logs"));
+            log_line(
+                &app_handle,
+                &format!("setup start v{} (tauri), accounts dir={}", APP_VERSION, accounts_file(&app_handle).display()),
+            );
+
+            // AppUserModelID nativo (Windows) — Tauri usa `identifier`, reforçamos.
+            #[cfg(windows)]
+            {
+                set_app_user_model_id(APP_ID);
+                // registra no HKCU para os toasts nativos funcionarem (app não empacotado)
+                register_app_user_model_id();
+                // diagnóstico opcional: NEXORA_TEST_NOTIFY=1 mostra um toast 3s após abrir
+                if std::env::var("NEXORA_TEST_NOTIFY").ok().as_deref() == Some("1") {
+                    let test_app = app_handle.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_secs(3));
+                        match show_toast(&test_app, "Nexora", "Teste de notificação do Windows") {
+                            Ok(()) => log_line(&test_app, "test toast ok"),
+                            Err(e) => log_line(&test_app, &format!("test toast erro: {e}")),
+                        }
+                    });
+                }
+                // diagnóstico opcional: NEXORA_TEST_LINK=1 abre um link assim que a
+                // janela estiver em foco (valida ShellExecuteW + primeiro plano).
+                if std::env::var("NEXORA_TEST_LINK").ok().as_deref() == Some("1") {
+                    let test_app = app_handle.clone();
+                    std::thread::spawn(move || {
+                        for _ in 0..300 {
+                            if let Some(w) = main_window(&test_app) {
+                                if w.is_focused().unwrap_or(false) {
+                                    break;
+                                }
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(100));
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(800));
+                        log_line(&test_app, "test link: disparando ShellExecuteW");
+                        let _ = tauri::async_runtime::block_on(open_external(
+                            &test_app,
+                            "https://example.com/nexora-test?a=1&b=2",
+                        ));
+                    });
+                }
+                // diagnóstico opcional: NEXORA_TEST_CLICK=1 injeta um clique sintético
+                // num link externo dentro do WhatsApp e valida o canal shim → Rust.
+                if std::env::var("NEXORA_TEST_CLICK").ok().as_deref() == Some("1") {
+                    let test_app = app_handle.clone();
+                    std::thread::spawn(move || {
+                        let mut id = String::new();
+                        for _ in 0..300 {
+                            id = test_app
+                                .state::<AppState>()
+                                .active_account
+                                .lock()
+                                .unwrap()
+                                .clone();
+                            if !id.is_empty()
+                                && test_app.get_webview(&window_label_for_id(&test_app, &id)).is_some()
+                            {
+                                break;
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(200));
+                        }
+                        if id.is_empty() {
+                            log_line(&test_app, "test click: conta ativa nao encontrada");
+                            return;
+                        }
+                        std::thread::sleep(std::time::Duration::from_secs(12));
+                        let js = r#"(function(){
+  var a = document.createElement('a');
+  a.href = 'https://example.com/nexora-click?a=1&b=2';
+  a.textContent = 'nexora-test-click';
+  a.style.position = 'fixed'; a.style.left = '8px'; a.style.top = '8px';
+  a.style.zIndex = '2147483647'; a.style.background = '#21c063'; a.style.color = '#fff';
+  a.style.padding = '6px'; a.style.fontSize = '14px';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ try { a.remove(); } catch (e) {} }, 1500);
+})();"#;
+                        if let Some(win) = test_app.get_webview(&window_label_for_id(&test_app, &id)) {
+                            match win.eval(js) {
+                                Ok(()) => log_line(&test_app, "test click: clique sintetico disparado"),
+                                Err(e) => log_line(&test_app, &format!("test click: eval falhou: {e}")),
+                            }
+                        }
+                    });
+                }
+                // diagnóstico opcional: NEXORA_TEST_AVATAR=1 pede a foto do perfil
+                // do WhatsApp da conta ativa e valida captura + persistência.
+                if std::env::var("NEXORA_TEST_AVATAR").ok().as_deref() == Some("1") {
+                    let test_app = app_handle.clone();
+                    std::thread::spawn(move || {
+                        let mut id = String::new();
+                        for _ in 0..300 {
+                            id = test_app
+                                .state::<AppState>()
+                                .active_account
+                                .lock()
+                                .unwrap()
+                                .clone();
+                            if !id.is_empty()
+                                && test_app.get_webview(&window_label_for_id(&test_app, &id)).is_some()
+                            {
+                                break;
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(200));
+                        }
+                        if id.is_empty() {
+                            log_line(&test_app, "test avatar: conta ativa nao encontrada");
+                            return;
+                        }
+                        std::thread::sleep(std::time::Duration::from_secs(15));
+                        log_line(&test_app, "test avatar: solicitando captura");
+                        if let Err(e) = capture_account_avatar(
+                            test_app.clone(),
+                            test_app.state::<AppState>(),
+                            id.clone(),
+                        ) {
+                            log_line(&test_app, &format!("test avatar: {e}"));
+                        }
+                    });
+                }
+            }
+
+            // carrega persistência
+            let accounts = load_accounts(&app_handle);
+            let settings = load_settings(&app_handle);
+            {
+                let st = app_handle.state::<AppState>();
+                *st.accounts.lock().unwrap() = accounts.clone();
+                *st.settings.lock().unwrap() = settings.clone();
+                *st.sidebar_px.lock().unwrap() = if settings.sidebar_collapsed {
+                    SIDEBAR_COLLAPSED
+                } else {
+                    SIDEBAR_EXPANDED
+                };
+            }
+
+            // semeia conta inicial no primeiro acesso (como upstream/Nexora 1.x)
+            if accounts.is_empty() {
+                let st = app_handle.state::<AppState>();
+                let acc = Account {
+                    id: uuid::Uuid::new_v4().simple().to_string()[..8].to_string(),
+                    name: "Pessoal".into(),
+                    color: ACCOUNT_COLORS[0].into(),
+                    service: Service::Whatsapp,
+                    enabled: true,
+                    notifications: true,
+                    unread: 0,
+                    zoom: 1.0,
+                    custom_css: String::new(),
+                    custom_js: String::new(),
+                    avatar: String::new(),
+                };
+                let mut accs = st.accounts.lock().unwrap();
+                accs.push(acc.clone());
+                save_accounts(&app_handle, &accs);
+                *st.active_account.lock().unwrap() = acc.id.clone();
+            }
+
+            // bandeja (criada sempre; a visibilidade segue a preferência)
+            if let Err(e) = build_tray(&app_handle) {
+                log_line(&app_handle, &format!("build_tray erro: {e}"));
+            }
+            apply_tray_visibility(&app_handle, settings.tray_enabled);
+
+            // tema escuro automático / claro / escuro
+            apply_theme(&app_handle, &settings.theme);
+
+            // janela principal
+            if let Some(win) = main_window(&app_handle) {
+                let _ = win.set_title(APP_NAME);
+                // ícone NOVO em tudo: janela, taskbar (AppUserModelID já definido)
+                if let Some(icon) = app_handle.default_window_icon() {
+                    let _ = win.set_icon(icon.clone());
+                }
+                // inicia minimizado na bandeja se pedido (só faz sentido com bandeja ativa)
+                let hidden = settings.tray_enabled
+                    && (settings.start_minimized
+                        || std::env::args().any(|a| a == "--hideStart"));
+                if hidden {
+                    let _ = win.hide();
+                } else {
+                    let _ = win.show();
+                }
+            }
+
+            // registra schemes deep-link em runtime (Windows; no-op se indisponível)
+            #[cfg(any(windows, target_os = "linux"))]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                let _ = app_handle.deep_link().register("nexora");
+                let _ = app_handle.deep_link().register("whatsapp");
+                let _ = app_handle.deep_link().register("tg");
+            }
+
+            // deep-links recebidos em runtime
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                let app2 = app_handle.clone();
+                app_handle.deep_link().on_open_url(move |event| {
+                    for url in event.urls() {
+                        handle_external_message(&app2, url.as_str());
+                    }
+                });
+            }
+
+            // abre contas habilitadas como webviews isolados — SEMPRE fora da main thread:
+            // `add_child` faz `send_user_message(...) + rx.recv()`. Dentro do `setup`
+            // estamos na main thread, e o `rx.recv()` nunca é atendido → o app TRAVA ao
+            // iniciar. `std::thread::spawn` roda fora da main → o event loop atende.
+            let opener = app_handle.clone();
+            std::thread::spawn(move || {
+                let st = opener.state::<AppState>();
+                let to_open = st.accounts.lock().unwrap().clone();
+                for acc in to_open.iter().filter(|a| a.enabled) {
+                    if let Err(e) = create_or_focus_account_window(&opener, acc) {
+                        log_line(&opener, &format!("create webview erro: {}", e));
+                    }
+                }
+                if let Some(first) = to_open.first() {
+                    *st.active_account.lock().unwrap() = first.id.clone();
+                }
+                log_line(&opener, "webviews iniciais criados");
+                layout_account_webviews(&opener);
+
+                // diagnóstico: NEXORA_TEST_NOTIFY=1 injeta uma notificação "real" na
+                // página 10s após abrir, exercitando o canal shim → título → Rust.
+                if std::env::var("NEXORA_TEST_NOTIFY").ok().as_deref() == Some("1") {
+                    let t = opener.clone();
+                    let ids: Vec<String> = to_open
+                        .iter()
+                        .filter(|a| a.enabled)
+                        .map(|a| a.id.clone())
+                        .collect();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_secs(10));
+                        for id in ids {
+                            if let Some(win) = t.get_webview(&window_label_for_id(&t, &id)) {
+                                let _ = win.eval(
+                                    "try{new Notification('Contato Teste',{body:'Estou bem sim, e você?'});}catch(e){}",
+                                );
+                                log_line(&t, &format!("test notify (pagina) conta={id}"));
+                            }
+                        }
+                    });
+                }
+            });
+
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            match event {
+                // fechar→bandeja
+                WindowEvent::CloseRequested { api, .. } => {
+                    if window.label() == "main" {
+                        let st = window.app_handle().state::<AppState>();
+                        let (close_to_tray, tray) = {
+                            let s = st.settings.lock().unwrap();
+                            (s.close_to_tray, s.tray_enabled)
+                        };
+                        if close_to_tray && tray {
+                            api.prevent_close();
+                            let _ = window.hide();
+                        }
+                    }
+                }
+                // reposiciona os webviews de conta na mesma janela ao redimensionar
+                WindowEvent::Resized(_) => {
+                    if window.label() == "main" {
+                        layout_account_webviews(window.app_handle());
+                    }
+                }
+                // reposiciona os webviews de conta na mesma janela ao mudar DPI
+                WindowEvent::ScaleFactorChanged { .. } => {
+                    if window.label() == "main" {
+                        layout_account_webviews(window.app_handle());
+                    }
+                }
+                _ => {}
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_version,
+            list_accounts,
+            add_account,
+            remove_account,
+            rename_account,
+            set_account_color,
+            set_account_avatar,
+            capture_account_avatar,
+            set_account_notifications,
+            set_account_custom,
+            set_account_zoom,
+            switch_account,
+            reload_account,
+            open_devtools,
+            set_mute,
+            get_settings,
+            set_setting,
+            set_autostart,
+            is_autostart,
+            open_data_folder,
+            open_external_url,
+            notify,
+            set_webviews_visible,
+            set_sidebar_collapsed
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Nexora");
+}
+
+// ---------------------------------------------------------------- tema
+fn apply_theme(app: &AppHandle, theme: &str) {
+    use tauri::Theme;
+    let t = match theme {
+        "dark" => Some(Theme::Dark),
+        "light" => Some(Theme::Light),
+        _ => None, // auto: deixa o sistema decidir
+    };
+    if let Some(win) = main_window(app) {
+        let _ = win.set_theme(t);
+    }
+    // barra de título escura no Windows acompanha o tema automaticamente.
+    let _ = app.emit("theme-changed", theme);
+}
+
+// ---------------------------------------------------------------- Windows nativo
+#[cfg(windows)]
+fn set_app_user_model_id(app_id: &str) {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    // chamada via windows-sys não necessária: Tauri já define o identifier;
+    // reforçamos explicitamente para toasts/agrupamento da taskbar.
+    let wide: Vec<u16> = OsStr::new(app_id)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: ponteiro válido para string wide terminada em NUL; só no Windows.
+    #[link(name = "shell32")]
+    extern "system" {
+        fn SetCurrentProcessExplicitAppUserModelID(app_id: *const u16) -> i32;
+    }
+    unsafe {
+        let _ = SetCurrentProcessExplicitAppUserModelID(wide.as_ptr());
+    }
+}
+
+/// Registra o AppUserModelID no HKCU. Um app Win32 **não empacotado** (MSIX) só
+/// consegue mostrar toasts se o AUMID estiver registrado; sem isso o
+/// `CreateToastNotifierWithId` falha silenciosamente e nenhum toast aparece.
+#[cfg(windows)]
+fn register_app_user_model_id() {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let path = format!(r"Software\Classes\AppUserModelId\{APP_ID}");
+    if let Ok((key, _)) = hkcu.create_subkey(&path) {
+        let _ = key.set_value("DisplayName", &APP_NAME);
+        let _ = key.set_value("IconBackgroundColor", &"0");
+    }
+}

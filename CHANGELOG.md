@@ -1,0 +1,163 @@
+# Changelog
+
+Todas as mudanças relevantes do **Nexora** são documentadas aqui.
+O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa
+[Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## [Não lançado]
+
+- Correções e melhorias em andamento.
+
+## [5.0.0] — 2026-12-04
+
+Notas de lançamento: [docs/releases/v5.0.0.md](docs/releases/v5.0.0.md).
+
+### Adicionado
+
+- **Nexora**: nova identidade do produto (antes WappHub), com o slogan
+  *“All your conversations. One place.”* e novo identificador `com.nexora.app`.
+- **Suporte a Telegram**: contas de **Telegram Web** convivem com contas de **WhatsApp Web**
+  na mesma janela, com seletor de serviço ao criar a conta e indicador de serviço na barra
+  lateral e em **Contas e perfis**.
+- **Registro de serviços no Rust (`Service`)**: URL, hosts permitidos, prefixo de janela,
+  cor padrão e capacidades (ex.: captura de avatar) deixam de ser específicos do WhatsApp.
+  Contas antigas sem o campo `service` são lidas como WhatsApp.
+- **Webviews de conta com prefixo por serviço** (`wa-<id>` / `tg-<id>`), incluindo
+  `capabilities` e layout.
+- **Links inteligentes por serviço**:
+  - `whatsapp://…`, `wa.me/…` e `api.whatsapp.com/send` abrem na conta de WhatsApp;
+  - `tg://…`, `https://t.me/…` e `https://telegram.me/…` abrem na conta de Telegram;
+  - deep links do Telegram são convertidos para `https://web.telegram.org/a/#?tgaddr=…`;
+  - sem conta do serviço, o link vai para o navegador padrão.
+- **Protocolos** `nexora://`, `whatsapp://` e `tg://` registrados no usuário do Windows.
+- Novas opções em **Configurações → Avançado → Links e protocolos**:
+  `links_whatsapp` e `links_telegram`.
+- **Navegação pendente**: deep links recebidos antes do webview terminar de carregar são
+  aplicados quando a página fica pronta.
+- Shim de notificações/links parametrizado por serviço (lista de domínios internos).
+- Novos rótulos e textos de interface para multichat; comandos `add_account` (com `service`)
+  e `capture_account_avatar`.
+
+### Alterado
+
+- **Renomeação completa** de WappHub para **Nexora** em código, UI, documentação, workflows,
+  templates, instaladores e metadados (identificador `com.nexora.app`, executável `nexora.exe`).
+- README PT/EN, tutorial, arquitetura, instalação, build, FAQ, changelog e atribuição
+  reescritos para o modelo multichat.
+- Captura automática de foto continua disponível **apenas no WhatsApp**; contas de Telegram
+  usam upload de imagem.
+- Textos de interface e logs deixam de assumir WhatsApp como único serviço.
+
+### Observações
+
+- **Sem migração automática** dos dados do WappHub 4.x (`com.wapphub.app`). A instalação do
+  Nexora 5.0.0 começa vazia; faça login novamente ou copie manualmente as pastas de dados.
+- Limite de **8 contas** somando todos os serviços.
+
+## [4.0.0] — 2026-12-03
+
+Notas de lançamento: [docs/releases/v4.0.0.md](docs/releases/v4.0.0.md).
+
+### Adicionado
+
+- **Clique esquerdo em links de conversa** abre o link no navegador padrão. Um shim injetado
+  antes do WhatsApp Web captura o evento na fase de captura (com fallback por
+  `mousedown`/`mouseup`), cancela o comportamento da página e entrega a URL ao Rust.
+- **Navegador em primeiro plano**: após abrir o link, o Nexora resolve o navegador padrão
+  (`UserChoiceLatest` → `ProgId` → comando), restaura a janela se estiver minimizada e chama
+  `AllowSetForegroundWindow` + `SetForegroundWindow`.
+- **Foto personalizada por conta** em **Configurações → Contas e perfis**:
+  - upload de imagem com recorte quadrado automático (256×256 JPEG);
+  - importação da **foto do perfil do WhatsApp** conectado;
+  - remoção da foto (volta para cor + iniciais);
+  - prévia e atualização imediata da barra lateral.
+- **`Account.avatar`** persistido em `accounts.json` (`#[serde(default)]`, compatível com
+  arquivos antigos).
+- Novos comandos `set_account_avatar` e `capture_whatsapp_avatar`.
+- Logs de diagnóstico para links (`on_new_window`, `on_navigation`, `clique em link (shim)`,
+  `open_external`, `foco no navegador`) e avatar.
+- Documentação para publicação no GitHub: README PT/EN, tutorial, instalação, build,
+  arquitetura, FAQ, changelog, política de segurança, contribuição, atribuição, templates de
+  issue/PR e workflows de CI/release.
+
+### Corrigido
+
+- **Links não abriam no clique esquerdo** (apenas pelo menu de contexto → “Abrir link em nova
+  janela”). O clique era consumido pelo JavaScript do WhatsApp Web e não chegava ao Tauri.
+- **Abertura duplicada de links** quando o mesmo clique chegava pelo shim e por
+  `on_new_window`/`on_navigation`: dedupe por URL em 1,5 s.
+- **JPEG truncado na captura de avatar**: o título do WebView2 é limitado a 4096 caracteres.
+  A captura agora usa WebP adaptativo (≤ 2.900 caracteres) e o Rust valida a imagem completa
+  (JPEG EOI, WebP RIFF ou PNG IEND) antes de salvar.
+- **Navegador abrindo atrás/minimizado**: foco reafirmado enquanto o Nexora está em primeiro
+  plano, ignorando janelas de Picture-in-Picture e janelas pequenas.
+- **“Mostrar ícone na bandeja”** agora realmente oculta/exibe o ícone; iniciar minimizado é
+  ignorado quando a bandeja está desligada (evita app aberto sem janela nem ícone).
+- **“Habilitar DevTools (Ctrl+Shift+I)”** agora abre/fecha o inspetor da conta ativa de
+  verdade (o recurso `devtools` do Tauri passou a ser compilado no release).
+- **Downloads** agora respeitam as preferências: pasta configurada, diálogo **Salvar como…**
+  a cada arquivo e abertura da pasta no Explorador ao concluir (antes as opções só eram salvas).
+- Rótulos de pastas de dados na interface e na documentação (`%APPDATA%\com.nexora.app`).
+
+## [3.0.0] — 2026-12-02
+
+### Adicionado
+
+- **Arrastar-e-soltar arquivos** direto no WhatsApp, usando o HTML5 nativo do WebView2
+  (`disable_drag_drop_handler` desativa o handler OLE do Tauri, que bloqueava o drop).
+- **Barra lateral responsiva**: botão ⟨/⟩ e `Ctrl+B` recolhem para 56 px; os botões do rodapé
+  (＋ / ⚙ / 🔊) se empilham e continuam visíveis; o WhatsApp ocupa o espaço liberado.
+- **Notificação com perfil + contato + prévia**: título = nome da conta; corpo =
+  `Contato: mensagem` (com opções de privacidade).
+- **Ícone 100% novo** em executável, instalador, desinstalador, janela, taskbar, bandeja e UI,
+  com `installerIcon`/`uninstallerIcon` e hooks NSIS chamando `SHChangeNotify` para limpar o
+  cache de ícones do Windows.
+
+### Corrigido
+
+- Causa-raiz da bandeja/instância única/notificações (tray criada em runtime; apenas
+  `tauri-plugin-single-instance`; acesso à janela principal via `app.get_window("main")`).
+- Links externos e popups passaram a ser encaminhados ao navegador padrão.
+- Acesso pela bandeja após fechar a janela.
+- Ícone antigo no instalador/executável após atualização.
+
+## [2.0.0] — 2026-12-02
+
+### Adicionado
+
+- Renomeação de **ZapZazp** para **Nexora**, com nova identidade visual e ícone.
+- **Reescrita completa em Rust + Tauri 2** (a versão 1.x era Python + PyQt6 + QtWebEngine).
+- **Multi-contas na mesma janela**: cada conta vira um webview filho embutido, à direita da
+  sidebar.
+- **Isolamento real por conta** com `data_directory` + `profile_identifier` do WebView2.
+- Tema claro/escuro/auto, accent color, fonte, densidade compacta, CSS extra da UI e CSS/JS
+  customizado no WhatsApp Web.
+- Downloads configuráveis, DevTools opcional, autostart e estado da janela.
+- Instância única com repasse de argumentos e deep links `whatsapp://`/`nexora://`.
+- Instaladores NSIS + MSI/WiX, atalhos e bootstrapper do WebView2.
+- Conta “Pessoal” semeada no primeiro acesso, limite de 8 contas e persistência JSON atômica.
+
+### Corrigido
+
+- App travando ao iniciar por `add_child` chamado na main thread (criação movida para uma
+  thread separada).
+- Webviews em tamanho 1×1 em telas HiDPI (coordenadas físicas).
+- Botões de configurações/som/adicionar conta e layout dos webviews.
+- Sobreposição do webview nativo sobre os diálogos HTML (webviews ocultos ao abrir modais).
+
+## [1.0.0] — 2026-11-28
+
+### Adicionado
+
+- Primeiro port do **ZapZap 7.5.2** para Windows (Python + PyQt6 + QtWebEngine), sob o nome
+  **ZapZazp**.
+- Núcleo de contas, motor de navegador, notificações, bandeja, interface e empacotamento.
+- Instalador Windows e correções de execução no Windows real.
+
+---
+
+[5.0.0]: https://github.com/seerjo0/Nexora/releases/tag/v5.0.0
+[4.0.0]: https://github.com/seerjo0/Nexora/releases/tag/v4.0.0
+[3.0.0]: https://github.com/seerjo0/Nexora/releases/tag/v3.0.0
+[2.0.0]: https://github.com/seerjo0/Nexora/releases/tag/v2.0.0
+[1.0.0]: https://github.com/seerjo0/Nexora/releases/tag/v1.0.0

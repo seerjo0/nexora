@@ -1,0 +1,517 @@
+# Tutorial do Nexora
+
+Guia completo de uso do **Nexora 5.0.0** no Windows. Se você só quer instalar e começar,
+veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
+
+> [!NOTE]
+> O Nexora usa as versões web do **WhatsApp** e do **Telegram** dentro do WebView2. Não é um
+> cliente oficial: a criptografia ponta a ponta é feita pelos próprios serviços, e o app
+> apenas exibe a interface web em um perfil isolado por conta.
+
+## Índice
+
+1. [Instalação](#1-instalação)
+2. [Primeiro acesso](#2-primeiro-acesso)
+3. [Contas](#3-contas)
+4. [Barra lateral e atalhos](#4-barra-lateral-e-atalhos)
+5. [Notificações](#5-notificações)
+6. [Foto de perfil por conta](#6-foto-de-perfil-por-conta)
+7. [Links](#7-links)
+8. [Arquivos e downloads](#8-arquivos-e-downloads)
+9. [Bandeja do sistema](#9-bandeja-do-sistema)
+10. [Aparência e personalização](#10-aparência-e-personalização)
+11. [Deep links](#11-deep-links)
+12. [Dados, backup e migração](#12-dados-backup-e-migração)
+13. [Atualização e desinstalação](#13-atualização-e-desinstalação)
+14. [Solução de problemas](#14-solução-de-problemas)
+
+---
+
+## 1. Instalação
+
+1. Baixe o instalador mais recente em
+   **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
+   `Nexora_5.0.0_x64-setup.exe`.
+2. Execute o arquivo. Como o Nexora **não é assinado digitalmente**, o Windows pode exibir
+   o aviso do SmartScreen. Clique em **Mais informações → Executar assim mesmo**.
+3. Conclua o assistente. A instalação é **por usuário** (não pede administrador) e cria
+   atalhos no Menu Iniciar.
+4. Abra o Nexora.
+
+> [!TIP]
+> O instalador já inclui o bootstrapper do **WebView2**. No Windows 11 ele normalmente já
+> está presente; no Windows 10 o instalador baixa e instala se necessário.
+
+Para instalação silenciosa, MSI, versão portátil e desinstalação, consulte
+[INSTALL.md](INSTALL.md).
+
+## 2. Primeiro acesso
+
+Na primeira execução o Nexora cria automaticamente a conta **Pessoal** e carrega o
+WhatsApp Web.
+
+1. No celular, abra o **WhatsApp**.
+2. Toque em **Dispositivos conectados → Conectar dispositivo**.
+3. Aponte a câmera para o QR code exibido na janela do Nexora.
+4. Aguarde a sincronização das conversas.
+
+A sessão fica salva no perfil WebView2 daquela conta. Nas próximas vezes o Nexora abre
+direto no WhatsApp, sem QR code.
+
+> [!TIP]
+> Para usar o **Telegram**, crie uma conta em **＋ → Serviço: Telegram** e faça login com
+> número de telefone ou QR code na tela do Telegram Web. As duas contas convivem na mesma
+> janela e na mesma barra lateral.
+
+> [!IMPORTANT]
+> Cada conta tem um perfil **totalmente separado**, inclusive entre serviços. O QR code de
+> uma conta não vale para outra: repita o processo em cada conta que adicionar.
+
+## 3. Contas
+
+### Adicionar uma conta
+
+- Clique no botão **＋** no rodapé da barra lateral, ou pressione **`Ctrl+N`**.
+- Escolha o **serviço**: **WhatsApp** ou **Telegram**.
+- Informe um **nome** (ex.: “Trabalho”, “Corporativo”) e uma **cor**.
+- Clique em **Criar conta** e conclua o login do serviço escolhido (QR code no WhatsApp,
+  número/QR code no Telegram).
+
+O limite é de **8 contas**, somando todos os serviços. A barra lateral mostra um pequeno
+indicador com a cor do serviço de cada conta (verde para WhatsApp, azul para Telegram).
+
+### Alternar entre contas
+
+- Clique no avatar/nome da conta na barra lateral.
+- Ou use **`Ctrl+1`** … **`Ctrl+8`**.
+- Ou **`Ctrl+PgUp`** / **`Ctrl+PgDn`** para anterior/próxima.
+
+A conta ativa fica destacada com a cor de destaque. Cada conta mantém sua própria sessão,
+rolagem e estado do serviço.
+
+### Editar nome, cor e foto
+
+Abra **Configurações** (`Ctrl+,`) → aba **Contas e perfis**. Para cada conta você pode:
+
+- alterar o **nome** (aplicado ao salvar o campo);
+- alterar a **cor** usada nas iniciais e no destaque;
+- **enviar uma imagem**;
+- **usar a foto do WhatsApp** (apenas contas de WhatsApp);
+- **remover a foto**.
+
+O serviço de cada conta aparece em um selo ao lado do nome. As mudanças aparecem
+imediatamente na barra lateral.
+
+### Contas no Windows
+
+O Nexora mantém **uma instância só**. Se você abrir o atalho novamente, a janela existente
+é restaurada em vez de criar outra. Isso também vale para deep links e para o autostart.
+
+## 4. Barra lateral e atalhos
+
+A barra lateral pode ser **recolhida** para 56 px:
+
+- clique no botão **⟨** no topo; ou
+- pressione **`Ctrl+B`**.
+
+Recolhida, ela continua mostrando os avatares e os botões do rodapé (＋, ⚙, 🔊). O webview
+do serviço ocupa o espaço liberado. A preferência é salva.
+
+### Todos os atalhos
+
+| Atalho | Ação |
+|---|---|
+| `Ctrl+1` … `Ctrl+8` | Ir para a conta 1–8 |
+| `Ctrl+PgUp` / `Ctrl+PgDn` | Conta anterior / próxima |
+| `Ctrl+N` | Nova conta |
+| `Ctrl+,` | Abrir configurações |
+| `Ctrl+B` | Recolher/expandir a barra lateral |
+| `Ctrl+R` | Recarregar o serviço da conta ativa |
+| `Ctrl+M` | Silenciar/desmutar todas as contas |
+| `Ctrl+Shift+I` | DevTools (se habilitado em **Avançado**) |
+| `Ctrl+Q` | Sair do Nexora |
+| `Esc` | Fechar configurações / diálogo de nova conta |
+
+## 5. Notificações
+
+O Nexora usa as **notificações nativas do Windows**. O formato é:
+
+- **Título:** nome da conta (ex.: `Pessoal`, `Corporativo`).
+- **Corpo:** `Contato: mensagem`.
+
+Exemplo de dois toasts:
+
+```text
+Pessoal
+Fulano da Silva: Estou bem sim, e você?
+
+Corporativo
+Chefe: Conseguiu fazer aquela demanda?
+```
+
+Se o serviço não fornecer o contato ou a mensagem, o app usa um resumo como
+`1 nova mensagem` / `3 novas mensagens`.
+
+### Configurar
+
+Em **Configurações → Notificações**:
+
+- **Exibir notificações no Windows** — liga/desliga tudo.
+- **Incluir o nome do contato/grupo na mensagem** — mostra `Contato:` no corpo.
+- **Mostrar o conteúdo da mensagem** — se desligado, o corpo vira `Nova mensagem…`.
+- **Testar notificação** — dispara um toast de teste.
+
+O botão **🔊 / 🔇** no rodapé da barra lateral (ou `Ctrl+M`) silencia **todas** as contas.
+
+> [!TIP]
+> Se os toasts não aparecem, verifique **Assistente de Foco** (Não perturbe) e
+> **Configurações → Sistema → Notificações → Nexora**. O app precisa estar em execução
+> (inclusive minimizado na bandeja) para notificar.
+
+## 6. Foto de perfil por conta
+
+A partir da 4.0, cada conta pode ter uma foto em vez das iniciais.
+
+1. Abra **Configurações** (`Ctrl+,`) → **Contas e perfis**.
+2. Encontre a conta desejada.
+3. Escolha uma das opções:
+   - **Enviar imagem…** — selecione um arquivo do computador. A imagem é recortada no
+     centro em um quadrado e redimensionada para 256×256 antes de salvar.
+   - **Usar foto do WhatsApp** — disponível apenas em contas de WhatsApp: o Nexora lê a foto
+     do **próprio perfil** daquela conta no WhatsApp Web.
+4. A prévia e a barra lateral são atualizadas.
+
+**Para a captura do WhatsApp funcionar:**
+
+- a conta precisa estar **aberta e carregada** naquele momento;
+- o WhatsApp Web precisa ter terminado de carregar a barra lateral (a foto do seu perfil);
+- aguarde alguns segundos e clique em **Usar foto do WhatsApp** novamente.
+
+Se a captura falhar, o Nexora mostra uma mensagem e mantém a foto anterior. O upload
+manual sempre funciona como alternativa — e é o único caminho nas contas de **Telegram**.
+
+**Remover:** clique em **Remover foto**. A conta volta a mostrar cor + iniciais.
+
+> [!NOTE]
+> A foto fica salva como data URL em `accounts.json` (imagem compacta). Isso não envia nada
+> para servidores externos.
+
+## 7. Links
+
+### Clique esquerdo (4.0)
+
+Clique normalmente em um link dentro de uma conversa. O Nexora:
+
+1. intercepta o clique antes do JavaScript do serviço;
+2. decide o destino:
+   - links internos do serviço continuam **dentro** do app;
+   - links de conversa de mensageiros abrem na **conta certa do Nexora**;
+   - demais URLs abrem no **navegador padrão do Windows**;
+3. ao abrir no navegador, localiza a janela, restaura se estiver minimizada e a traz para o
+   primeiro plano.
+
+Links do próprio WhatsApp (`wa.me`, `*.whatsapp.com`, `*.whatsapp.net`) e do Telegram
+(`t.me`, `telegram.me`, `web.telegram.org`) continuam abrindo **dentro** do app, para não
+tirar você da conversa.
+
+### Links de conversa entre serviços
+
+Quando o link é de uma conversa, o Nexora escolhe a conta do serviço correspondente:
+
+| Link recebido | Destino |
+|---|---|
+| `whatsapp://…`, `wa.me/…`, `api.whatsapp.com/send?phone=…` | conta de **WhatsApp** |
+| `tg://…`, `https://t.me/…`, `https://telegram.me/…` | conta de **Telegram** |
+
+A conta ativa é usada quando ela é do serviço certo; caso contrário, a primeira conta
+daquele serviço. Sem nenhuma conta do serviço, o link vai para o navegador padrão.
+
+Os deep links do Telegram são convertidos para
+`https://web.telegram.org/a/#?tgaddr=…`, preservando usuário, post, convite e parâmetros
+suportados (ex.: `?single`, `?comment`, `?start`).
+
+### Menu de contexto
+
+O botão direito → **Abrir link em nova janela** continua funcionando como alternativa. Ele
+usa o mesmo caminho de abertura no navegador.
+
+### Se um link não abrir
+
+1. Confirme que existe um **navegador padrão** definido no Windows
+   (**Configurações → Aplicativos → Aplicativos padrão**).
+2. Teste o mesmo link pelo menu de contexto (botão direito).
+3. Veja o log em `%APPDATA%\com.nexora.app\logs\nexora.log` e procure por:
+   - `clique em link (shim): …`
+   - `link aberto no navegador (ShellExecuteW): …`
+   - `foco no navegador (...) ok=true`
+4. Se o link abre mas o navegador fica atrás, clique no navegador; alguns navegadores
+   ignoram pedidos de primeiro plano feitos por outro processo.
+
+Ao relatar um problema, informe a URL de exemplo (se não for privada), a versão do Nexora
+e as linhas relevantes do log.
+
+## 8. Arquivos e downloads
+
+### Arrastar e soltar
+
+Arraste arquivos do Explorador diretamente para a conversa aberta. O Nexora desabilita o
+manipulador de drag-and-drop do Tauri e deixa o **HTML5 nativo** do serviço cuidar do envio
+— inclusive para múltiplos arquivos.
+
+### Downloads
+
+Em **Configurações → Downloads**:
+
+- **Pasta de downloads** — vazio usa a pasta padrão do Windows (`Downloads`).
+- **Perguntar onde salvar (Salvar como…)** — abre o diálogo do Windows a cada download.
+- **Abrir a pasta no Explorador após baixar** — útil para mídias recebidas.
+
+## 9. Bandeja do sistema
+
+O Nexora fica na bandeja ao lado do relógio.
+
+- **Clique esquerdo** no ícone: abre/restaura a janela.
+- **Clique direito**: menu com **Abrir Nexora**, **Configurações**, **Silenciar tudo** e
+  **Sair**.
+- O **tooltip** mostra o total de mensagens não lidas.
+
+Em **Configurações → Geral**:
+
+- **Mostrar ícone na bandeja do sistema** — liga/desliga a bandeja.
+- **Ao fechar a janela, minimizar para a bandeja** — o **X** esconde a janela em vez de
+  encerrar o app (padrão ligado).
+- **Iniciar minimizado na bandeja** — abre direto na bandeja.
+- **Iniciar o Nexora junto com o Windows** — autostart no logon.
+
+> [!IMPORTANT]
+> Com “fechar para a bandeja” ligado, use **Sair** no menu da bandeja ou **`Ctrl+Q`** para
+> encerrar de verdade. Se a bandeja estiver desligada, o **X** encerra o app.
+
+O título da janela mostra `(N) Nexora` quando há não lidas, e cada conta tem seu próprio
+contador na barra lateral.
+
+## 10. Aparência e personalização
+
+### Aparência
+
+Em **Configurações → Aparência**:
+
+- **Tema da interface:** Automático (segue o Windows), Claro ou Escuro.
+- **Forçar tema escuro nos webviews** (experimental): injeta o tema escuro nos serviços que
+  oferecem essa opção.
+
+### Personalização
+
+Em **Configurações → Personalização**:
+
+- **Cor de destaque (accent)** — usada em botões, destaques e foco. Aceita seletor ou HEX.
+- **Densidade compacta** — reduz espaçamentos da interface.
+- **Barra lateral recolhida por padrão**.
+- **Fonte da interface** — família e tamanho (8–24 pt).
+- **CSS extra da interface** — aplicado por último no Nexora (equivale ao antigo QSS).
+- **CSS/JS nos serviços (global)** — injetado em todas as contas; útil para esconder
+  elementos, ajustar fontes ou automatizações simples.
+- **Aplicar** — grava e reaplica imediatamente.
+
+> [!WARNING]
+> CSS/JS customizado roda dentro da página do serviço, que contém suas mensagens. Use
+> apenas código em que você confia, e evite colar scripts de terceiros sem revisar.
+
+### Avançado
+
+Em **Configurações → Avançado**:
+
+- **Habilitar DevTools** — permite `Ctrl+Shift+I` para abrir/fechar o inspetor da conta
+  ativa (o do serviço correspondente).
+- **Links e protocolos**:
+  - **Abrir links `whatsapp://` e `wa.me` em contas do WhatsApp**;
+  - **Abrir links `tg://` e `t.me` em contas do Telegram**;
+  - desative uma opção para entregar esses links ao navegador padrão.
+- **Abrir dados (%APPDATA%)**, **Abrir dados locais (%LOCALAPPDATA%)** e
+  **Abrir perfis WebView2** — atalhos para as pastas de dados e de sessões.
+
+## 11. Deep links
+
+O Nexora registra os protocolos **`nexora://`**, **`whatsapp://`** e **`tg://`** na primeira
+execução. Links de conversa abrem na conta do serviço correspondente, conforme a seção
+[Links](#7-links).
+
+Exemplos de WhatsApp (cole na caixa **Executar**, `Win+R`):
+
+```text
+whatsapp://send?phone=5511999999999
+whatsapp://chat?phone=5511999999999
+whatsapp://5511999999999
+nexora://5511999999999
+```
+
+Exemplos de Telegram:
+
+```text
+tg://resolve?domain=telegram
+tg://resolve?domain=canal&post=123
+tg://join?invite=AbCdEf123456
+https://t.me/telegram
+https://t.me/canal/123?single
+https://t.me/+AbCdEf123456
+```
+
+Também são reconhecidos links no formato `wa.me/<número>`,
+`api.whatsapp.com/send?phone=<número>`, `t.me/<usuário>` e `telegram.me/<usuário>` quando
+passados como argumento.
+
+O número do WhatsApp deve estar em formato internacional, só dígitos (DDI + DDD + número).
+Para o Telegram, o usuário não leva `@` nos exemplos acima; o app monta o `tg://resolve`
+correspondente.
+
+> [!TIP]
+> Se um desses links deve abrir no navegador em vez do app, desligue a opção
+> correspondente em **Configurações → Avançado → Links e protocolos**.
+
+## 12. Dados, backup e migração
+
+| Conteúdo | Caminho |
+|---|---|
+| Contas (serviço, nome, cor, foto, não-lidas) | `%APPDATA%\com.nexora.app\accounts.json` |
+| Configurações | `%APPDATA%\com.nexora.app\nexora-settings.json` |
+| Logs | `%APPDATA%\com.nexora.app\logs\` |
+| Perfis WebView2 (sessões) | `%LOCALAPPDATA%\com.nexora.app\profiles\` |
+
+### Backup
+
+1. Feche o Nexora (**Sair** na bandeja).
+2. Copie `accounts.json` e `nexora-settings.json` de `%APPDATA%\com.nexora.app\`.
+3. Copie a pasta `%LOCALAPPDATA%\com.nexora.app\profiles\`.
+
+### Restaurar em outro PC
+
+1. Instale o Nexora no novo PC e abra uma vez para criar as pastas.
+2. Feche o app.
+3. Copie os arquivos e a pasta `profiles` para os mesmos caminhos.
+4. Abra o Nexora. As contas e sessões devem reaparecer.
+
+> [!TIP]
+> Para um backup só das **configurações e perfis visuais** (sem sessões), basta
+> `accounts.json` + `nexora-settings.json`. Nesse caso será necessário fazer login novamente
+> (QR code no WhatsApp, número/QR code no Telegram).
+
+### Apagar tudo
+
+Feche o app e apague:
+
+```text
+%APPDATA%\com.nexora.app
+%LOCALAPPDATA%\com.nexora.app
+```
+
+## 13. Atualização e desinstalação
+
+### Atualizar
+
+1. Baixe o instalador mais recente nas **Releases**.
+2. Feche o Nexora (Sair na bandeja).
+3. Execute o novo instalador e instale por cima.
+
+Contas, fotos, configurações e sessões são preservadas. Se você usa a versão portátil,
+substitua o `nexora.exe` com o app fechado.
+
+### Desinstalar
+
+- **Configurações → Aplicativos → Aplicativos instalados → Nexora → Desinstalar**; ou
+- **Configurações → Sistema → Aplicativos instalados**.
+
+A desinstalação remove o programa e os atalhos, mas **mantém os dados** em `%APPDATA%` e
+`%LOCALAPPDATA%` para uma futura reinstalação. Para remover tudo, apague as duas pastas
+indicadas acima.
+
+## 14. Solução de problemas
+
+### O Windows bloqueou o instalador
+
+Esperado: o binário não é assinado. Clique em **Mais informações → Executar assim mesmo**.
+Se preferir, compile você mesmo a partir do código ([BUILD.md](BUILD.md)).
+
+### A janela abre em branco / o serviço não carrega
+
+- Verifique a conexão com a internet.
+- Confirme que o **WebView2 Runtime** está instalado
+  (`winget install Microsoft.EdgeWebView2Runtime`).
+- Teste com `Ctrl+R` para recarregar.
+- Veja o log em `%APPDATA%\com.nexora.app\logs\nexora.log`.
+- Se usa proxy/VPN, o WebView2 herda as configurações do Windows; teste desativando.
+- No Telegram, o acesso a `web.telegram.org` pode ser bloqueado em algumas redes; teste no
+  navegador para confirmar.
+
+### “Já existe uma instância” / o atalho não abre uma nova janela
+
+É o comportamento esperado (instância única). O atalho restaura a janela existente — procure
+o ícone na **bandeja**. Se o app estiver travado, encerre `nexora.exe` no Gerenciador de
+Tarefas e abra de novo.
+
+### Não recebo notificações
+
+1. Confirme que o app está em execução (pode estar na bandeja).
+2. **Configurações → Notificações → Testar notificação**.
+3. Verifique **Assistente de Foco** / **Não perturbe**.
+4. Verifique **Configurações → Sistema → Notificações** e se o Nexora está permitido.
+5. Confirme que **Exibir notificações** está ligado e que o app não está silenciado (`🔇`).
+
+### O ícone da bandeja sumiu
+
+- Clique na seta **^** da bandeja para ver ícones ocultos.
+- Reinicie o Explorer (`taskkill /f /im explorer.exe && start explorer.exe`) ou o Nexora.
+- Confirme que **Mostrar ícone na bandeja** está ligado.
+
+### O link não abre com clique esquerdo
+
+- Confirme que existe navegador padrão definido no Windows.
+- Teste pelo botão direito → **Abrir link em nova janela**.
+- Alguns links são internos do serviço e abrem dentro do app de propósito.
+- Links `tg://` / `t.me` sem conta de Telegram vão para o navegador; crie uma conta ou
+  confira **Configurações → Avançado → Links e protocolos**.
+- Verifique o log (`clique em link (shim)`, `link aberto no navegador`, `foco no navegador`).
+- Se persistir, abra uma issue com a URL de exemplo e o trecho do log.
+
+### O navegador abre, mas fica atrás do Nexora
+
+O Nexora restaura e foca a janela do navegador padrão, mas o Windows pode negar o
+primeiro plano em algumas situações. Clique no navegador ou tente novamente. Evite janelas
+em Picture-in-Picture, que são ignoradas de propósito.
+
+### “Usar foto do WhatsApp” não encontra a foto
+
+- Abra a conta e aguarde o WhatsApp Web terminar de carregar.
+- Role até o topo da lista de conversas para garantir que o cabeçalho do perfil está
+  renderizado.
+- Tente novamente após alguns segundos.
+- Use **Enviar imagem…** como alternativa.
+
+### A foto não aparece na barra lateral
+
+- Feche e abra o Nexora.
+- Confirme em **Configurações → Contas e perfis** se a prévia aparece.
+- Se a conta foi editada com o app aberto em outra janela, recarregue a lista reiniciando.
+
+### Consumo alto de memória/CPU
+
+Cada conta é um WebView2 completo (processos do Chromium). O consumo cresce com o número de
+contas configuradas. Para reduzir:
+
+- evite CSS/JS customizados pesados;
+- feche mídias/abas internas do serviço que não usa;
+- encerre o app quando não estiver usando (você deixa de receber notificações).
+
+### Como enviar um relatório útil
+
+Inclua:
+
+- versão do Nexora (canto da barra lateral ou **Configurações**);
+- versão do Windows e do WebView2;
+- passos para reproduzir;
+- comportamento esperado e obtido;
+- trecho do `nexora.log` (e `panic.log`, se existir);
+- captura de tela, se possível.
+
+Use o template de bug em
+**[Issues](https://github.com/seerjo0/Nexora/issues/new/choose)**. Para falhas de
+segurança, **não** abra issue pública: siga [SECURITY.md](../SECURITY.md).

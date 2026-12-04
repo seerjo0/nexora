@@ -1,0 +1,72 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Nexora",
+  "version": "5.0.0",
+  "identifier": "com.nexora.app",
+  "build": {
+    "frontendDist": "../src",
+    "beforeDevCommand": "",
+    "beforeBuildCommand": ""
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Nexora",
+        "width": 1120,
+        "height": 740,
+        "minWidth": 760,
+        "minHeight": 520,
+        "resizable": true,
+        "fullscreen": false,
+        "decorations": true,
+        "transparent": false,
+        "center": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    },
+    "withGlobalTauri": true
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Nexora contributors",
+    "copyright": "Copyright © 2026 Nexora contributors — GPL-3.0-or-later; fork of ZapZap (Rafael Tosta)",
+    "shortDescription": "Nexora — hub multichat nativo para Windows: WhatsApp + Telegram (Rust + Tauri 2)",
+    "longDescription": "Nexora — um hub multichat modular para Windows: contas de WhatsApp Web e Telegram Web (até 8) com WebView2 isolado, notificações nativas, bandeja com badge, tema + accent, CSS/JS customizado, downloads, autostart e integração com links whatsapp://, tg:// e t.me.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "license": "GPL-3.0-or-later",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "installerHooks": "installer-hooks.nsi",
+        "installMode": "currentUser",
+        "languages": [
+          "English",
+          "Portuguese"
+        ],
+        "displayLanguageSelector": true,
+        "startMenuFolder": "Nexora"
+      },
+      "wix": {
+        "language": [
+          "pt-BR",
+          "en-US"
+        ]
+      }
+    }
+  }
+}

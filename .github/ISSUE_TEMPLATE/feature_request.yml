@@ -1,0 +1,73 @@
+name: Sugerir recurso
+description: Proponha uma melhoria ou um recurso para o Nexora.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de sugerir, procure issues existentes e leia o [FAQ](https://github.com/seerjo0/Nexora/blob/main/docs/FAQ.md).
+        Recursos que violem os Termos de Serviço do WhatsApp ou do Telegram (spam, automação em massa,
+        engenharia reversa abusiva) não serão aceitos.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema isso resolve?
+      description: Descreva a dor ou limitação atual, não apenas a solução.
+      placeholder: "Hoje, quando eu..., preciso..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solução proposta
+      description: Como você imagina o comportamento ideal?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+      description: Outras formas de resolver o problema, contornos ou recursos parecidos.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - Contas / sessões
+        - Links / navegador
+        - Notificações
+        - Foto de perfil
+        - Interface / aparência
+        - Bandeja / janela
+        - Downloads / arquivos
+        - Instalação / atualização
+        - Acessibilidade
+        - Documentação
+        - Outro
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto adicional
+      description: Mockups, exemplos, links ou referências.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: Procurei issues existentes e não encontrei uma sugestão igual.
+          required: true
+        - label: A sugestão está dentro do escopo do projeto e dos Termos de Serviço dos serviços suportados.
+          required: true

@@ -1,0 +1,192 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nexora</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body data-theme="auto">
+    <div id="app">
+      <aside class="sidebar" id="sidebar">
+        <div class="brand">
+          <img src="icon.png" alt="" class="brand-logo" onerror="this.style.display='none'" />
+          <span class="brand-name">Nexora</span>
+          <span class="brand-ver" id="version"></span>
+          <button id="collapse" class="icon-btn collapse-btn" title="Recolher/expandir barra lateral (Ctrl+B)">⟨</button>
+        </div>
+
+        <nav class="accounts" id="accounts" aria-label="Contas"></nav>
+
+        <div class="sidebar-footer">
+          <button id="add-account" class="icon-btn" title="Nova conta (Ctrl+N)">＋</button>
+          <button id="open-settings" class="icon-btn" title="Configurações">⚙</button>
+          <button id="mute" class="icon-btn" title="Silenciar tudo (Ctrl+M)">🔊</button>
+        </div>
+      </aside>
+
+      <main class="content" id="content">
+        <header class="content-header">
+          <div class="account-title" id="account-title">Nexora</div>
+          <div class="content-actions">
+            <button id="reload" class="icon-btn" title="Recarregar (Ctrl+R)">⟳</button>
+            <span class="unread-pill" id="unread-pill" hidden>0</span>
+          </div>
+        </header>
+        <section class="hint">
+          <p>As contas de <strong>WhatsApp Web</strong> e <strong>Telegram Web</strong> abrem <strong>na mesma janela do Nexora</strong>, à direita da barra lateral.</p>
+          <p class="muted">Cada conta tem perfil WebView2 próprio (cookies, sessão e cache independentes).</p>
+        </section>
+      </main>
+    </div>
+
+    <!-- ===================== Diálogo de configurações ===================== -->
+    <div class="modal" id="settings" hidden>
+      <div class="modal-card settings-card" role="dialog" aria-modal="true" aria-label="Configurações">
+        <div class="settings-layout">
+          <nav class="settings-nav" id="settings-nav">
+            <button class="settings-tab active" data-tab="geral">Geral</button>
+            <button class="settings-tab" data-tab="aparencia">Aparência</button>
+            <button class="settings-tab" data-tab="notificacoes">Notificações</button>
+            <button class="settings-tab" data-tab="contas">Contas e perfis</button>
+            <button class="settings-tab" data-tab="downloads">Downloads</button>
+            <button class="settings-tab" data-tab="personalizacao">Personalização</button>
+            <button class="settings-tab" data-tab="avancado">Avançado</button>
+          </nav>
+
+          <div class="settings-panels">
+            <!-- Geral -->
+            <section class="settings-panel active" data-panel="geral">
+              <h2>Geral</h2>
+              <label class="row"><input type="checkbox" id="set-autostart" /> Iniciar o Nexora junto com o Windows</label>
+              <label class="row"><input type="checkbox" id="set-start-minimized" /> Iniciar minimizado na bandeja</label>
+              <label class="row"><input type="checkbox" id="set-close-to-tray" /> Ao fechar a janela, minimizar para a bandeja</label>
+              <label class="row"><input type="checkbox" id="set-tray" /> Mostrar ícone na bandeja do sistema</label>
+              <label class="row"><input type="checkbox" id="set-mute" /> Silenciar sons de todas as contas</label>
+            </section>
+
+            <!-- Aparência -->
+            <section class="settings-panel" data-panel="aparencia">
+              <h2>Aparência</h2>
+              <fieldset class="group">
+                <legend>Tema da interface</legend>
+                <label class="row"><input type="radio" name="theme" value="auto" /> Automático (seguir o Windows)</label>
+                <label class="row"><input type="radio" name="theme" value="light" /> Claro</label>
+                <label class="row"><input type="radio" name="theme" value="dark" /> Escuro</label>
+              </fieldset>
+              <label class="row"><input type="checkbox" id="set-force-wa-dark" /> Forçar tema escuro nos webviews (experimental)</label>
+            </section>
+
+            <!-- Notificações -->
+            <section class="settings-panel" data-panel="notificacoes">
+              <h2>Notificações</h2>
+              <label class="row"><input type="checkbox" id="set-notif" /> Exibir notificações no Windows</label>
+              <label class="row"><input type="checkbox" id="set-notif-title" /> Incluir o nome do contato/grupo na mensagem</label>
+              <label class="row"><input type="checkbox" id="set-notif-message" /> Mostrar o conteúdo da mensagem</label>
+              <button class="btn" id="set-notif-test" type="button">Testar notificação</button>
+              <p class="note">O nome do perfil (ex.: Pessoal) aparece como título do toast; abaixo vem o contato e a prévia da mensagem.</p>
+            </section>
+
+            <!-- Contas e perfis -->
+            <section class="settings-panel" data-panel="contas">
+              <h2>Contas e perfis</h2>
+              <p class="note">Personalize o nome, a cor e a foto de cada conta na barra lateral. Você pode enviar uma imagem do computador ou, nas contas de WhatsApp, importar a foto do próprio perfil conectado.</p>
+              <div id="accounts-settings-list" class="accounts-settings"></div>
+              <p class="note" id="avatar-status" hidden></p>
+            </section>
+
+            <!-- Downloads -->
+            <section class="settings-panel" data-panel="downloads">
+              <h2>Downloads</h2>
+              <label class="row">Pasta de downloads
+                <input type="text" id="set-downloads-path" placeholder="Pasta padrão do Windows" />
+              </label>
+              <label class="row"><input type="checkbox" id="set-downloads-ask" /> Perguntar onde salvar (Salvar como…)</label>
+              <label class="row"><input type="checkbox" id="set-downloads-open" /> Abrir a pasta no Explorador após baixar</label>
+            </section>
+
+            <!-- Personalização (Nexora 4.0) -->
+            <section class="settings-panel" data-panel="personalizacao">
+              <h2>Personalização</h2>
+              <fieldset class="group">
+                <legend>Cor de destaque (accent)</legend>
+                <div class="row">
+                  <input type="color" id="set-accent" value="#21c063" />
+                  <input type="text" id="set-accent-hex" value="#21c063" class="hex" />
+                  <button id="reset-accent" class="btn">Restaurar</button>
+                </div>
+              </fieldset>
+              <label class="row"><input type="checkbox" id="set-compact" /> Densidade compacta (menos espaçamento)</label>
+              <label class="row"><input type="checkbox" id="set-sidebar-collapsed" /> Barra lateral recolhida por padrão</label>
+              <fieldset class="group">
+                <legend>Fonte da interface</legend>
+                <label class="row">Família <input type="text" id="set-font-family" placeholder="Segoe UI" /></label>
+                <label class="row">Tamanho (pt) <input type="number" id="set-font-size" min="8" max="24" value="9" /></label>
+              </fieldset>
+              <fieldset class="group">
+                <legend>CSS extra da interface (aplicado por último)</legend>
+                <textarea id="set-custom-css-app" rows="4" placeholder="/* seu CSS aqui */"></textarea>
+              </fieldset>
+              <fieldset class="group">
+                <legend>CSS/JavaScript nos serviços (global)</legend>
+                <label class="row">CSS global <textarea id="set-global-css" rows="3"></textarea></label>
+                <label class="row">JS global <textarea id="set-global-js" rows="3"></textarea></label>
+              </fieldset>
+              <button id="apply-custom" class="btn primary">Aplicar</button>
+            </section>
+
+            <!-- Avançado -->
+            <section class="settings-panel" data-panel="avancado">
+              <h2>Avançado</h2>
+              <label class="row"><input type="checkbox" id="set-devtools" /> Habilitar DevTools (Ctrl+Shift+I)</label>
+              <fieldset class="group">
+                <legend>Links e protocolos</legend>
+                <label class="row"><input type="checkbox" id="set-links-whatsapp" /> Abrir links whatsapp:// e wa.me em contas do WhatsApp</label>
+                <label class="row"><input type="checkbox" id="set-links-telegram" /> Abrir links tg:// e t.me em contas do Telegram</label>
+                <p class="note">O Nexora registra os protocolos <code>nexora://</code>, <code>whatsapp://</code> e <code>tg://</code> neste usuário do Windows. Desative a opção para entregar esses links ao navegador padrão.</p>
+              </fieldset>
+              <fieldset class="group">
+                <legend>Dados do aplicativo</legend>
+                <div class="row">
+                  <button id="open-config" class="btn">Abrir dados (%APPDATA%)</button>
+                  <button id="open-local" class="btn">Abrir dados locais (%LOCALAPPDATA%)</button>
+                  <button id="open-profiles" class="btn">Abrir perfis WebView2</button>
+                </div>
+              </fieldset>
+            </section>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="close-settings" class="btn primary">Fechar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== Nova conta ===================== -->
+    <div class="modal" id="account-modal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Nova conta">
+        <h2>Nova conta</h2>
+        <label class="row">Serviço
+          <select id="account-service">
+            <option value="whatsapp">WhatsApp</option>
+            <option value="telegram">Telegram</option>
+          </select>
+        </label>
+        <label class="row">Nome <input type="text" id="account-name" placeholder="Ex.: Trabalho" /></label>
+        <label class="row">Cor
+          <input type="color" id="account-color" value="#21c063" />
+        </label>
+        <p class="note">Cada conta abre em um perfil WebView2 isolado. Faça login no serviço escolhido na primeira vez.</p>
+        <div class="modal-actions">
+          <button id="cancel-account" class="btn">Cancelar</button>
+          <button id="save-account" class="btn primary">Criar conta</button>
+        </div>
+      </div>
+    </div>
+
+    <input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+    <div id="user-css"></div>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

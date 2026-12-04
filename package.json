@@ -1,0 +1,40 @@
+{
+  "name": "nexora",
+  "version": "5.0.0",
+  "description": "Nexora — hub multichat modular para Windows: WhatsApp + Telegram (Rust + Tauri 2, fork do ZapZap)",
+  "main": "index.js",
+  "type": "commonjs",
+  "private": true,
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri",
+    "icon": "tauri icon src-tauri/icons/icon-source.png"
+  },
+  "keywords": [
+    "whatsapp",
+    "telegram",
+    "multichat",
+    "multi-conta",
+    "windows",
+    "tauri",
+    "rust",
+    "webview2"
+  ],
+  "author": "Nexora contributors",
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/seerjo0/Nexora.git"
+  },
+  "homepage": "https://github.com/seerjo0/Nexora",
+  "bugs": {
+    "url": "https://github.com/seerjo0/Nexora/issues"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

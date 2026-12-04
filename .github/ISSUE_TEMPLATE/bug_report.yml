@@ -1,0 +1,133 @@
+name: Relatar bug
+description: Informe um comportamento inesperado no Nexora.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por ajudar a melhorar o Nexora!
+
+        Antes de continuar:
+        - leia o [FAQ](https://github.com/seerjo0/Nexora/blob/main/docs/FAQ.md) e o [tutorial](https://github.com/seerjo0/Nexora/blob/main/docs/TUTORIAL.md);
+        - procure issues existentes;
+        - **remova dados sensíveis** dos logs e capturas (números, nomes de contatos, QR codes, tokens, conversas).
+
+        Para falhas de segurança, **não** use este formulário: siga a
+        [política de segurança](https://github.com/seerjo0/Nexora/blob/main/SECURITY.md).
+
+  - type: input
+    id: version
+    attributes:
+      label: Versão do Nexora
+      description: Aparece na barra lateral ou em Configurações.
+      placeholder: "4.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Versão do Windows
+      description: "Ex.: Windows 11 24H2 (build 26100), Windows 10 22H2"
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+
+  - type: input
+    id: webview2
+    attributes:
+      label: Versão do WebView2
+      description: "Opcional. Veja em edge://version dentro do app (DevTools habilitado) ou em Configurações → Aplicativos."
+      placeholder: "Ex.: 131.0.2903.86"
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: Como você instalou?
+      options:
+        - Instalador NSIS (setup.exe)
+        - Instalador MSI
+        - Versão portátil (ZIP)
+        - Compilado do código-fonte
+        - Não sei
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área afetada
+      options:
+        - Links / navegador
+        - Notificações
+        - Foto de perfil
+        - Contas / sessões
+        - Bandeja / janela
+        - Downloads / arquivos
+        - Configurações / aparência
+        - Instalação / atualização
+        - Desempenho
+        - Outro
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      description: Liste o que você fez, na ordem, para o problema acontecer.
+      placeholder: |
+        1. Abrir o Nexora
+        2. Clicar em ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento esperado
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Comportamento atual
+      description: Inclua a mensagem de erro exata, se houver.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs relevantes
+      description: |
+        Cole o trecho de `%APPDATA%\com.nexora.app\logs\nexora.log` (e `panic.log`, se existir).
+        Remova números de telefone, nomes de contatos e conteúdo de conversas.
+      render: text
+      placeholder: |
+        [Nexora] ...
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Capturas de tela / vídeo
+      description: Arraste arquivos aqui ou cole links. Oculte dados pessoais.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: Procurei issues existentes e não encontrei uma igual.
+          required: true
+        - label: Estou na versão mais recente disponível nas Releases.
+          required: true
+        - label: Removi dados sensíveis dos logs e capturas.
+          required: true
