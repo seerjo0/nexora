@@ -1,6 +1,6 @@
 # Tutorial do Nexora
 
-Guia completo de uso do **Nexora 5.0.0** no Windows. Se você só quer instalar e começar,
+Guia completo de uso do **Nexora 5.1.0** no Windows. Se você só quer instalar e começar,
 veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 > [!NOTE]
@@ -31,7 +31,7 @@ veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 1. Baixe o instalador mais recente em
    **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
-   `Nexora_5.0.0_x64-setup.exe`.
+   `Nexora_5.1.0_x64-setup.exe`.
 2. Execute o arquivo. Como o Nexora **não é assinado digitalmente**, o Windows pode exibir
    o aviso do SmartScreen. Clique em **Mais informações → Executar assim mesmo**.
 3. Conclua o assistente. A instalação é **por usuário** (não pede administrador) e cria
@@ -330,6 +330,21 @@ Em **Configurações → Avançado**:
 - **Abrir dados (%APPDATA%)**, **Abrir dados locais (%LOCALAPPDATA%)** e
   **Abrir perfis WebView2** — atalhos para as pastas de dados e de sessões.
 
+### Versão
+
+Em **Configurações → Versão**:
+
+- mostra a **versão atual** do Nexora;
+- **Verificar atualizações** consulta os releases oficiais do GitHub manualmente;
+- quando há versão nova, exibe as **notas**, um botão **Baixar e instalar** e a **barra de
+  progresso**; ao concluir, o app reinicia atualizado;
+- **Página de releases** abre `github.com/seerjo0/nexora/releases/latest`;
+- a verificação automática roda **uma vez por inicialização** e acende um ponto verde/azul no
+  ícone de configurações quando há atualização.
+
+As atualizações são **assinadas digitalmente**; pacotes sem assinatura válida são recusados.
+O tema e o idioma dos serviços não mudam durante a atualização.
+
 ## 11. Deep links
 
 O Nexora registra os protocolos **`nexora://`**, **`whatsapp://`** e **`tg://`** na primeira
@@ -406,7 +421,25 @@ Feche o app e apague:
 
 ## 13. Atualização e desinstalação
 
-### Atualizar
+### Atualizar pelo app (OTA)
+
+A partir do 5.1.0, o Nexora se atualiza pelos releases oficiais do GitHub:
+
+1. Ao iniciar, o app verifica **uma vez** se há versão nova. O ponto verde/azul no ícone de
+   configurações indica que há atualização.
+2. Abra **Configurações → Versão**.
+3. Clique em **Verificar atualizações** (a verificação automática já terá rodado).
+4. Leia as notas e clique em **Baixar e instalar**. A barra mostra o progresso; ao concluir,
+   o Nexora reinicia atualizado.
+
+As atualizações são **assinadas digitalmente** e o app recusa pacotes sem assinatura válida.
+Se a verificação falhar, confira a conexão/proxy ou use o método manual abaixo.
+
+> [!NOTE]
+> Quem está no **5.0.0** precisa instalar o 5.1.0 manualmente **uma vez**: o 5.0.0 não tinha
+> atualizador. Depois disso, o próprio app cuida das versões seguintes.
+
+### Atualizar manualmente (instalador)
 
 1. Baixe o instalador mais recente nas **Releases**.
 2. Feche o Nexora (Sair na bandeja).
@@ -500,6 +533,15 @@ contas configuradas. Para reduzir:
 - evite CSS/JS customizados pesados;
 - feche mídias/abas internas do serviço que não usa;
 - encerre o app quando não estiver usando (você deixa de receber notificações).
+
+### A atualização não aparece ou falha
+
+- Confirme que está no **5.1.0 ou superior**; o 5.0.0 não tem atualizador.
+- Verifique a conexão com a internet e se `github.com` não está bloqueado por proxy/firewall.
+- Abra **Configurações → Versão** e clique em **Verificar atualizações**.
+- Se a assinatura for inválida, o app recusa o pacote por segurança: baixe novamente das
+  **Releases oficiais** e, se persistir, abra uma issue com o log.
+- Na versão portátil, prefira substituir o `nexora.exe` manualmente.
 
 ### Como enviar um relatório útil
 

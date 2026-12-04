@@ -1,6 +1,6 @@
 # Arquitetura
 
-Documento técnico de como o **Nexora 5.0.0** funciona por dentro. Para compilar, veja
+Documento técnico de como o **Nexora 5.1.0** funciona por dentro. Para compilar, veja
 [BUILD.md](BUILD.md).
 
 ## Visão geral
@@ -67,6 +67,7 @@ em `whatsapp` por `#[serde(default)]`.
 | Bandeja | `tauri::tray` |
 | Instância única | `tauri-plugin-single-instance` |
 | Deep links | `tauri-plugin-deep-link` |
+| Atualizações OTA | `tauri-plugin-updater` + `latest.json` do GitHub Releases |
 | Autostart | `tauri-plugin-autostart` |
 | Estado da janela | `tauri-plugin-window-state` (SIZE, POSITION, MAXIMIZED) |
 | Links externos | `ShellExecuteW` + `AllowSetForegroundWindow` via `windows-sys` |
@@ -253,6 +254,36 @@ sequenceDiagram
 - O autostart usa HKCU Run com `--hideStart`; o estado da janela persiste apenas tamanho,
   posição e maximização.
 
+## Atualizações OTA
+
+```mermaid
+sequenceDiagram
+    participant S as Startup / aba Versão
+    participant R as Rust (tauri-plugin-updater)
+    participant G as GitHub Releases
+    participant U as UI
+    S->>R: check_update()
+    R->>G: GET /releases/latest/download/latest.json
+    G-->>R: versão + notas + URL assinada
+    R->>R: compara com package_info().version
+    R-->>U: UpdateInfo { current, available, version, notes, date }
+    U->>R: install_update()
+    R->>G: baixa o instalador
+    R->>U: update-progress { downloaded, total }
+    R->>R: verifica assinatura minisign
+    R->>R: executa NSIS e reinicia
+```
+
+- **Verificação automática**: uma vez por inicialização, 12 s após o setup, em uma thread
+  separada (`schedule_update_check`); o resultado é emitido como `update-available`.
+- **Verificação manual**: comando `check_update`, chamado por **Configurações → Versão**.
+- **Instalação**: `install_update` baixa o artefato, valida a assinatura e executa o instalador
+  NSIS (`installMode: passive`); o app reinicia ao concluir.
+- **Assinatura**: `bundle.createUpdaterArtifacts = true` e a chave pública em
+  `plugins.updater.pubkey`; a privada fica nos segredos do repositório e nunca é versionada.
+- **Endpoint**: `https://github.com/seerjo0/nexora/releases/latest/download/latest.json`,
+  gerado pelo workflow de release com `tauri-action`.
+
 ## Segurança e privacidade
 
 - Sem telemetria; nenhum servidor próprio.
@@ -260,7 +291,9 @@ sequenceDiagram
 - CSP do Tauri desativado (`csp: null`) porque os serviços web exigem; o isolamento vem do
   WebView2 por perfil.
 - CSS/JS customizado roda no contexto da página e deve vir apenas de fontes confiáveis.
-- O instalador não é assinado; verifique o SHA-256 publicado na release.
+- O instalador não tem certificado Authenticode comercial (SmartScreen pode avisar), mas as
+  **atualizações OTA são assinadas** com minisign e verificadas antes da instalação; confira
+  também o SHA-256 publicado na release.
 
 ## Limitações de projeto
 

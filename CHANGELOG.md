@@ -8,6 +8,28 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - Correções e melhorias em andamento.
 
+## [5.1.0] — 2026-12-04
+
+Notas de lançamento: [docs/releases/v5.1.0.md](docs/releases/v5.1.0.md).
+
+### Adicionado
+
+- **Atualizações OTA via GitHub Releases** com `tauri-plugin-updater`: o app verifica uma vez
+  ao iniciar e avisa quando há versão nova; a nova aba **Configurações → Versão** permite
+  verificar manualmente, ver as notas, baixar/instalar com barra de progresso e reiniciar.
+- **Assinatura digital das atualizações**: os artefatos são assinados com a chave do projeto e
+  o `latest.json` é publicado automaticamente pelo workflow de release.
+- **Nova identidade visual**: ícone, ícone do app e banner do README redesenhados misturando
+  o verde do WhatsApp (#25D366) e o azul do Telegram (#229ED9), com o slogan
+  *“All your conversations. One place.”*.
+
+### Alterado
+
+- README PT/EN, tutorial, FAQ, arquitetura, build, instalação, segurança e guia de release
+  documentam o fluxo de atualização e a nova identidade.
+- Workflow de release injeta as chaves de assinatura (`TAURI_SIGNING_PRIVATE_KEY` e
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) e publica `latest.json` + assinaturas.
+
 ## [5.0.0] — 2026-12-04
 
 Notas de lançamento: [docs/releases/v5.0.0.md](docs/releases/v5.0.0.md).
@@ -156,6 +178,7 @@ Notas de lançamento: [docs/releases/v4.0.0.md](docs/releases/v4.0.0.md).
 
 ---
 
+[5.1.0]: https://github.com/seerjo0/Nexora/releases/tag/v5.1.0
 [5.0.0]: https://github.com/seerjo0/Nexora/releases/tag/v5.0.0
 [4.0.0]: https://github.com/seerjo0/Nexora/releases/tag/v4.0.0
 [3.0.0]: https://github.com/seerjo0/Nexora/releases/tag/v3.0.0

@@ -4,8 +4,9 @@
 
 | Versão | Suporte |
 |---|---|
-| 4.0.x | ✅ correções de segurança |
-| 3.0.x e anteriores | ❌ sem suporte; atualize |
+| 5.1.x | ✅ correções de segurança |
+| 5.0.x | ✅ correções de segurança |
+| 4.0.x e anteriores | ❌ sem suporte; atualize |
 
 Sempre use a versão mais recente publicada em
 [Releases](https://github.com/seerjo0/Nexora/releases).
@@ -47,7 +48,8 @@ São consideradas vulnerabilidades:
 - bypass do isolamento entre contas (vazamento de cookies/sessão/storage entre perfis);
 - injeção de HTML/JS no frontend do Nexora por dados controlados pelo atacante;
 - exposição de dados locais sensíveis por permissões indevidas;
-- falhas no instalador/atualizador (quando houver) que permitam substituição de binários;
+- falhas no instalador/atualizador que permitam substituição de binários ou bypass da
+  verificação de assinatura das atualizações;
 - escalada de privilégio no Windows causada pelo app.
 
 ## Fora de escopo
@@ -67,6 +69,8 @@ São consideradas vulnerabilidades:
 ## Boas práticas para usuários
 
 - Baixe somente das **Releases oficiais** e confira o `SHA256SUMS.txt`.
+- Use o atualizador do próprio app: as atualizações OTA são **assinadas** e verificadas antes
+  da instalação; não instale pacotes de atualização de fontes desconhecidas.
 - Mantenha Windows e WebView2 atualizados.
 - Não cole CSS/JS de terceiros em **Personalização** sem revisar: esse código roda no contexto
   da página do serviço.

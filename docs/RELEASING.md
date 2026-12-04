@@ -4,41 +4,47 @@ Este documento descreve como versionar, testar e publicar o **Nexora** no GitHub
 repositório já inclui o workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml),
 que compila e publica automaticamente ao enviar uma tag `v*`.
 
+Desde a **5.1.0** o app tem **atualização OTA** via `tauri-plugin-updater`: a release precisa
+ser assinada (minisign) e incluir o `latest.json`. Sem isso o app não consegue atualizar.
+
 ## Pré-requisitos
 
 - Permissão de **write** no repositório (para criar tags/releases).
 - GitHub Actions habilitado.
 - Build local funcionando ([BUILD.md](BUILD.md)).
 - Git configurado com nome/e-mail.
+- Segredos de assinatura configurados no repositório (veja
+  [Assinatura das atualizações](#assinatura-das-atualizações-ota)).
 
 ## 1. Definir a versão
 
 O projeto usa **SemVer** (`MAJOR.MINOR.PATCH`):
 
 - **MAJOR**: mudanças incompatíveis (ex.: formato de dados sem migração).
-- **MINOR**: recursos novos compatíveis (ex.: foto por conta na 5.0.0).
-- **PATCH**: correções compatíveis (ex.: 5.0.0).
+- **MINOR**: recursos novos compatíveis (ex.: OTA na 5.1.0).
+- **PATCH**: correções compatíveis (ex.: 5.1.1).
 
 A versão precisa estar sincronizada em:
 
 | Arquivo | Campo |
 |---|---|
 | `package.json` | `"version"` |
+| `package-lock.json` | `"version"` (raiz e `packages[""]`) |
 | `src-tauri/tauri.conf.json` | `"version"` |
 | `src-tauri/Cargo.toml` | `[package] version` |
 | `src-tauri/Cargo.lock` | entradas do pacote `nexora` (atualizado pelo Cargo) |
 | `README.md` / `README.en.md` | nomes de exemplo dos instaladores |
 | `docs/INSTALL.md` / `docs/TUTORIAL.md` | nomes de exemplo dos instaladores |
 
-Exemplo (PowerShell), para `5.0.0`:
+Exemplo (PowerShell), para `5.1.0`:
 
 ```powershell
-$v = "5.0.0"
-(Get-Content package.json -Raw) -replace '"version": "4\.0\.0"', "`"version`": `"$v`"" |
+$v = "5.1.0"
+(Get-Content package.json -Raw) -replace '"version": "5\.0\.0"', "`"version`": `"$v`"" |
   Set-Content package.json -NoNewline
-(Get-Content src-tauri/tauri.conf.json -Raw) -replace '"version": "4\.0\.0"', "`"version`": `"$v`"" |
+(Get-Content src-tauri/tauri.conf.json -Raw) -replace '"version": "5\.0\.0"', "`"version`": `"$v`"" |
   Set-Content src-tauri/tauri.conf.json -NoNewline
-(Get-Content src-tauri/Cargo.toml -Raw) -replace '(?m)^version = "4\.0\.0"$', "version = `"$v`"" |
+(Get-Content src-tauri/Cargo.toml -Raw) -replace '(?m)^version = "5\.0\.0"$', "version = `"$v`"" |
   Set-Content src-tauri/Cargo.toml -NoNewline
 cd src-tauri; cargo check; cd ..
 ```
@@ -46,15 +52,16 @@ cd src-tauri; cargo check; cd ..
 > [!TIP]
 > `cargo check` atualiza o `Cargo.lock`. Confirme com
 > `Select-String -Path src-tauri/Cargo.lock -Pattern 'name = "nexora"' -Context 0,2`.
+> A versão em `Cargo.lock` só muda depois de rodar `cargo check`/`cargo build`.
 
 ## 2. Atualizar o changelog
 
 Adicione uma seção em [CHANGELOG.md](../CHANGELOG.md):
 
 ```markdown
-## [5.0.0] — 2026-12-10
+## [5.1.0] — 2026-12-04
 
-### Corrigido
+### Adicionado
 
 - ...
 ```
@@ -75,6 +82,10 @@ Copie [docs/releases/TEMPLATE.md](releases/TEMPLATE.md) para
 O workflow publica o conteúdo desse arquivo como notas da release. Se o arquivo não existir,
 a release fica com um texto padrão.
 
+> [!IMPORTANT]
+> As notas aparecem dentro do app em **Configurações → Versão** (campo `notes` do
+> `latest.json`). Escreva em Markdown simples e sem HTML pesado.
+
 ## 4. Testar antes da tag
 
 Em uma instalação limpa (ou pasta temporária, com `APPDATA`/`LOCALAPPDATA` de teste):
@@ -83,6 +94,11 @@ Em uma instalação limpa (ou pasta temporária, com `APPDATA`/`LOCALAPPDATA` de
 npm ci
 npm run tauri build
 ```
+
+> [!NOTE]
+> Com `createUpdaterArtifacts = true`, o build precisa das variáveis
+> `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (veja
+> [BUILD.md](BUILD.md#assinatura-da-atualização)). Sem elas o bundle falha.
 
 Instale o NSIS gerado e rode o checklist de [BUILD.md](BUILD.md#testes-manuais-checklist).
 No mínimo:
@@ -95,6 +111,7 @@ No mínimo:
 - [ ] upload de foto + captura do WhatsApp persistem após reiniciar;
 - [ ] deep link `whatsapp://send?phone=...`;
 - [ ] deep link `tg://resolve?domain=...` e link `https://t.me/...`;
+- [ ] **Configurações → Versão** mostra a versão atual e responde à verificação;
 - [ ] desinstalar/reinstalar mantendo dados;
 - [ ] `panic.log` ausente.
 
@@ -104,10 +121,10 @@ Registre a versão e os testes no PR/commit.
 
 ```powershell
 git add -A
-git commit -m "chore(release): v5.0.0"
+git commit -m "chore(release): v5.1.0"
 git push origin main
-git tag -a v5.0.0 -m "Nexora 5.0.0"
-git push origin v5.0.0
+git tag -a v5.1.0 -m "Nexora 5.1.0"
+git push origin v5.1.0
 ```
 
 Enviar a tag dispara o workflow **Release** (`.github/workflows/release.yml`).
@@ -117,8 +134,8 @@ Enviar a tag dispara o workflow **Release** (`.github/workflows/release.yml`).
 1. Checkout, Node 20, Rust stable e cache.
 2. Confere se a tag `vX.Y.Z` bate com `tauri.conf.json`, `package.json` e `Cargo.toml`.
 3. `npm ci`.
-4. `tauri build --bundles nsis,msi` (release otimizado).
-5. Cria/atualiza a release da tag como **rascunho** com NSIS + MSI.
+4. `tauri build --bundles nsis,msi` (release otimizado) **com assinatura** das atualizações.
+5. Cria/atualiza a release da tag como **rascunho** com NSIS + MSI + `.sig` + `latest.json`.
 6. Gera `Nexora_<versão>_x64-portable.zip` com o executável.
 7. Gera `SHA256SUMS.txt` para todos os assets.
 8. Anexa o ZIP e o `SHA256SUMS.txt` ao rascunho.
@@ -130,11 +147,17 @@ Acompanhe em **Actions → Release**. Se falhar, o log mostra o passo e o comand
 
 1. Abra **Releases → rascunho da versão**.
 2. Confira:
-   - tag correta (`v5.0.0`);
-   - assets: `Nexora_5.0.0_x64-setup.exe`, MSIs, ZIP portátil, `SHA256SUMS.txt`;
+   - tag correta (`v5.1.0`);
+   - assets: `Nexora_5.1.0_x64-setup.exe`, MSIs, ZIP portátil, `SHA256SUMS.txt`;
+   - **`latest.json`** e arquivos **`.sig`** (NSIS e MSI);
    - notas e links.
 3. Baixe o instalador do próprio rascunho e teste uma instalação limpa.
 4. Clique em **Publish release**.
+
+> [!IMPORTANT]
+> O `latest.json` só fica disponível em
+> `https://github.com/seerjo0/nexora/releases/latest/download/latest.json` **depois de
+> publicar** (não basta o rascunho). Teste a atualização logo após publicar.
 
 > [!IMPORTANT]
 > Não publique uma release sem testar o asset baixado. O build do CI pode diferir do local
@@ -144,33 +167,77 @@ Acompanhe em **Actions → Release**. Se falhar, o log mostra o passo e o comand
 
 - Verifique os links do README (badge de versão, download).
 - Confirme que a página **Releases** mostra a versão mais recente.
+- Confirme que `latest.json` abre no navegador e aponta para a versão publicada.
+- Em uma instalação da versão anterior, abra **Configurações → Versão** e teste o OTA.
 - Anuncie (se aplicável) com um resumo e o link.
 - Abra issues para problemas conhecidos que ficaram de fora.
 
 ### Conferir hashes baixados
 
 ```powershell
-Get-FileHash .\Nexora_5.0.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Nexora_5.1.0_x64-setup.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
+
+## Assinatura das atualizações (OTA)
+
+O `tauri-plugin-updater` só instala pacotes cuja assinatura minisign confere com a chave
+pública em `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`.
+
+### Gerar a chave (uma vez)
+
+```powershell
+npx tauri signer generate -w "$env:USERPROFILE\.tauri\nexora-updater.key"
+```
+
+- **Privada**: `%USERPROFILE%\.tauri\nexora-updater.key` — nunca versione.
+- **Pública**: `%USERPROFILE%\.tauri\nexora-updater.key.pub` — cole o conteúdo em
+  `plugins.updater.pubkey` no `tauri.conf.json`.
+
+> [!CAUTION]
+> Faça backup da chave privada e da senha. Se perder, as instalações existentes **não**
+> conseguirão validar atualizações futuras (seria preciso reinstalar manualmente e trocar a
+> chave pública em uma nova versão).
+
+### Configurar os segredos no GitHub
+
+```powershell
+gh secret set TAURI_SIGNING_PRIVATE_KEY -R seerjo0/nexora < "$env:USERPROFILE\.tauri\nexora-updater.key"
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD -R seerjo0/nexora
+```
+
+O workflow injeta esses segredos apenas no passo do `tauri-action`. O build local usa as
+mesmas variáveis de ambiente (veja [BUILD.md](BUILD.md#assinatura-da-atualização)).
+
+### Como o app se atualiza
+
+- Endpoint: `https://github.com/seerjo0/nexora/releases/latest/download/latest.json`.
+- O `latest.json` é gerado pelo `tauri-action` (`includeUpdaterJson: true`) e prefere o NSIS
+  (`updaterJsonPreferNsis: true`), que usa `installMode: passive`.
+- O app verifica **uma vez por inicialização** e permite verificação manual em
+  **Configurações → Versão**.
+- Ao instalar, o plugin baixa, confere a assinatura e executa o NSIS; o app reinicia.
 
 ## Build manual (fallback)
 
 Se o Actions estiver indisponível:
 
 ```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$env:USERPROFILE\.tauri\nexora-updater.key" -Raw
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = Get-Content "$env:USERPROFILE\.tauri\nexora-updater.pass" -Raw
 npm ci
 npm run tauri build
 ```
 
 Crie a release manualmente em **Releases → Draft a new release**, envie a tag, anexe os
-arquivos de `src-tauri\target\release\bundle\` e o ZIP portátil, e cole as notas.
+arquivos de `src-tauri\target\release\bundle\` (incluindo `*.sig` e o `latest.json` gerado),
+o ZIP portátil, e cole as notas.
 
 ## Hotfix
 
 Para uma correção urgente:
 
-1. crie uma branch a partir da tag afetada (`hotfix/5.0.0`);
+1. crie uma branch a partir da tag afetada (`hotfix/5.1.0`);
 2. aplique a correção mínima;
 3. bump de **PATCH**;
 4. repita os passos 2–7;
@@ -178,24 +245,27 @@ Para uma correção urgente:
 
 ## Assinatura de código (opcional)
 
-O workflow publica binários **sem assinatura**. Para assinar, configure um certificado
-Authenticode e adicione um passo de `signtool` antes do upload (ou assine os assets e envie
-manualmente). Nunca armazene o `.pfx`/senha no repositório — use **Secrets** e restrinja o
-acesso.
+O workflow publica binários **sem certificado Authenticode**, mas as **atualizações são
+assinadas** com minisign. Para eliminar o aviso do SmartScreen seria necessário um
+certificado de assinatura de código comercial: configure o certificado e adicione um passo de
+`signtool` antes do upload. Nunca armazene o `.pfx`/senha no repositório — use **Secrets** e
+restrinja o acesso.
 
 ## Checklist rápido
 
 ```text
-[ ] versão sincronizada (package.json, tauri.conf.json, Cargo.toml/Cargo.lock)
+[ ] versão sincronizada (package.json, package-lock.json, tauri.conf.json, Cargo.toml/Cargo.lock)
 [ ] CHANGELOG atualizado
 [ ] docs/releases/vX.Y.Z.md criado
 [ ] README/docs com nomes de instalador atualizados
-[ ] npm ci + npm run tauri build OK
-[ ] checklist manual executado
+[ ] segredos TAURI_SIGNING_PRIVATE_KEY / _PASSWORD configurados
+[ ] npm ci + npm run tauri build OK (com assinatura)
+[ ] checklist manual executado (inclui aba Versão)
 [ ] commit + tag vX.Y.Z enviados
 [ ] workflow Release verde
-[ ] rascunho revisado (assets + notas)
+[ ] rascunho revisado (assets + latest.json + .sig + notas)
 [ ] instalador baixado e testado
 [ ] release publicada
+[ ] latest.json abre e o OTA funciona em uma instalação anterior
 [ ] links e badge conferidos
 ```

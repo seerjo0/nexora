@@ -53,6 +53,11 @@ sem certificado de assinatura de código. Clique em **Mais informações → Exe
 mesmo** ou compile você mesmo. Sempre baixe apenas das Releases oficiais do repositório e
 confira o SHA-256.
 
+> [!NOTE]
+> Isso é diferente da **assinatura das atualizações OTA**: os pacotes de atualização usam uma
+> chave minisign do projeto, verificada pelo app. O executável não tem certificado Authenticode
+> comercial pago, por isso o SmartScreen ainda pode avisar no primeiro download.
+
 ## As notificações mostram o conteúdo das mensagens?
 
 Por padrão, sim: o título é o **nome da conta** e o corpo é `Contato: mensagem`. Em
@@ -120,10 +125,20 @@ A desinstalação remove o programa, mas **mantém** `%APPDATA%\com.nexora.app` 
 `%LOCALAPPDATA%\com.nexora.app` para uma futura reinstalação. Para apagar tudo, remova essas
 duas pastas manualmente.
 
+## Como o Nexora se atualiza?
+
+Desde o 5.1.0 há **atualização OTA**: o app consulta os releases oficiais do GitHub uma vez ao
+iniciar e mostra um ponto no ícone de configurações quando há versão nova. Em
+**Configurações → Versão** você pode verificar manualmente, ler as notas e baixar/instalar. As
+atualizações são assinadas digitalmente.
+
+Quem está no **5.0.0** precisa instalar o 5.1.0 manualmente uma vez; depois disso o próprio app
+cuida das próximas versões.
+
 ## Atualizar por cima perde as contas?
 
-Não. O instalador preserva contas, fotos, configurações e sessões. Ainda assim, faça backup
-de `accounts.json` antes de atualizações grandes.
+Não. O instalador e a atualização OTA preservam contas, fotos, configurações e sessões. Ainda
+assim, faça backup de `accounts.json` antes de atualizações grandes.
 
 ## Posso usar a versão portátil?
 

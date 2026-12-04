@@ -20,7 +20,7 @@
 
         <div class="sidebar-footer">
           <button id="add-account" class="icon-btn" title="Nova conta (Ctrl+N)">＋</button>
-          <button id="open-settings" class="icon-btn" title="Configurações">⚙</button>
+          <button id="open-settings" class="icon-btn" title="Configurações">⚙<span id="update-dot" class="update-dot" hidden></span></button>
           <button id="mute" class="icon-btn" title="Silenciar tudo (Ctrl+M)">🔊</button>
         </div>
       </aside>
@@ -52,6 +52,7 @@
             <button class="settings-tab" data-tab="downloads">Downloads</button>
             <button class="settings-tab" data-tab="personalizacao">Personalização</button>
             <button class="settings-tab" data-tab="avancado">Avançado</button>
+            <button class="settings-tab" data-tab="versao">Versão</button>
           </nav>
 
           <div class="settings-panels">
@@ -153,6 +154,31 @@
                   <button id="open-profiles" class="btn">Abrir perfis WebView2</button>
                 </div>
               </fieldset>
+            </section>
+
+            <!-- Versão / atualizações -->
+            <section class="settings-panel" data-panel="versao">
+              <h2>Versão</h2>
+              <div class="version-card">
+                <img src="icon.png" alt="" class="version-logo" onerror="this.style.display='none'" />
+                <div>
+                  <p class="version-name">Nexora <strong id="update-current">—</strong></p>
+                  <p class="note">As atualizações são verificadas automaticamente uma vez ao iniciar. Você também pode verificar manualmente a qualquer momento.</p>
+                </div>
+              </div>
+              <div class="row version-actions">
+                <button id="check-update" class="btn primary" type="button">Verificar atualizações</button>
+                <button id="open-release" class="btn" type="button">Página de releases</button>
+              </div>
+              <p id="update-status" class="note" aria-live="polite">Nenhuma verificação feita nesta sessão.</p>
+              <div id="update-available" class="update-box" hidden>
+                <p><strong>Nova versão disponível: <span id="update-version"></span></strong></p>
+                <p class="note" id="update-date"></p>
+                <pre class="update-notes" id="update-notes"></pre>
+                <button id="install-update" class="btn primary" type="button">Baixar e instalar</button>
+                <progress id="update-progress" max="100" value="0" hidden></progress>
+              </div>
+              <p class="note">As atualizações são baixadas dos releases oficiais em <code>github.com/seerjo0/nexora</code> e verificadas com assinatura digital.</p>
             </section>
           </div>
         </div>

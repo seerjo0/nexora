@@ -1,7 +1,9 @@
 <div align="center">
 
+<img src="docs/images/icon.png" alt="Nexora icon" width="96" height="96">
+
 <a href="https://github.com/seerjo0/Nexora">
-  <img src="docs/images/banner.png" alt="Nexora — native multichat hub for Windows" width="100%">
+  <img src="docs/images/banner.png" alt="Nexora - native multichat hub for Windows" width="100%">
 </a>
 
 <p>
@@ -94,6 +96,8 @@ Windows implementation is independent and distributed under the same GPL-3.0 lic
 - **Single instance** with argument forwarding and **deep links** (`nexora://`,
   `whatsapp://`, `tg://`).
 - **Start with Windows**, **start minimized**, and persisted window size/position.
+- **OTA updates** from GitHub releases: automatic check on startup, manual check, and signed
+  download/install in **Settings → Version**.
 
 ## Installation
 
@@ -106,7 +110,7 @@ Windows implementation is independent and distributed under the same GPL-3.0 lic
 ### Installer (recommended)
 
 1. Open the **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** page.
-2. Download **`Nexora_5.0.0_x64-setup.exe`** (NSIS, per-user install).
+2. Download **`Nexora_5.1.0_x64-setup.exe`** (NSIS, per-user install).
 3. Run it. The binary is **not code-signed**, so SmartScreen may show “Windows protected
    your PC”. Click **More info → Run anyway**.
 4. Launch Nexora from the Start Menu shortcut.
@@ -115,7 +119,7 @@ MSI installers (`pt-BR` and `en-US`) and a portable ZIP may also be published as
 assets.
 
 > [!TIP]
-> Silent install: `Nexora_5.0.0_x64-setup.exe /S /D=C:\Path\Nexora`
+> Silent install: `Nexora_5.1.0_x64-setup.exe /S /D=C:\Path\Nexora`
 
 ### First run
 
@@ -125,12 +129,27 @@ assets.
 4. Use the sidebar to switch between accounts.
 
 > [!IMPORTANT]
-> Nexora 5.0.0 uses a new app identifier (`com.nexora.app`) and **starts empty**: data from
+> Nexora 5.1.0 uses a new app identifier (`com.nexora.app`) and **starts empty**: data from
 > WappHub 4.x (`com.wapphub.app`) is not migrated automatically. Sign in again or copy the
 > folders listed in [Where data lives](#where-data-lives) manually.
 
 The full walkthrough (notifications, tray, profile photos, links and troubleshooting) is in
 the **[Portuguese tutorial](docs/TUTORIAL.md)**.
+
+## Updates
+
+Nexora uses **OTA updates** based on the official GitHub releases:
+
+- on startup the app checks **once** for a new version and shows a dot on the settings icon
+  when one is available;
+- **Settings → Version** shows the current version, lets you **check manually**, read the
+  release notes and **download and install** with a progress bar;
+- updates are **digitally signed** and the app rejects packages without a valid signature;
+- downloads come from `github.com/seerjo0/nexora/releases/latest/download/latest.json`.
+
+> [!NOTE]
+> Nexora 5.0.0 users must install 5.1.0 manually **once** (5.0.0 had no updater). From 5.1.0
+> onward, new versions arrive through the app itself.
 
 ## Shortcuts
 
@@ -201,7 +220,7 @@ and common build errors.
   layout; for Telegram, upload an image instead.
 - Telegram Web may require extra sign-in/verification and depends on service availability
   in your region/network.
-- Nexora 5.0.0 does not automatically import data from WappHub 4.x.
+- Nexora does not automatically import data from WappHub 4.x.
 
 ## Contributing
 

@@ -1,10 +1,10 @@
-// Nexora 5.0.0 - frontend do shell (Rust + Tauri 2).
+// Nexora 5.1.0 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
 // resolvemos lazy dentro de wrappers e NUNCA quebramos o `wire()` dos botões.
 const $ = (sel) => document.querySelector(sel);
-const state = { accounts: [], settings: null, active: "", totalUnread: 0, avatarAccountId: "" };
+const state = { accounts: [], settings: null, active: "", totalUnread: 0, avatarAccountId: "", update: null };
 
 const SERVICES = {
   whatsapp: { name: "WhatsApp", short: "WA", color: "#21c063" },
@@ -46,7 +46,11 @@ async function init() {
   try { applyAppearance(state.settings); } catch (e) { console.error("applyAppearance", e); }
   try { applyCollapsed(!!(state.settings && state.settings.sidebar_collapsed)); } catch (e) { console.error("applyCollapsed", e); }
 
-  try { const v = await invoke("app_version"); if ($("#version")) $("#version").textContent = "v" + v; } catch {}
+  try {
+    const v = await invoke("app_version");
+    if ($("#version")) $("#version").textContent = "v" + v;
+    if ($("#update-current")) $("#update-current").textContent = "v" + v;
+  } catch {}
 
   try { await refreshAccounts(); } catch (e) { console.error("refreshAccounts", e); }
 
@@ -63,6 +67,8 @@ async function init() {
     setAvatarStatus("Não encontrei a foto do perfil do WhatsApp. Abra a conta, aguarde carregar e tente novamente. Para o Telegram, envie uma imagem do computador.", true);
     renderAccountSettings();
   });
+  await listen("update-available", (e) => { state.update = e.payload; renderUpdateState(); });
+  await listen("update-progress", (e) => onUpdateProgress(e.payload));
 
   try { await syncSettingsForm(); } catch (e) { console.error("syncSettingsForm", e); }
   if (state.settings && state.settings.mute_all) { const m = $("#mute"); if (m) m.textContent = "🔇"; }
@@ -315,7 +321,7 @@ function anyModalOpen() {
   const s = $("#settings"); const a = $("#account-modal");
   return (s && !s.hidden) || (a && !a.hidden);
 }
-function openSettings() { $("#settings").hidden = false; setWebviewsVisible(false); syncSettingsForm(); renderAccountSettings(); }
+function openSettings() { $("#settings").hidden = false; setWebviewsVisible(false); syncSettingsForm(); renderAccountSettings(); renderUpdateState(); }
 function closeSettings() { $("#settings").hidden = true; if (!anyModalOpen()) setWebviewsVisible(true); }
 
 async function syncSettingsForm() {
@@ -356,6 +362,86 @@ async function syncSettingsForm() {
 async function setSetting(key, value) {
   state.settings = await invoke("set_setting", { key, value });
   applyAppearance(state.settings);
+}
+
+// --------------------------------------------------------------- atualizações
+function setUpdateStatus(text, isError) {
+  const el = $("#update-status");
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = isError ? "#e5484d" : "";
+}
+
+function renderUpdateState() {
+  const info = state.update;
+  const dot = $("#update-dot");
+  const box = $("#update-available");
+  if (info && info.available) {
+    if (dot) dot.hidden = false;
+    if (box) box.hidden = false;
+    if ($("#update-version")) $("#update-version").textContent = "v" + info.version;
+    if ($("#update-date")) {
+      $("#update-date").textContent = info.date ? "Publicada em " + info.date : "";
+    }
+    if ($("#update-notes")) {
+      $("#update-notes").textContent = info.notes || "Consulte a página de releases para as notas desta versão.";
+    }
+    setUpdateStatus("Uma nova versão está disponível.", false);
+  } else {
+    if (dot) dot.hidden = true;
+    if (box) box.hidden = true;
+  }
+}
+
+async function checkForUpdates() {
+  const btn = $("#check-update");
+  if (btn) btn.disabled = true;
+  setUpdateStatus("Verificando atualizações…");
+  try {
+    const info = await invoke("check_update");
+    state.update = info;
+    if (info.available) {
+      renderUpdateState();
+    } else {
+      if ($("#update-dot")) $("#update-dot").hidden = true;
+      if ($("#update-available")) $("#update-available").hidden = true;
+      setUpdateStatus("Você está na versão mais recente (v" + info.current + ").");
+    }
+  } catch (e) {
+    setUpdateStatus("Não foi possível verificar: " + (e?.message || e), true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function installUpdate() {
+  const btn = $("#install-update");
+  const prog = $("#update-progress");
+  if (btn) { btn.disabled = true; btn.textContent = "Baixando…"; }
+  if (prog) { prog.hidden = false; prog.value = 0; }
+  setUpdateStatus("Baixando e instalando a atualização. O Nexora vai reiniciar.");
+  try {
+    await invoke("install_update");
+  } catch (e) {
+    setUpdateStatus("Falha ao instalar: " + (e?.message || e), true);
+    if (btn) { btn.disabled = false; btn.textContent = "Baixar e instalar"; }
+    if (prog) prog.hidden = true;
+  }
+}
+
+function onUpdateProgress(p) {
+  const prog = $("#update-progress");
+  if (!prog) return;
+  prog.hidden = false;
+  const total = p && p.total ? p.total : 0;
+  if (total > 0) {
+    prog.max = 100;
+    prog.value = Math.min(100, Math.round((p.downloaded / total) * 100));
+    setUpdateStatus("Baixando atualização… " + prog.value + "%");
+  } else {
+    prog.removeAttribute("value");
+    setUpdateStatus("Baixando atualização…");
+  }
 }
 
 // --------------------------------------------------------------- wiring
@@ -489,6 +575,13 @@ function wire() {
   $("#open-config").onclick = () => invoke("open_data_folder", { which: "config" });
   $("#open-local").onclick = () => invoke("open_data_folder", { which: "local" });
   $("#open-profiles").onclick = () => invoke("open_data_folder", { which: "profiles" });
+
+  // versão / atualizações
+  if ($("#check-update")) $("#check-update").onclick = checkForUpdates;
+  if ($("#install-update")) $("#install-update").onclick = installUpdate;
+  if ($("#open-release")) $("#open-release").onclick = () =>
+    invoke("open_external_url", { target: "https://github.com/seerjo0/nexora/releases/latest" })
+      .catch((e) => console.error("open_release", e));
 }
 
 function bindCheck(sel, fn) { const el = $(sel); if (el) el.onchange = (e) => fn(e.target.checked); }

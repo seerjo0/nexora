@@ -70,6 +70,18 @@ Logs de execução:
 npm run tauri build
 ```
 
+> [!IMPORTANT]
+> O bundle está com `createUpdaterArtifacts = true`. Para gerar a release **com assinatura
+> OTA**, defina antes:
+>
+> ```powershell
+> $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$env:USERPROFILE\.tauri\nexora-updater.key" -Raw
+> $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = Get-Content "$env:USERPROFILE\.tauri\nexora-updater.pass" -Raw
+> ```
+>
+> Sem essas variáveis o build falha ao tentar assinar os artefatos de atualização. A chave
+> privada **não** é versionada; veja [RELEASING.md](RELEASING.md#assinatura-das-atualizações-ota).
+
 Saídas:
 
 | Artefato | Caminho |
@@ -78,6 +90,9 @@ Saídas:
 | Instalador NSIS | `src-tauri\target\release\bundle\nsis\Nexora_<versão>_x64-setup.exe` |
 | MSI pt-BR | `src-tauri\target\release\bundle\msi\Nexora_<versão>_x64_pt-BR.msi` |
 | MSI en-US | `src-tauri\target\release\bundle\msi\Nexora_<versão>_x64_en-US.msi` |
+| Assinatura do NSIS | `...\bundle\nsis\Nexora_<versão>_x64-setup.exe.sig` |
+| Assinatura do MSI | `...\bundle\msi\Nexora_<versão>_x64_*.msi.sig` |
+| Manifesto OTA (CI) | `latest.json` (gerado e anexado pelo `tauri-action`) |
 
 O perfil de release usa `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`,
 `panic = "abort"` e `strip = true` (veja `src-tauri/Cargo.toml`). O primeiro build demora
@@ -131,12 +146,14 @@ necessário. O processo completo está em [RELEASING.md](RELEASING.md).
 
 ## Ícone
 
-O ícone é gerado a partir de uma imagem-fonte e convertido para todos os formatos:
+A identidade visual fica em `docs/assets/nexora-icon.png` (fonte 1024×1024) e
+`docs/images/banner.png` (banner do README). O ícone é convertido para todos os formatos:
 
 ```powershell
-python tools\make_icon.py
-# gera src-tauri\icons\icon-source.png
+# fonte: docs\assets\nexora-icon.png (ou tools\make_icon.py para o fallback antigo)
+Copy-Item docs\assets\nexora-icon.png src-tauri\icons\icon-source.png -Force
 npx tauri icon src-tauri\icons\icon-source.png
+Copy-Item src-tauri\icons\icon.ico src-tauri\icons\Nexora.ico -Force
 ```
 
 O `tauri-build` embute `icons/icon.ico` no `.exe` (recurso `WINDOWS_APP_ICON_RESOURCE_ID`).
@@ -144,6 +161,9 @@ Se trocar o ícone e o Explorer continuar mostrando o antigo:
 
 1. faça **bump de versão** em `tauri.conf.json` (força o `build.rs` a rodar de novo);
 2. rode o instalador novo — ele chama `SHChangeNotify` para limpar o cache de ícones.
+
+O banner é gerado deterministicamente por GDI+ (ver `docs/assets/`), sem dependência de
+serviços externos.
 
 ## Testes manuais (checklist)
 
@@ -161,6 +181,9 @@ Antes de abrir uma release, valide em uma instalação limpa (ou pasta temporár
 - [ ] Foto por upload persiste após reiniciar; “Usar foto do WhatsApp” funciona em conta WA.
 - [ ] Deep link `whatsapp://send?phone=...` abre a conversa na conta de WhatsApp.
 - [ ] Deep link `tg://resolve?domain=...` e `https://t.me/...` abrem no Telegram Web.
+- [ ] **Configurações → Versão** mostra a versão correta e a verificação não quebra.
+- [ ] Atualização OTA: instalar uma versão anterior, publicar uma nova e conferir o aviso, o
+      download com progresso e o reinício já atualizado.
 - [ ] Desinstalar e reinstalar preserva contas/configurações.
 - [ ] Sem `panic.log`; log sem erros repetitivos.
 
@@ -175,6 +198,7 @@ normal:
 | `NEXORA_TEST_LINK=1` | abre uma URL de teste via `ShellExecuteW` ~0,8 s após o foco |
 | `NEXORA_TEST_CLICK=1` | injeta um `<a>` e um clique sintético na conta ativa para validar o shim |
 | `NEXORA_TEST_AVATAR=1` | solicita a captura da foto do perfil após alguns segundos |
+| `NEXORA_NO_UPDATE_CHECK=1` | desativa a verificação automática de atualização ao iniciar |
 
 Exemplo (PowerShell, executável de release):
 

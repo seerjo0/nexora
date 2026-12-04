@@ -24,7 +24,8 @@
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
@@ -34,6 +35,7 @@ use tauri::{
 };
 #[cfg(not(windows))]
 use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_updater::UpdaterExt;
 
 // --------------------------------------------------------------- diagnóstico
 /// Log simples em `%APPDATA%\com.nexora.app\logs\nexora.log` para depurar em campo.
@@ -2422,6 +2424,128 @@ fn app_version() -> String {
     APP_VERSION.to_string()
 }
 
+// ------------------------------------------------------------------ atualizações
+/// Resultado de uma verificação de atualização (OTA via GitHub Releases).
+#[derive(Debug, Clone, Serialize)]
+pub struct UpdateInfo {
+    pub current: String,
+    pub available: bool,
+    pub version: String,
+    pub notes: String,
+    pub date: String,
+}
+
+async fn query_update(app: &AppHandle) -> Result<UpdateInfo, String> {
+    let updater = app
+        .updater()
+        .map_err(|e| format!("atualizador indisponível: {e}"))?;
+    let current = app.package_info().version.to_string();
+    match updater.check().await {
+        Ok(Some(update)) => Ok(UpdateInfo {
+            current,
+            available: true,
+            version: update.version.clone(),
+            notes: update.body.clone().unwrap_or_default(),
+            date: update
+                .date
+                .as_ref()
+                .map(|d| d.to_string())
+                .unwrap_or_default(),
+        }),
+        Ok(None) => Ok(UpdateInfo {
+            current,
+            available: false,
+            version: String::new(),
+            notes: String::new(),
+            date: String::new(),
+        }),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Verificação manual disparada pela aba **Versão** das configurações.
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<UpdateInfo, String> {
+    let info = query_update(&app).await?;
+    log_line(
+        &app,
+        &format!(
+            "update check manual: current={} available={} version={}",
+            info.current, info.available, info.version
+        ),
+    );
+    Ok(info)
+}
+
+/// Baixa a atualização assinada e a instala. No Windows (NSIS) o instalador é
+/// executado pelo plugin; ao terminar, o app reinicia.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    let updater = app
+        .updater()
+        .map_err(|e| format!("atualizador indisponível: {e}"))?;
+    let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
+        return Err("Nenhuma atualização disponível.".into());
+    };
+    log_line(&app, &format!("baixando atualização {}", update.version));
+
+    let downloaded = Arc::new(AtomicU64::new(0));
+    let total = Arc::new(AtomicU64::new(0));
+    let emit_app = app.clone();
+    let dl = downloaded.clone();
+    let tot = total.clone();
+
+    update
+        .download_and_install(
+            move |chunk: usize, content_length: Option<u64>| {
+                let done = dl.fetch_add(chunk as u64, Ordering::Relaxed) + chunk as u64;
+                if let Some(len) = content_length {
+                    tot.store(len, Ordering::Relaxed);
+                }
+                let _ = emit_app.emit(
+                    "update-progress",
+                    serde_json::json!({
+                        "downloaded": done,
+                        "total": tot.load(Ordering::Relaxed),
+                    }),
+                );
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+
+    log_line(&app, "atualização instalada; reiniciando");
+    app.restart();
+}
+
+/// Verifica uma vez por inicialização, sem travar o startup. O frontend recebe
+/// `update-available` e mostra o aviso na aba **Versão** e no ícone de ajustes.
+fn schedule_update_check(app: &AppHandle) {
+    if std::env::var("NEXORA_NO_UPDATE_CHECK").ok().as_deref() == Some("1") {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(12));
+        match tauri::async_runtime::block_on(query_update(&app)) {
+            Ok(info) => {
+                log_line(
+                    &app,
+                    &format!(
+                        "update check auto: current={} available={} version={}",
+                        info.current, info.available, info.version
+                    ),
+                );
+                if info.available {
+                    let _ = app.emit("update-available", info);
+                }
+            }
+            Err(e) => log_line(&app, &format!("update check auto falhou: {e}")),
+        }
+    });
+}
+
 #[tauri::command]
 fn list_accounts(state: State<'_, AppState>) -> Vec<Account> {
     state.accounts.lock().unwrap().clone()
@@ -3023,6 +3147,7 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 // NÃO salvar/restaurar visibilidade: fechar para a bandeja deixa a janela
@@ -3295,6 +3420,9 @@ pub fn run() {
                 }
             });
 
+            // OTA: uma verificação por inicialização (não bloqueia o startup).
+            schedule_update_check(&app_handle);
+
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -3330,6 +3458,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_version,
+            check_update,
+            install_update,
             list_accounts,
             add_account,
             remove_account,

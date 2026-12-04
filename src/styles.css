@@ -1,4 +1,4 @@
-/* Nexora 5.0.0 - UI "mais bonita" + customizável (Rust + Tauri 2). */
+/* Nexora 5.1.0 - UI "mais bonita" + customizável (Rust + Tauri 2). */
 :root {
   --accent: #21c063;
   --accent-text: #ffffff;
@@ -124,6 +124,7 @@ body {
 
 /* ---------------- buttons ---------------- */
 .icon-btn {
+  position: relative;
   width: 36px; height: 36px; border-radius: var(--radius); border: 1px solid var(--border);
   background: var(--surface-2); color: var(--text); cursor: pointer; font-size: 16px;
 }
@@ -176,3 +177,30 @@ body {
 .hex { width: 110px; }
 #set-accent { width: 44px; height: 34px; padding: 0; border: 0; background: none; }
 .modal-actions { padding: 12px 18px; border-top: 1px solid var(--border); }
+
+/* ---------------- versão / atualizações ---------------- */
+.update-dot {
+  position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%;
+  background: linear-gradient(135deg, #25d366, #229ed9);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 8px rgba(34, 158, 217, .85);
+}
+.version-card {
+  display: flex; align-items: center; gap: 14px; margin: 12px 0 16px;
+  padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px;
+  background: linear-gradient(135deg, rgba(37, 211, 102, .10), rgba(34, 158, 217, .10));
+}
+.version-logo { width: 54px; height: 54px; border-radius: 14px; }
+.version-card p { margin: 0; }
+.version-name { font-size: 16px; }
+.version-actions { margin-top: 4px; }
+.update-box {
+  margin: 14px 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface-2);
+}
+.update-box p { margin: 0 0 6px; }
+.update-notes {
+  max-height: 150px; overflow: auto; white-space: pre-wrap; font-size: 12px;
+  font-family: ui-monospace, monospace; color: var(--muted); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px; margin: 8px 0 12px;
+}
+#update-progress { width: 100%; margin-top: 10px; accent-color: var(--accent); }
