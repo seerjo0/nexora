@@ -22,7 +22,7 @@ O projeto usa **SemVer** (`MAJOR.MINOR.PATCH`):
 
 - **MAJOR**: mudanças incompatíveis (ex.: formato de dados sem migração).
 - **MINOR**: recursos novos compatíveis (ex.: OTA na 5.1.0).
-- **PATCH**: correções compatíveis (ex.: 5.2.0).
+- **PATCH**: correções compatíveis (ex.: 5.1.1).
 
 A versão precisa estar sincronizada em:
 
