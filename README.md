@@ -3,12 +3,13 @@
 <img src="docs/images/icon.png" alt="Ícone do Nexora" width="96" height="96">
 
 <a href="https://github.com/seerjo0/Nexora">
-  <img src="docs/images/banner.png" alt="Nexora — hub multichat nativo para Windows" width="100%">
+  <img src="docs/images/banner.png" alt="Nexora — hub multichat nativo para Windows e Linux" width="100%">
 </a>
 
 <p>
   <img src="https://img.shields.io/github/v/release/seerjo0/Nexora?style=flat-square&color=229ED9&label=vers%C3%A3o" alt="Versão">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows 10 e 11">
+  <img src="https://img.shields.io/badge/Linux-x64-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux x64">
   <img src="https://img.shields.io/badge/Rust-1.92%2B-000000?style=flat-square&logo=rust" alt="Rust">
   <img src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0--or--later-blue?style=flat-square" alt="GPL-3.0-or-later">
@@ -28,10 +29,11 @@
 
 ### All your conversations. One place.
 
-**Hub multichat nativo para Windows.** Reúna contas de **WhatsApp Web** e **Telegram Web**
-na mesma janela. Cada conta roda em um perfil WebView2 próprio — cookies, sessão, cache e
-armazenamento isolados — com barra lateral colapsável, notificações nativas, bandeja do
-sistema, links inteligentes e personalização visual.
+**Hub multichat nativo para Windows e Linux.** Reúna contas de **WhatsApp Web** e **Telegram Web**
+na mesma janela. Cada conta roda em um perfil isolado — WebView2 no Windows, WebKitGTK no
+Linux — com cookies, sessão, cache e armazenamento separados, além de barra lateral
+colapsável, notificações nativas, bandeja do sistema, links inteligentes e personalização
+visual.
 
 Reescrito em **Rust + Tauri 2** (a versão anterior era Python + PyQt6 + QtWebEngine).
 
@@ -42,10 +44,10 @@ Reescrito em **Rust + Tauri 2** (a versão anterior era Python + PyQt6 + QtWebEn
 > Telegram. “WhatsApp”, “Meta” e “Telegram” são marcas de seus respectivos donos.
 
 > [!NOTE]
-> O Nexora exibe as versões web dos serviços dentro do WebView2. Não é um cliente oficial e
-> não tem acesso às chaves de criptografia — a criptografia ponta a ponta é feita pelos
-> próprios serviços. O uso de clientes não oficiais pode contrariar os Termos de Serviço;
-> use por sua conta e risco.
+> O Nexora exibe as versões web dos serviços dentro do WebView2 (Windows) ou do WebKitGTK
+> (Linux). Não é um cliente oficial e não tem acesso às chaves de criptografia — a criptografia
+> ponta a ponta é feita pelos próprios serviços. O uso de clientes não oficiais pode contrariar
+> os Termos de Serviço; use por sua conta e risco.
 
 ---
 
@@ -53,25 +55,25 @@ Reescrito em **Rust + Tauri 2** (a versão anterior era Python + PyQt6 + QtWebEn
 
 O ZapZap é uma referência em clientes multi-contas para Linux. O Nexora nasceu como um port
 para Windows e virou uma reescrita completa em Rust + Tauri 2, pensada nas particularidades
-da plataforma: WebView2, bandeja, notificações nativas, instância única, protocolos e
-instalador NSIS/MSI. A versão 5.0.0 dá o próximo passo: **um único app para mais de um
-mensageiro**.
+de cada plataforma: WebView2 no Windows, WebKitGTK no Linux, bandeja, notificações nativas,
+instância única, protocolos e instaladores NSIS/MSI (.exe/.msi) ou .deb/.rpm. A versão 5.0.0
+deu o próximo passo: **um único app para mais de um mensageiro**.
 
 | | **ZapZap** (upstream) | **Nexora** (este fork) |
 |---|---|---|
-| Linguagem / UI | Python + PyQt6 + QtWebEngine | **Rust + Tauri 2 + WebView2** |
-| Plataforma-alvo | Linux-first | **Windows 10/11 x64** |
+| Linguagem / UI | Python + PyQt6 + QtWebEngine | **Rust + Tauri 2 + WebView2/WebKitGTK** |
+| Plataforma-alvo | Linux-first | **Windows 10/11 x64 e Linux x86_64** |
 | Serviços | WhatsApp | **WhatsApp + Telegram** |
-| Contas | Multi-conta | **Até 8 contas na mesma janela**, isolamento por perfil WebView2 |
-| Notificações | Qt | **Nativas do Windows** (AUMID, título = nome da conta) |
+| Contas | Multi-conta | **Até 8 contas na mesma janela**, isolamento por perfil |
+| Notificações | Qt | **Nativas** (AUMID no Windows; zbus no Linux), título = nome da conta |
 | Bandeja | Qt | **Bandeja nativa** com contador, menu e fechar-para-bandeja |
-| Instalador | Distro / AppImage | **NSIS + MSI/WiX**, atalhos e atualização por cima |
+| Instalador | Distro / AppImage | **NSIS + MSI/WiX** e **.deb + .rpm**, com atualização por cima |
 | Tema | Qt | Claro/escuro/auto, accent, fonte, densidade e CSS/JS customizado |
 | Licença | GPL-3.0 | **GPL-3.0-or-later** (mesma licença) |
 
 O código upstream foi estudado (versão 7.5.2) para manter a paridade de funcionalidades.
-Não há reuso de código Python: a implementação Windows é independente e o fork é distribuído
-sob a mesma licença GPL-3.0.
+Não há reuso de código Python: a implementação é independente e o fork é distribuído sob a
+mesma licença GPL-3.0.
 
 ## Recursos
 
@@ -79,7 +81,8 @@ sob a mesma licença GPL-3.0.
 - **WhatsApp Web e Telegram Web** lado a lado, com seletor de serviço ao criar a conta.
 - **Até 8 contas** simultâneas, **na mesma janela** do Nexora.
 - **Isolamento real por conta**: cada conta usa um `data_directory` + `profile_identifier`
-  exclusivos do WebView2 (cookies, IndexedDB, cache e storage separados).
+  exclusivos do webview (WebView2 no Windows, WebKitGTK no Linux), com cookies, IndexedDB,
+  cache e storage separados.
 - **Arquitetura modular por serviço** no Rust: URL, hosts permitidos, prefixo de janela,
   cor e capacidades vêm de um registro de serviços — fácil de estender.
 - Conta “Pessoal” (WhatsApp) criada no primeiro acesso; criação de contas com serviço, nome e
@@ -89,7 +92,7 @@ sob a mesma licença GPL-3.0.
 ### Interface
 - Barra lateral **colapsável** (56 px) com `Ctrl+B`; o webview ocupa o espaço liberado.
 - **Indicador de serviço** (WhatsApp/Telegram) na lista de contas e em Contas e perfis.
-- Tema **claro, escuro ou automático** (segue o Windows), cor de destaque, família/tamanho
+- Tema **claro, escuro ou automático** (segue o sistema), cor de destaque, família/tamanho
   de fonte e **densidade compacta**.
 - **Foto personalizada por conta**: envie uma imagem do computador (recorte quadrado
   automático) ou, nas contas de WhatsApp, importe a **foto do perfil conectado**. Sem foto,
@@ -111,26 +114,37 @@ sob a mesma licença GPL-3.0.
 - Downloads com pasta configurável, “Salvar como…” e abrir pasta ao concluir.
 
 ### Sistema
-- **Notificações nativas do Windows**: título = nome da conta; corpo = `Contato: mensagem`
-  (o contato e o conteúdo podem ser ocultados nas configurações).
+- **Notificações nativas** (Windows e Linux): título = nome da conta; corpo =
+  `Contato: mensagem` (o contato e o conteúdo podem ser ocultados nas configurações). Clicar
+  no toast abre a conta e a conversa de origem.
 - **Bandeja do sistema** com contador de não-lidas no tooltip e menu (abrir, configurações,
   silenciar e sair); fechar a janela pode apenas minimizar para a bandeja.
 - **Instância única** com repasse de argumentos e deep links.
-- **Protocolos registrados** no usuário do Windows: `nexora://`, `whatsapp://` e `tg://`.
-- **Iniciar com o Windows** e **iniciar minimizado** (opcional).
+- **Protocolos registrados** no usuário: `nexora://`, `whatsapp://` e `tg://`.
+- **Iniciar com o sistema** e **iniciar minimizado** (opcional).
 - Estado da janela (tamanho, posição e maximização) persistido entre execuções.
-- **Atualizações OTA** pelos releases do GitHub: verificação automática ao iniciar, verificação
-  manual e download/instalação assinada em **Configurações → Versão**.
+- **Atualizações OTA no Windows** pelos releases do GitHub: verificação automática ao iniciar,
+  verificação manual e download/instalação assinada em **Configurações → Versão**. No Linux,
+  atualize reinstalando o `.deb`/`.rpm` mais recente — os dados são preservados.
 
 ## Instalação
 
 ### Requisitos
+
+**Windows**
 - **Windows 10 ou 11 (x64)**
 - **WebView2 Runtime** — já vem no Windows 11; no Windows 10 o instalador inclui o
   bootstrapper e baixa/instala se necessário.
 - Sem Python, Java ou runtime adicional.
 
-### Instalador (recomendado)
+**Linux**
+- **x86_64 com glibc 2.35+** (Ubuntu 22.04+, Debian 12+, Fedora 36+, Linux Mint 21+ e
+  derivados).
+- **WebKitGTK 4.1**, **GTK 3** e **AppIndicator** — o `.deb`/`.rpm` declara e instala as
+  dependências pelo gerenciador de pacotes.
+- Sem Python, Java ou runtime adicional.
+
+### Windows (instalador recomendado)
 
 1. Abra a página de **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**.
 2. Baixe **`Nexora_5.2.0_x64-setup.exe`** (NSIS, instalação por usuário).
@@ -145,6 +159,39 @@ versão **portátil** em ZIP (quando disponível nos assets da release).
 > [!TIP]
 > Instalação silenciosa (implantação em massa):
 > `Nexora_5.2.0_x64-setup.exe /S /D=C:\Pasta\Nexora`
+
+### Linux (.deb e .rpm)
+
+Baixe o pacote da arquitetura **x86_64** na página de
+**[Releases](https://github.com/seerjo0/Nexora/releases/latest)**.
+
+**Debian, Ubuntu, Linux Mint e derivados:**
+
+```bash
+sudo apt install ./Nexora_5.2.0_amd64.deb
+```
+
+**Fedora, RHEL, openSUSE e derivados:**
+
+```bash
+sudo dnf install ./Nexora-5.2.0-1.x86_64.rpm
+# openSUSE: sudo zypper install ./Nexora-5.2.0-1.x86_64.rpm
+```
+
+Abra o **Nexora** pelo menu de aplicativos ou execute `nexora` no terminal. Se a janela ficar
+em branco em sistemas com driver NVIDIA/proprietário ou WebKitGTK antigo, rode:
+
+```bash
+WEBKIT_DISABLE_DMABUF_RENDERER=1 nexora
+```
+
+> [!TIP]
+> No GNOME, a bandeja precisa da extensão *AppIndicator and KStatusNotifierItem Support*.
+> KDE, XFCE e Cinnamon exibem o ícone nativamente.
+
+> [!NOTE]
+> No Linux, a atualização é feita reinstalando o `.deb`/`.rpm` mais recente por cima — contas,
+> configurações e perfis são preservados. O OTA integrado está disponível no Windows.
 
 ### Primeiro acesso
 
@@ -195,12 +242,12 @@ O Nexora tem **atualização OTA** baseada nos releases oficiais do GitHub:
 
 ## Onde ficam os dados
 
-| Conteúdo | Caminho |
-|---|---|
-| Contas (serviço, nome, cor, foto, não-lidas) | `%APPDATA%\com.nexora.app\accounts.json` |
-| Configurações | `%APPDATA%\com.nexora.app\nexora-settings.json` |
-| Logs | `%APPDATA%\com.nexora.app\logs\nexora.log` |
-| Perfis WebView2 isolados | `%LOCALAPPDATA%\com.nexora.app\profiles\` |
+| Conteúdo | Windows | Linux |
+|---|---|---|
+| Contas (serviço, nome, cor, foto, não-lidas) | `%APPDATA%\com.nexora.app\accounts.json` | `~/.local/share/com.nexora.app/accounts.json` |
+| Configurações | `%APPDATA%\com.nexora.app\nexora-settings.json` | `~/.local/share/com.nexora.app/nexora-settings.json` |
+| Logs | `%APPDATA%\com.nexora.app\logs\nexora.log` | `~/.local/share/com.nexora.app/logs/nexora.log` |
+| Perfis isolados por conta | `%LOCALAPPDATA%\com.nexora.app\profiles\` | `~/.local/share/com.nexora.app/profiles/` |
 
 O Nexora **não envia telemetria**. As mensagens trafegam diretamente entre o WebView2 e os
 servidores de cada serviço. Faça backup de `accounts.json` e da pasta `profiles` se quiser
@@ -208,8 +255,11 @@ preservar as sessões; para remover tudo, desinstale e apague essas duas pastas.
 
 ## Desenvolvimento
 
-Pré-requisitos: **Rust (MSVC)**, **Node.js 18+**, **Visual Studio 2022 Build Tools** com
+**Windows:** **Rust (MSVC)**, **Node.js 18+**, **Visual Studio 2022 Build Tools** com
 “Desenvolvimento para desktop com C++” e **WebView2**.
+
+**Linux:** **Rust**, **Node.js 18+**, `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`,
+`libayatana-appindicator3-dev`, `librsvg2-dev` e `build-essential`.
 
 ```powershell
 git clone https://github.com/seerjo0/Nexora.git
@@ -219,8 +269,14 @@ npm run tauri dev      # desenvolvimento
 npm run tauri build    # instaladores
 ```
 
-Os artefatos saem em `src-tauri\target\release\bundle\` (NSIS + MSI) e o executável em
-`src-tauri\target\release\nexora.exe`.
+No Linux, para gerar apenas os pacotes solicitados:
+
+```bash
+npm run tauri build -- --bundles deb,rpm
+```
+
+Os artefatos saem em `src-tauri/target/release/bundle/` (NSIS + MSI no Windows; `.deb` + `.rpm`
+no Linux) e o executável em `src-tauri/target/release/nexora` (`nexora.exe` no Windows).
 
 Instruções detalhadas, solução de erros de compilação e como regenerar o ícone:
 **[docs/BUILD.md](docs/BUILD.md)**.
@@ -230,9 +286,9 @@ Instruções detalhadas, solução de erros de compilação e como regenerar o �
 | Documento | Conteúdo |
 |---|---|
 | [Tutorial](docs/TUTORIAL.md) | Uso completo: contas, serviços, notificações, fotos, bandeja, links, atalhos e problemas |
-| [Instalação](docs/INSTALL.md) | Instalador, portátil, SmartScreen, atualização e desinstalação |
+| [Instalação](docs/INSTALL.md) | Instaladores Windows, pacotes Linux, portátil, atualização e desinstalação |
 | [Compilação](docs/BUILD.md) | Build do zero, testes e erros comuns |
-| [Arquitetura](docs/ARCHITECTURE.md) | Como o app funciona por dentro (serviços, WebView2, shims, notificações) |
+| [Arquitetura](docs/ARCHITECTURE.md) | Como o app funciona por dentro (serviços, webviews, shims, notificações) |
 | [FAQ](docs/FAQ.md) | Perguntas frequentes |
 | [Changelog](CHANGELOG.md) | Histórico de versões |
 | [Publicação de releases](docs/RELEASING.md) | Versionamento, tag, GitHub Actions e checklist |
@@ -242,7 +298,9 @@ Instruções detalhadas, solução de erros de compilação e como regenerar o �
 
 ## Limitações conhecidas
 
-- **Somente Windows 10/11 x64.** Não há build oficial para Linux/macOS.
+- **Windows 10/11 x64 e Linux x86_64.** Não há build oficial para macOS nem para ARM.
+- No Linux, a bandeja depende do AppIndicator do ambiente; o OTA integrado é exclusivo do
+  Windows (no Linux, reinstale o `.deb`/`.rpm`).
 - Clientes **não oficiais** de WhatsApp e Telegram; mudanças nas versões web podem quebrar
   recursos.
 - O app precisa estar aberto (inclusive na bandeja) para receber e notificar mensagens.

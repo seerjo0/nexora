@@ -1,20 +1,21 @@
 # Instalação, atualização e desinstalação
 
-Guia específico de instalação do **Nexora 5.2.0** no Windows. Para o uso do dia a dia, veja
-o [tutorial](TUTORIAL.md).
+Guia específico de instalação do **Nexora 5.2.0** no **Windows** e no **Linux**. Para o uso
+do dia a dia, veja o [tutorial](TUTORIAL.md).
 
 ## Requisitos
 
-| Item | Requisito |
-|---|---|
-| Sistema | Windows 10 ou 11, **x64** |
-| WebView2 | Runtime do Microsoft Edge WebView2 (já incluso no Windows 11) |
-| Espaço em disco | ~120 MB (programa + perfis podem crescer com o uso) |
-| Internet | Necessária para o WhatsApp Web, o Telegram Web e o bootstrapper do WebView2 |
-| Administrador | **Não** é necessário para o instalador NSIS (instalação por usuário) |
+| Item | Windows | Linux |
+|---|---|---|
+| Sistema | Windows 10 ou 11, **x64** | **x86_64** com glibc 2.35+ (Ubuntu 22.04+, Debian 12+, Fedora 36+) |
+| WebView | Runtime do Microsoft Edge WebView2 (já incluso no Windows 11) | WebKitGTK 4.1 (dependência do pacote) |
+| Bandeja | Nativa | AppIndicator (`libayatana-appindicator3`) |
+| Espaço em disco | ~120 MB (programa + perfis podem crescer com o uso) | ~120 MB (programa + perfis podem crescer com o uso) |
+| Internet | Necessária para o WhatsApp Web, o Telegram Web e o bootstrapper do WebView2 | Necessária para o WhatsApp Web e o Telegram Web |
+| Administrador | **Não** é necessário para o instalador NSIS (instalação por usuário) | Necessário apenas para instalar o `.deb`/`.rpm` (`sudo`) |
 
-O Nexora **não** requer Python, Java, .NET adicional ou runtime próprio: usa o WebView2 do
-sistema e um executável Rust nativo.
+O Nexora **não** requer Python, Java, .NET adicional ou runtime próprio: usa o webview do
+sistema (WebView2 ou WebKitGTK) e um executável Rust nativo.
 
 ## Baixar
 
@@ -22,15 +23,18 @@ Abra **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** e escolha
 
 | Asset | Quando usar |
 |---|---|
-| `Nexora_5.2.0_x64-setup.exe` | **Recomendado.** Instalador NSIS, por usuário, com atalhos |
-| `Nexora_5.2.0_x64_pt-BR.msi` | Implantação corporativa / GPO (interface em português) |
-| `Nexora_5.2.0_x64_en-US.msi` | Implantação corporativa / GPO (interface em inglês) |
-| `Nexora_5.2.0_x64-portable.zip` | Executar sem instalar (quando publicado) |
-| `SHA256SUMS.txt` | Conferir a integridade dos downloads |
+| `Nexora_5.2.0_x64-setup.exe` | **Windows, recomendado.** Instalador NSIS, por usuário, com atalhos |
+| `Nexora_5.2.0_x64_pt-BR.msi` | Windows: implantação corporativa / GPO (interface em português) |
+| `Nexora_5.2.0_x64_en-US.msi` | Windows: implantação corporativa / GPO (interface em inglês) |
+| `Nexora_5.2.0_x64-portable.zip` | Windows: executar sem instalar (quando publicado) |
+| `Nexora_5.2.0_amd64.deb` | **Linux Debian/Ubuntu/Mint (x86_64).** Instalação via `apt` |
+| `Nexora-5.2.0-1.x86_64.rpm` | **Linux Fedora/RHEL/openSUSE (x86_64).** Instalação via `dnf`/`zypper` |
+| `SHA256SUMS.txt` | Conferir a integridade dos downloads do Windows |
+| `SHA256SUMS-linux.txt` | Conferir a integridade dos pacotes Linux |
 
 > [!NOTE]
-> Os nomes exatos dos assets seguem a versão publicada (por exemplo, `5.2.0`). O formato é
-> sempre `Nexora_<versão>_x64-...`.
+> Os nomes exatos dos assets seguem a versão publicada (por exemplo, `5.2.0`). No Windows o
+> formato é `Nexora_<versão>_x64-...`; no Linux, `.deb` usa `_amd64` e `.rpm` usa `x86_64`.
 
 ### Conferir o download (opcional)
 
@@ -42,7 +46,78 @@ Get-FileHash .\Nexora_5.2.0_x64-setup.exe -Algorithm SHA256
 
 Compare com a linha correspondente em `SHA256SUMS.txt`.
 
-## Instalação com NSIS (recomendada)
+No Linux:
+
+```bash
+sha256sum -c SHA256SUMS-linux.txt
+# ou, para um arquivo específico:
+sha256sum Nexora_5.2.0_amd64.deb
+```
+
+## Instalação no Linux (.deb e .rpm)
+
+Os pacotes oficiais são gerados para **Linux x86_64** a partir do Ubuntu 22.04 (glibc 2.35+).
+O app usa o **WebKitGTK 4.1** do sistema — não há runtime próprio para instalar.
+
+### Debian, Ubuntu, Linux Mint e derivados
+
+```bash
+sudo apt install ./Nexora_5.2.0_amd64.deb
+```
+
+O `apt` resolve as dependências (`libwebkit2gtk-4.1-0`, `libgtk-3-0` e
+`libayatana-appindicator3-1`). Se preferir o `dpkg`:
+
+```bash
+sudo dpkg -i Nexora_5.2.0_amd64.deb
+sudo apt-get -f install
+```
+
+### Fedora, RHEL, openSUSE e derivados
+
+```bash
+sudo dnf install ./Nexora-5.2.0-1.x86_64.rpm
+```
+
+Em openSUSE:
+
+```bash
+sudo zypper install ./Nexora-5.2.0-1.x86_64.rpm
+```
+
+Dependências: `webkit2gtk4.1`, `gtk3` e `libayatana-appindicator-gtk3` (o nome pode variar
+conforme a distro).
+
+### Abrir o app
+
+Procure **Nexora** no menu de aplicativos ou execute:
+
+```bash
+nexora
+```
+
+### Bandeja, notificações e Wayland
+
+- A bandeja usa o **AppIndicator** do ambiente. No GNOME, instale a extensão
+  *AppIndicator and KStatusNotifierItem Support*; KDE, XFCE e Cinnamon exibem nativamente.
+- As notificações usam o servidor de notificações do desktop. Clicar no toast abre a conta e a
+  conversa de origem, como no Windows.
+- Em sistemas com driver NVIDIA/proprietário, WebKitGTK antigo ou Wayland com problemas de
+  DMA-BUF, se a janela ficar em branco rode:
+
+```bash
+WEBKIT_DISABLE_DMABUF_RENDERER=1 nexora
+```
+
+### Atualização e desinstalação no Linux
+
+- **Atualização manual:** baixe o `.deb`/`.rpm` novo e instale por cima com `apt`/`dnf`;
+  contas, configurações e perfis são preservados.
+- **Desinstalação (Debian/Ubuntu):** `sudo apt remove nexora`
+- **Desinstalação (Fedora):** `sudo dnf remove nexora`
+- **Desinstalação (openSUSE):** `sudo zypper remove nexora`
+
+## Instalação no Windows (NSIS, recomendada)
 
 1. Feche qualquer instância do Nexora (inclusive na bandeja: **Sair**).
 2. Execute `Nexora_5.2.0_x64-setup.exe`.
@@ -62,7 +137,7 @@ O instalador:
 - permite **atualizar por cima** de uma versão anterior, preservando os dados;
 - inclui ícones próprios de instalador/desinstalador e limpa o cache de ícones do Windows.
 
-### Instalação silenciosa
+### Instalação silenciosa (Windows)
 
 Para scripts ou implantação:
 
@@ -84,7 +159,7 @@ Start-Process .\Nexora_5.2.0_x64-setup.exe `
   -ArgumentList '/S','/D=C:\Apps\Nexora' -Wait
 ```
 
-### Instalação com MSI
+### Instalação com MSI (Windows)
 
 Use os MSI para ambientes gerenciados:
 
@@ -98,7 +173,7 @@ Dependendo da política do Windows, o MSI pode solicitar elevação. Para desins
 msiexec /x Nexora_5.2.0_x64_pt-BR.msi /qn
 ```
 
-## Versão portátil
+## Versão portátil (Windows)
 
 O ZIP portátil contém `nexora.exe` e pode ser extraído em qualquer pasta.
 
@@ -146,12 +221,18 @@ assinatura válida. O endpoint usado é
 > [!NOTE]
 > Quem está no **5.0.0** precisa instalar o 5.1.0 manualmente **uma vez**, porque o 5.0.0 não
 > tinha atualizador. Depois disso, as versões seguintes chegam pelo app.
+>
+> No **Linux**, o OTA integrado ainda não está disponível: baixe o `.deb`/`.rpm` novo e
+> instale por cima com `apt`/`dnf`. Contas, configurações e perfis são preservados.
 
-### Manual (instalador)
+### Manual (instalador ou pacote)
 
-1. Baixe o instalador da versão nova.
+1. Baixe o instalador (Windows) ou o pacote `.deb`/`.rpm` (Linux) da versão nova.
 2. Feche o Nexora (**Sair** na bandeja ou `Ctrl+Q`).
-3. Execute o instalador e instale por cima.
+3. Instale por cima:
+   - Windows: execute o instalador;
+   - Debian/Ubuntu: `sudo apt install ./Nexora_<versão>_amd64.deb`;
+   - Fedora: `sudo dnf install ./Nexora-<versão>-1.x86_64.rpm`.
 
 Contas, fotos, configurações e perfis WebView2 são mantidos. Recomenda-se fazer backup de
 `accounts.json` antes de atualizações grandes (veja
@@ -169,6 +250,19 @@ Contas, fotos, configurações e perfis WebView2 são mantidos. Recomenda-se faz
 
 Ou, no Painel de Controle, **Programas e Recursos**.
 
+### Pelo Linux
+
+```bash
+# Debian/Ubuntu
+sudo apt remove nexora
+
+# Fedora
+sudo dnf remove nexora
+
+# openSUSE
+sudo zypper remove nexora
+```
+
 ### Silenciosa (NSIS)
 
 ```bat
@@ -182,15 +276,20 @@ Ou, no Painel de Controle, **Programas e Recursos**.
 
 Registros criados pelo próprio app (protocolos `whatsapp://`, `tg://` e `nexora://`, além da
 entrada de autostart) podem permanecer no `HKCU`; para removê-los, desligue o autostart nas
-configurações antes de desinstalar ou apague as chaves manualmente.
+configurações antes de desinstalar ou apague as chaves manualmente. No Linux, o autostart fica
+em `~/.config/autostart/` e é removido ao desligar a opção nas configurações.
 
 ### O que é mantido
 
 Os **dados do usuário** são preservados de propósito:
 
 ```text
+Windows:
 %APPDATA%\com.nexora.app\          (contas, configurações, logs)
 %LOCALAPPDATA%\com.nexora.app\     (perfis WebView2 / sessões)
+
+Linux:
+~/.local/share/com.nexora.app/     (contas, configurações, logs e perfis WebKitGTK)
 ```
 
 Para remover tudo depois de desinstalar:
@@ -200,9 +299,12 @@ Remove-Item "$env:APPDATA\com.nexora.app" -Recurse -Force
 Remove-Item "$env:LOCALAPPDATA\com.nexora.app" -Recurse -Force
 ```
 
+```bash
+rm -rf ~/.local/share/com.nexora.app
+```
+
 > [!WARNING]
-> Apagar `%LOCALAPPDATA%\com.nexora.app\profiles` encerra as sessões: será preciso fazer
-> login novamente em todas as contas.
+> Apagar `profiles` encerra as sessões: será preciso fazer login novamente em todas as contas.
 
 ## Problemas de instalação
 
@@ -212,8 +314,11 @@ Remove-Item "$env:LOCALAPPDATA\com.nexora.app" -Recurse -Force
 | “WebView2 Runtime não encontrado” | runtime ausente e bootstrapper sem internet | instale `winget install Microsoft.EdgeWebView2Runtime` e rode de novo |
 | Instalador não inicia | download incompleto / antivírus | confira o SHA-256, baixe de novo, libere no antivírus |
 | App abre em branco | WebView2/proxy/rede | veja [TUTORIAL.md](TUTORIAL.md#a-janela-abre-em-branco--o-serviço-não-carrega) |
-| “Já existe uma instância” | instância única | abra pela bandeja ou encerre `nexora.exe` |
+| App abre em branco no Linux | WebKitGTK/DMA-BUF ou driver NVIDIA | rode `WEBKIT_DISABLE_DMABUF_RENDERER=1 nexora` |
+| `libwebkit2gtk-4.1.so.0` não encontrada | dependência do pacote não instalada | `sudo apt install libwebkit2gtk-4.1-0` |
+| Bandeja não aparece no GNOME | falta a extensão AppIndicator | instale *AppIndicator and KStatusNotifierItem Support* |
+| “Já existe uma instância” | instância única | abra pela bandeja ou encerre `nexora.exe`/`nexora` |
 | Instalação silenciosa ignorou a pasta | `/D=` não era o último argumento ou tinha aspas | use `/S /D=C:\Pasta\Sem\Espacos` ou sem aspas |
 
-Se precisar de ajuda, abra uma issue com a versão do Windows, a versão do Nexora e o log
-indicado em [TUTORIAL.md](TUTORIAL.md#como-enviar-um-relatório-útil).
+Se precisar de ajuda, abra uma issue com a versão do sistema operacional, a versão do Nexora e
+o log indicado em [TUTORIAL.md](TUTORIAL.md#como-enviar-um-relatório-útil).

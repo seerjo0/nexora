@@ -18,6 +18,10 @@ Notas de lançamento: [docs/releases/v5.2.0.md](docs/releases/v5.2.0.md).
   traz a janela para frente, alterna para a conta que recebeu a mensagem e abre a conversa
   correspondente. Se a página não expuser o manipulador de clique, a conversa é aberta pelo
   JID ou localizada pela busca do contato.
+- **Pacotes Linux (.deb e .rpm)**: build multiplataforma em Rust + Tauri 2 com WebKitGTK 4.1,
+  isolamento de perfil por conta, notificações nativas via D-Bus com clique abrindo a conversa,
+  bandeja AppIndicator, autostart e abertura de pastas com `xdg-open`. O Windows continua com
+  WebView2 e OTA integrado; no Linux a atualização é feita reinstalando o pacote.
 
 ### Corrigido
 

@@ -1,4 +1,4 @@
-// Nexora — entrada Windows. GUI sem console.
+// Nexora — entrada multiplataforma. GUI sem console no Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {

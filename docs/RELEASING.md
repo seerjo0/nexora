@@ -1,11 +1,16 @@
 # Publicação de releases
 
 Este documento descreve como versionar, testar e publicar o **Nexora** no GitHub. O
-repositório já inclui o workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml),
-que compila e publica automaticamente ao enviar uma tag `v*`.
+repositório inclui dois workflows:
+
+- [`.github/workflows/release.yml`](../.github/workflows/release.yml) — Windows: compila e
+  publica automaticamente ao enviar uma tag `v*`, incluindo o `latest.json` do OTA;
+- [`.github/workflows/release-linux.yml`](../.github/workflows/release-linux.yml) — Linux:
+  gera `.deb`/`.rpm` e anexa à release existente (manual ou ao publicar a release).
 
 Desde a **5.1.0** o app tem **atualização OTA** via `tauri-plugin-updater`: a release precisa
 ser assinada (minisign) e incluir o `latest.json`. Sem isso o app não consegue atualizar.
+No **Linux** o OTA integrado ainda não existe: a atualização é reinstalar o `.deb`/`.rpm`.
 
 ## Pré-requisitos
 
@@ -129,7 +134,7 @@ git push origin v5.2.0
 
 Enviar a tag dispara o workflow **Release** (`.github/workflows/release.yml`).
 
-## 6. O que o workflow faz
+## 6. O que o workflow do Windows faz
 
 1. Checkout, Node 20, Rust stable e cache.
 2. Confere se a tag `vX.Y.Z` bate com `tauri.conf.json`, `package.json` e `Cargo.toml`.
@@ -143,6 +148,10 @@ Enviar a tag dispara o workflow **Release** (`.github/workflows/release.yml`).
 
 Acompanhe em **Actions → Release**. Se falhar, o log mostra o passo e o comando exato.
 
+O workflow do Linux (`release-linux.yml`) é separado de propósito: ele não recompila o
+Windows, não cria uma versão nova e não altera `latest.json` nem as notas. Veja
+[Anexar os pacotes Linux](#71-anexar-os-pacotes-linux-debrpm).
+
 ## 7. Revisar e publicar
 
 1. Abra **Releases → rascunho da versão**.
@@ -150,6 +159,7 @@ Acompanhe em **Actions → Release**. Se falhar, o log mostra o passo e o comand
    - tag correta (`v5.2.0`);
    - assets: `Nexora_5.2.0_x64-setup.exe`, MSIs, ZIP portátil, `SHA256SUMS.txt`;
    - **`latest.json`** e arquivos **`.sig`** (NSIS e MSI);
+   - se o workflow Linux já rodou: `.deb`, `.rpm`, `.sig` e `SHA256SUMS-linux.txt`;
    - notas e links.
 3. Baixe o instalador do próprio rascunho e teste uma instalação limpa.
 4. Clique em **Publish release**.
@@ -162,6 +172,26 @@ Acompanhe em **Actions → Release**. Se falhar, o log mostra o passo e o comand
 > [!IMPORTANT]
 > Não publique uma release sem testar o asset baixado. O build do CI pode diferir do local
 > (cache, versões de runner, WiX).
+
+## 7.1. Anexar os pacotes Linux (.deb/.rpm)
+
+O workflow [`.github/workflows/release-linux.yml`](../.github/workflows/release-linux.yml)
+compila no **Ubuntu 22.04** (`glibc 2.35+`) e anexa os pacotes à release **existente**. Ele não
+cria uma versão nova, não toca no `latest.json` e não sobrescreve as notas.
+
+Duas formas de disparar:
+
+- **Antes de publicar (recomendado):** com o rascunho já criado pelo workflow do Windows,
+  abra **Actions → Release (Linux) → Run workflow**, informe a tag (`v5.2.0`) e aguarde.
+  Os `.deb`/`.rpm`, assinaturas e `SHA256SUMS-linux.txt` entram no rascunho; revise e
+  publique.
+- **Depois de publicar:** o workflow também roda no evento `release: published` e anexa os
+  pacotes à release pública.
+
+Para repetir, rode de novo com a mesma tag: os assets são substituídos (`--clobber`). Os
+segredos `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` são os mesmos do
+Windows. Se o workflow falhar, o pacote pode ser gerado localmente em uma máquina Linux com
+`npm run tauri build -- --bundles deb,rpm` e anexado manualmente.
 
 ## 8. Pós-release
 
@@ -263,7 +293,9 @@ restrinja o acesso.
 [ ] checklist manual executado (inclui aba Versão)
 [ ] commit + tag vX.Y.Z enviados
 [ ] workflow Release verde
+[ ] workflow Release (Linux) verde (se aplicável)
 [ ] rascunho revisado (assets + latest.json + .sig + notas)
+[ ] pacotes Linux (.deb/.rpm) e SHA256SUMS-linux.txt anexados
 [ ] instalador baixado e testado
 [ ] release publicada
 [ ] latest.json abre e o OTA funciona em uma instalação anterior

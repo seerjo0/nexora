@@ -1,24 +1,27 @@
 // =============================================================================
-// Nexora 5.0.0 — hub multichat modular para Windows (WhatsApp + Telegram)
+// Nexora 5.0.0 — hub multichat modular (WhatsApp + Telegram)
 //
 // Reescrita completa em **Rust + Tauri 2** (era Python + PyQt6 + QtWebEngine),
 // mantendo a funcionalidade do fork ZapZazp/ZapZap com melhor desempenho:
 //
 //   • contas de **múltiplos serviços** (WhatsApp Web e Telegram Web) com
-//     **WebView2 isolado por conta** (perfil próprio, cookies/storage/cache
-//     independentes) em %LOCALAPPDATA%\com.nexora.app\profiles\<id>
+//     **webview isolado por conta** (WebView2 no Windows, WebKitGTK no Linux;
+//     perfil próprio, cookies/storage/cache independentes) em
+//     %LOCALAPPDATA%\com.nexora.app\profiles\<id> (Windows) ou
+//     ~/.local/share/com.nexora.app/profiles/<id> (Linux)
 //   • arquitetura modular: `Service` descreve URL, hosts permitidos, prefixo de
 //     janela, cor padrão e capacidades de cada mensageiro
 //   • instância única + repasse de argumentos/deep-links
 //     `nexora://`, `whatsapp://`, `tg://` e `https://t.me/*`
-//   • notificações nativas Windows (tauri-plugin-notification) + badge de não-lidas
+//   • notificações nativas (Windows: notify-rust/WinRT; Linux: notify-rust/zbus)
+//     com clique abrindo a conversa + badge de não-lidas
 //   • bandeja do sistema com badge/menu + fechar→bandeja
 //   • tema claro/escuro/auto + **accent color** + fonte + densidade + **CSS/JS customizado**
 //     global e por conta + CSS extra (`custom_css_app`, ex-QSS) + tema escuro do WA
-//   • downloads (pasta padrão do Windows / "Salvar como"), CSS/JS por conta, atalhos
-//   • autostart no logon (HKCU Run, tauri-plugin-autostart), estado da janela
-//   • persistência JSON em %APPDATA%\com.nexora.app, dados em %LOCALAPPDATA%\com.nexora.app
-//   • protocolos `nexora://` + `whatsapp://` + `tg://`, AppUserModelID `com.nexora.app`
+//   • downloads (pasta padrão do sistema / "Salvar como" no Windows), CSS/JS por conta, atalhos
+//   • autostart no logon (HKCU Run no Windows / ~/.config/autostart no Linux), estado da janela
+//   • persistência JSON no diretório de dados do app (%APPDATA% no Windows,
+//     ~/.local/share no Linux) + protocolos `nexora://` + `whatsapp://` + `tg://`
 // =============================================================================
 
 use std::fs;
@@ -35,6 +38,8 @@ use tauri::{
 };
 #[cfg(not(windows))]
 use tauri_plugin_notification::NotificationExt;
+#[cfg(not(windows))]
+use tauri_plugin_shell::ShellExt;
 use tauri_plugin_updater::UpdaterExt;
 
 // --------------------------------------------------------------- diagnóstico
@@ -3223,12 +3228,16 @@ fn open_data_folder(app: AppHandle, which: String) -> Result<(), String> {
         _ => app_data_dir(&app),
     };
     let _ = fs::create_dir_all(&path);
-    // abre no Explorador
+    // abre no gerenciador de arquivos do sistema
     #[cfg(windows)]
     {
         let _ = std::process::Command::new("explorer").arg(path).spawn();
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(path).spawn();
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = path;
     }
@@ -3335,9 +3344,10 @@ fn focus_notification_target(
     });
 }
 
-/// Mostra um toast nativo. No Windows usa `notify-rust` direto (erros de verdade
-/// em vez de serem engolidos pelo plugin) e cai para o AUMID do PowerShell se o
-/// AppUserModelID do app não estiver registrado — assim o toast SEMPRE aparece.
+/// Mostra um toast nativo. Usa `notify-rust` no Windows (erros de verdade em vez
+/// de serem engolidos pelo plugin, com fallback para o AUMID do PowerShell se o
+/// AppUserModelID do app não estiver registrado) e no Linux (zbus). Se o
+/// `notify-rust` falhar, cai para o plugin de notificações do Tauri.
 fn show_toast(
     app: &AppHandle,
     title: &str,
@@ -3376,7 +3386,32 @@ fn show_toast(
             }
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        let mut on_click = on_click;
+        let mut n = notify_rust::Notification::new();
+        n.summary(title)
+            .body(body)
+            .appname(APP_NAME)
+            .timeout(notify_rust::Timeout::Default);
+        match n.show() {
+            Ok(handle) => {
+                spawn_toast_click_waiter(handle, on_click.take());
+                Ok(())
+            }
+            Err(e) => {
+                log_line(app, &format!("toast notify-rust falhou: {e}"));
+                let _ = on_click;
+                app.notification()
+                    .builder()
+                    .title(title)
+                    .body(body)
+                    .show()
+                    .map_err(|e| e.to_string())
+            }
+        }
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = on_click; // o plugin não expõe clique no desktop
         app.notification()
@@ -3388,9 +3423,9 @@ fn show_toast(
     }
 }
 
-/// Mantém o handle do toast vivo (senão o Windows não entrega o clique) e chama
-/// `on_click` quando o usuário ativa a notificação.
-#[cfg(windows)]
+/// Mantém o handle do toast vivo (senão o Windows/Linux não entrega o clique) e
+/// chama `on_click` quando o usuário ativa a notificação.
+#[cfg(any(windows, target_os = "linux"))]
 fn spawn_toast_click_waiter(handle: notify_rust::NotificationHandle, on_click: Option<ToastClick>) {
     let Some(on_click) = on_click else { return };
     std::thread::spawn(move || {

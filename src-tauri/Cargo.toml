@@ -1,7 +1,7 @@
 [package]
 name = "nexora"
 version = "5.2.0"
-description = "Nexora - hub multichat modular para Windows (WhatsApp + Telegram), fork do ZapZap, reescrito em Rust + Tauri 2"
+description = "Nexora - hub multichat modular para Windows e Linux (WhatsApp + Telegram), fork do ZapZap, reescrito em Rust + Tauri 2"
 authors = ["Nexora contributors"]
 edition = "2021"
 rust-version = "1.92"
@@ -35,10 +35,12 @@ tauri-plugin-shell = "2"
 tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
 
+# Notificações nativas + clique: Windows (WinRT/AUMID) e Linux (zbus, sem libdbus).
+notify-rust = "4"
+
 # Registro do AppUserModelID (toasts nativos do Windows em app não empacotado)
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
-notify-rust = "4"
 # ShellExecuteW direto no processo → o navegador abre em primeiro plano.
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",

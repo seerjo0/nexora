@@ -1,7 +1,7 @@
 # Compilação e desenvolvimento
 
-Como compilar o **Nexora** a partir do código-fonte no Windows. O projeto é Rust + Tauri 2
-com frontend HTML/CSS/JS puro (sem bundler).
+Como compilar o **Nexora** a partir do código-fonte no **Windows** e no **Linux**. O projeto é
+Rust + Tauri 2 com frontend HTML/CSS/JS puro (sem bundler).
 
 ## Pré-requisitos
 
@@ -35,6 +35,27 @@ npm --version
 > [!IMPORTANT]
 > O Rust precisa usar o toolchain **MSVC** (`rustup default stable-msvc`). O toolchain GNU
 > não linka com o WebView2/Windows SDK do jeito esperado.
+
+### Linux
+
+Alvo oficial dos pacotes `.deb`/`.rpm`: **x86_64**, compilado a partir do **Ubuntu 22.04**
+(glibc 2.35+). No Ubuntu/Debian/Mint:
+
+```bash
+sudo apt update
+sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+  libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
+```
+
+No Fedora:
+
+```bash
+sudo dnf install -y webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel \
+  librsvg2-devel openssl-devel curl wget file patchelf rpm-build
+```
+
+O `rpm`/`rpm-build` é usado pelo empacotador; o `patchelf` é necessário para bundles
+AppImage (não usados aqui, mas mantidos para builds completos).
 
 ## Clonar e instalar dependências
 

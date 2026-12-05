@@ -1,0 +1,173 @@
+name: Release (Linux)
+
+# Gera os pacotes .deb e .rpm e anexa à release já existente.
+#
+# Duas formas de disparar:
+#   • Actions → Release (Linux) → Run workflow, informando a tag (ex.: v5.2.0);
+#     útil para anexar os pacotes a um rascunho antes de publicar.
+#   • Automaticamente quando uma release é publicada (release: published).
+#
+# O workflow do Windows continua sendo o dono do `latest.json` e das notas.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release existente (ex.: v5.2.0)"
+        required: true
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-linux-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build .deb and .rpm
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Resolve tag
+        id: tag
+        shell: bash
+        env:
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${EVENT_TAG:-$INPUT_TAG}"
+          if [ -z "$tag" ]; then
+            echo "Tag vazia: informe a tag no workflow_dispatch." >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "Release alvo: $tag"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+
+      - name: Verify tag matches app version
+        shell: bash
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          version="${tag#v}"
+          conf=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          pkg=$(node -p "require('./package.json').version")
+          cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -n1)
+          echo "tag=$tag tauri=$conf package=$pkg cargo=$cargo"
+          if [ "$version" != "$conf" ] || [ "$version" != "$pkg" ] || [ "$version" != "$cargo" ]; then
+            echo "A tag $tag não corresponde às versões em tauri.conf.json/package.json/Cargo.toml." >&2
+            exit 1
+          fi
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            rpm
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: linux-release-${{ steps.tag.outputs.version }}
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build .deb and .rpm
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run tauri build -- --bundles deb,rpm
+
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          out="$GITHUB_WORKSPACE/SHA256SUMS-linux.txt"
+          : > "$out"
+          for f in \
+            src-tauri/target/release/bundle/deb/*.deb \
+            src-tauri/target/release/bundle/rpm/*.rpm; do
+            [ -e "$f" ] || continue
+            (cd "$(dirname "$f")" && sha256sum "$(basename "$f")") >> "$out"
+          done
+          sort -o "$out" "$out"
+          cat "$out"
+          if [ ! -s "$out" ]; then
+            echo "Nenhum pacote .deb/.rpm encontrado para o checksum." >&2
+            exit 1
+          fi
+
+      - name: Upload artifacts (workflow)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-linux-${{ steps.tag.outputs.tag }}
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/deb/*.deb.sig
+            src-tauri/target/release/bundle/rpm/*.rpm
+            src-tauri/target/release/bundle/rpm/*.rpm.sig
+            SHA256SUMS-linux.txt
+          if-no-files-found: error
+
+      - name: Wait for release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          for _ in $(seq 1 30); do
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Release $tag encontrada."
+              exit 0
+            fi
+            echo "Aguardando a release $tag..."
+            sleep 10
+          done
+          echo "Release $tag não encontrada. Publique/crie a release antes de anexar os pacotes." >&2
+          exit 1
+
+      - name: Attach Linux packages to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          files=()
+          for f in \
+            src-tauri/target/release/bundle/deb/*.deb \
+            src-tauri/target/release/bundle/deb/*.deb.sig \
+            src-tauri/target/release/bundle/rpm/*.rpm \
+            src-tauri/target/release/bundle/rpm/*.rpm.sig \
+            SHA256SUMS-linux.txt; do
+            [ -e "$f" ] && files+=("$f")
+          done
+          printf 'Anexando: %s\n' "${files[@]}"
+          gh release upload "$tag" "${files[@]}" --clobber

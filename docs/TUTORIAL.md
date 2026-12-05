@@ -1,12 +1,12 @@
 # Tutorial do Nexora
 
-Guia completo de uso do **Nexora 5.2.0** no Windows. Se você só quer instalar e começar,
-veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
+Guia completo de uso do **Nexora 5.2.0** no Windows e no Linux. Se você só quer instalar e
+começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 > [!NOTE]
-> O Nexora usa as versões web do **WhatsApp** e do **Telegram** dentro do WebView2. Não é um
-> cliente oficial: a criptografia ponta a ponta é feita pelos próprios serviços, e o app
-> apenas exibe a interface web em um perfil isolado por conta.
+> O Nexora usa as versões web do **WhatsApp** e do **Telegram** dentro do WebView2 (Windows)
+> ou do WebKitGTK (Linux). Não é um cliente oficial: a criptografia ponta a ponta é feita
+> pelos próprios serviços, e o app apenas exibe a interface web em um perfil isolado por conta.
 
 ## Índice
 
@@ -29,6 +29,8 @@ veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 ## 1. Instalação
 
+**Windows**
+
 1. Baixe o instalador mais recente em
    **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
    `Nexora_5.2.0_x64-setup.exe`.
@@ -42,7 +44,26 @@ veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 > O instalador já inclui o bootstrapper do **WebView2**. No Windows 11 ele normalmente já
 > está presente; no Windows 10 o instalador baixa e instala se necessário.
 
-Para instalação silenciosa, MSI, versão portátil e desinstalação, consulte
+**Linux**
+
+1. Baixe o pacote da sua distro em
+   **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
+   `Nexora_5.2.0_amd64.deb` (Debian/Ubuntu/Mint) ou `Nexora-5.2.0-1.x86_64.rpm`
+   (Fedora/RHEL/openSUSE).
+2. Instale:
+
+   ```bash
+   sudo apt install ./Nexora_5.2.0_amd64.deb
+   # ou: sudo dnf install ./Nexora-5.2.0-1.x86_64.rpm
+   ```
+
+3. Abra **Nexora** pelo menu de aplicativos ou execute `nexora`.
+
+> [!TIP]
+> No GNOME, instale a extensão *AppIndicator and KStatusNotifierItem Support* para ver o ícone
+> na bandeja. Se a janela ficar em branco, rode `WEBKIT_DISABLE_DMABUF_RENDERER=1 nexora`.
+
+Para instalação silenciosa, MSI, versão portátil, pacotes Linux e desinstalação, consulte
 [INSTALL.md](INSTALL.md).
 
 ## 2. Primeiro acesso
@@ -134,7 +155,7 @@ do serviço ocupa o espaço liberado. A preferência é salva.
 
 ## 5. Notificações
 
-O Nexora usa as **notificações nativas do Windows**. O formato é:
+O Nexora usa as **notificações nativas do sistema** (Windows e Linux). O formato é:
 
 - **Título:** nome da conta (ex.: `Pessoal`, `Corporativo`).
 - **Corpo:** `Contato: mensagem`.
@@ -156,7 +177,7 @@ Se o serviço não fornecer o contato ou a mensagem, o app usa um resumo como
 
 Em **Configurações → Notificações**:
 
-- **Exibir notificações no Windows** — liga/desliga tudo.
+- **Exibir notificações** — liga/desliga tudo.
 - **Incluir o nome do contato/grupo na mensagem** — mostra `Contato:` no corpo.
 - **Mostrar o conteúdo da mensagem** — se desligado, o corpo vira `Nova mensagem…`.
 - **Testar notificação** — dispara um toast de teste.
@@ -165,8 +186,9 @@ O botão **🔊 / 🔇** no rodapé da barra lateral (ou `Ctrl+M`) silencia **to
 
 > [!TIP]
 > Se os toasts não aparecem, verifique **Assistente de Foco** (Não perturbe) e
-> **Configurações → Sistema → Notificações → Nexora**. O app precisa estar em execução
-> (inclusive minimizado na bandeja) para notificar.
+> **Configurações → Sistema → Notificações → Nexora**. No Linux, confirme se o servidor de
+> notificações do desktop está ativo. O app precisa estar em execução (inclusive minimizado
+> na bandeja) para notificar.
 
 ## 6. Foto de perfil por conta
 
