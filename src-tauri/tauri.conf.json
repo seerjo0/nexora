@@ -45,6 +45,7 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": true,
+    "category": "SocialNetworking",
     "publisher": "Nexora contributors",
     "copyright": "Copyright © 2026 Nexora contributors — GPL-3.0-or-later; fork of ZapZap (Rafael Tosta)",
     "shortDescription": "Nexora — hub multichat nativo para Windows e Linux: WhatsApp + Telegram (Rust + Tauri 2)",
@@ -57,22 +58,6 @@
       "icons/icon.ico"
     ],
     "license": "GPL-3.0-or-later",
-    "linux": {
-      "deb": {
-        "depends": [
-          "libwebkit2gtk-4.1-0",
-          "libgtk-3-0",
-          "libayatana-appindicator3-1"
-        ]
-      },
-      "rpm": {
-        "depends": [
-          "webkit2gtk4.1",
-          "gtk3",
-          "libayatana-appindicator-gtk3"
-        ]
-      }
-    },
     "windows": {
       "webviewInstallMode": {
         "type": "embedBootstrapper"
