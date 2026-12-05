@@ -3,9 +3,12 @@ name: Release (Linux)
 # Gera os pacotes .deb e .rpm e anexa à release já existente.
 #
 # Duas formas de disparar:
-#   • Actions → Release (Linux) → Run workflow, informando a tag (ex.: v5.2.0);
-#     útil para anexar os pacotes a um rascunho antes de publicar.
-#   • Automaticamente quando uma release é publicada (release: published).
+#   • Actions → Release (Linux) → Run workflow, informando a tag (ex.: v5.2.0).
+#     Compila o branch/commit selecionado no topo (use `main`); útil para anexar
+#     os pacotes a um rascunho antes de publicar ou para preencher uma release
+#     antiga que ainda não tinha Linux.
+#   • Automaticamente quando uma release é publicada (release: published),
+#     compilando a própria tag.
 #
 # O workflow do Windows continua sendo o dono do `latest.json` e das notas.
 
@@ -51,7 +54,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.tag.outputs.tag }}
+          # No evento de release, compila a tag publicada. No dispatch, compila
+          # o branch/commit escolhido na interface (normalmente `main`).
+          ref: ${{ github.event.release.tag_name || github.ref }}
 
       - name: Verify tag matches app version
         shell: bash

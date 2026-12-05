@@ -182,11 +182,17 @@ cria uma versão nova, não toca no `latest.json` e não sobrescreve as notas.
 Duas formas de disparar:
 
 - **Antes de publicar (recomendado):** com o rascunho já criado pelo workflow do Windows,
-  abra **Actions → Release (Linux) → Run workflow**, informe a tag (`v5.2.0`) e aguarde.
-  Os `.deb`/`.rpm`, assinaturas e `SHA256SUMS-linux.txt` entram no rascunho; revise e
-  publique.
+  abra **Actions → Release (Linux) → Run workflow**, selecione o branch `main`, informe a tag
+  (`v5.2.0`) e aguarde. Os `.deb`/`.rpm`, assinaturas e `SHA256SUMS-linux.txt` entram no
+  rascunho; revise e publique.
 - **Depois de publicar:** o workflow também roda no evento `release: published` e anexa os
-  pacotes à release pública.
+  pacotes à release pública, compilando a tag publicada.
+
+> [!NOTE]
+> Releases publicadas **antes** deste workflow (como a 5.2.0 do Windows) não disparam o evento
+> `release: published` retroativamente. Nesse caso, use **Run workflow** com o branch `main` e
+> a tag da release: o build sai do código atual e os pacotes são anexados à release existente,
+> sem alterar `latest.json` nem as notas.
 
 Para repetir, rode de novo com a mesma tag: os assets são substituídos (`--clobber`). Os
 segredos `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` são os mesmos do
