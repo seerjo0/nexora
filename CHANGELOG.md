@@ -8,6 +8,22 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - Correções e melhorias em andamento.
 
+## [5.2.0] — 2026-12-05
+
+Notas de lançamento: [docs/releases/v5.2.0.md](docs/releases/v5.2.0.md).
+
+### Adicionado
+
+- **Clique na notificação abre a conversa**: ao clicar no toast do Windows, o Nexora
+  traz a janela para frente, alterna para a conta que recebeu a mensagem e abre a conversa
+  correspondente. Se a página não expuser o manipulador de clique, a conversa é aberta pelo
+  JID ou localizada pela busca do contato.
+
+### Corrigido
+
+- O shim de notificações mantém as instâncias e reproduz `onclick`/`addEventListener('click')`
+  registrados pela página.
+
 ## [5.1.0] — 2026-12-04
 
 Notas de lançamento: [docs/releases/v5.1.0.md](docs/releases/v5.1.0.md).
@@ -178,6 +194,7 @@ Notas de lançamento: [docs/releases/v4.0.0.md](docs/releases/v4.0.0.md).
 
 ---
 
+[5.2.0]: https://github.com/seerjo0/Nexora/releases/tag/v5.2.0
 [5.1.0]: https://github.com/seerjo0/Nexora/releases/tag/v5.1.0
 [5.0.0]: https://github.com/seerjo0/Nexora/releases/tag/v5.0.0
 [4.0.0]: https://github.com/seerjo0/Nexora/releases/tag/v4.0.0

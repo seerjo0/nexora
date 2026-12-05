@@ -1,6 +1,6 @@
 # Arquitetura
 
-Documento técnico de como o **Nexora 5.1.0** funciona por dentro. Para compilar, veja
+Documento técnico de como o **Nexora 5.2.0** funciona por dentro. Para compilar, veja
 [BUILD.md](BUILD.md).
 
 ## Visão geral

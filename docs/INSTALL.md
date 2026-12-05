@@ -1,6 +1,6 @@
 # Instalação, atualização e desinstalação
 
-Guia específico de instalação do **Nexora 5.1.0** no Windows. Para o uso do dia a dia, veja
+Guia específico de instalação do **Nexora 5.2.0** no Windows. Para o uso do dia a dia, veja
 o [tutorial](TUTORIAL.md).
 
 ## Requisitos
@@ -22,14 +22,14 @@ Abra **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** e escolha
 
 | Asset | Quando usar |
 |---|---|
-| `Nexora_5.1.0_x64-setup.exe` | **Recomendado.** Instalador NSIS, por usuário, com atalhos |
-| `Nexora_5.1.0_x64_pt-BR.msi` | Implantação corporativa / GPO (interface em português) |
-| `Nexora_5.1.0_x64_en-US.msi` | Implantação corporativa / GPO (interface em inglês) |
-| `Nexora_5.1.0_x64-portable.zip` | Executar sem instalar (quando publicado) |
+| `Nexora_5.2.0_x64-setup.exe` | **Recomendado.** Instalador NSIS, por usuário, com atalhos |
+| `Nexora_5.2.0_x64_pt-BR.msi` | Implantação corporativa / GPO (interface em português) |
+| `Nexora_5.2.0_x64_en-US.msi` | Implantação corporativa / GPO (interface em inglês) |
+| `Nexora_5.2.0_x64-portable.zip` | Executar sem instalar (quando publicado) |
 | `SHA256SUMS.txt` | Conferir a integridade dos downloads |
 
 > [!NOTE]
-> Os nomes exatos dos assets seguem a versão publicada (por exemplo, `5.1.0`). O formato é
+> Os nomes exatos dos assets seguem a versão publicada (por exemplo, `5.2.0`). O formato é
 > sempre `Nexora_<versão>_x64-...`.
 
 ### Conferir o download (opcional)
@@ -37,7 +37,7 @@ Abra **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** e escolha
 No PowerShell, na pasta do arquivo:
 
 ```powershell
-Get-FileHash .\Nexora_5.1.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Nexora_5.2.0_x64-setup.exe -Algorithm SHA256
 ```
 
 Compare com a linha correspondente em `SHA256SUMS.txt`.
@@ -45,7 +45,7 @@ Compare com a linha correspondente em `SHA256SUMS.txt`.
 ## Instalação com NSIS (recomendada)
 
 1. Feche qualquer instância do Nexora (inclusive na bandeja: **Sair**).
-2. Execute `Nexora_5.1.0_x64-setup.exe`.
+2. Execute `Nexora_5.2.0_x64-setup.exe`.
 3. Se o **SmartScreen** aparecer:
    - clique em **Mais informações**;
    - clique em **Executar assim mesmo**.
@@ -67,7 +67,7 @@ O instalador:
 Para scripts ou implantação:
 
 ```bat
-Nexora_5.1.0_x64-setup.exe /S /D=C:\Apps\Nexora
+Nexora_5.2.0_x64-setup.exe /S /D=C:\Apps\Nexora
 ```
 
 Regras do NSIS:
@@ -80,7 +80,7 @@ Regras do NSIS:
 Exemplo em PowerShell:
 
 ```powershell
-Start-Process .\Nexora_5.1.0_x64-setup.exe `
+Start-Process .\Nexora_5.2.0_x64-setup.exe `
   -ArgumentList '/S','/D=C:\Apps\Nexora' -Wait
 ```
 
@@ -89,13 +89,13 @@ Start-Process .\Nexora_5.1.0_x64-setup.exe `
 Use os MSI para ambientes gerenciados:
 
 ```bat
-msiexec /i Nexora_5.1.0_x64_pt-BR.msi /qn
+msiexec /i Nexora_5.2.0_x64_pt-BR.msi /qn
 ```
 
 Dependendo da política do Windows, o MSI pode solicitar elevação. Para desinstalar:
 
 ```bat
-msiexec /x Nexora_5.1.0_x64_pt-BR.msi /qn
+msiexec /x Nexora_5.2.0_x64_pt-BR.msi /qn
 ```
 
 ## Versão portátil

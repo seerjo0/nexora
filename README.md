@@ -133,18 +133,18 @@ sob a mesma licença GPL-3.0.
 ### Instalador (recomendado)
 
 1. Abra a página de **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**.
-2. Baixe **`Nexora_5.1.0_x64-setup.exe`** (NSIS, instalação por usuário).
+2. Baixe **`Nexora_5.2.0_x64-setup.exe`** (NSIS, instalação por usuário).
 3. Execute o instalador. Como o binário **não é assinado digitalmente**, o SmartScreen pode
    exibir “O Windows protegeu o computador”. Clique em **Mais informações → Executar assim
    mesmo**.
 4. Abra o Nexora pelo atalho do Menu Iniciar.
 
-Também são publicados instaladores **MSI** (`Nexora_5.1.0_x64_pt-BR.msi` e `en-US`) e uma
+Também são publicados instaladores **MSI** (`Nexora_5.2.0_x64_pt-BR.msi` e `en-US`) e uma
 versão **portátil** em ZIP (quando disponível nos assets da release).
 
 > [!TIP]
 > Instalação silenciosa (implantação em massa):
-> `Nexora_5.1.0_x64-setup.exe /S /D=C:\Pasta\Nexora`
+> `Nexora_5.2.0_x64-setup.exe /S /D=C:\Pasta\Nexora`
 
 ### Primeiro acesso
 

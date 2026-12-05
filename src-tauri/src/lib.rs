@@ -830,8 +830,8 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
             return;
         }
         // canal de notificação rica do shim JS (conta + contato + mensagem)
-        if let Some((contact, message)) = parse_notify_title(&title) {
-            notify_from_page(&app_title, &id_title, &contact, &message);
+        if let Some(notification) = parse_notify_title(&title) {
+            notify_from_page(&app_title, &id_title, &notification);
             return;
         }
         let unread = parse_unread(&title);
@@ -1798,6 +1798,8 @@ const NOTIFY_SHIM_TEMPLATE: &str = r#"
   if (window.__nexoraNotifyShim) return;
   window.__nexoraNotifyShim = true;
   var MARK = '\u2063WN\u2063';
+  var notifSeq = 0;
+  var notifMap = Object.create(null);
   function b64(str) {
     try {
       var bytes = new TextEncoder().encode(str);
@@ -1806,10 +1808,34 @@ const NOTIFY_SHIM_TEMPLATE: &str = r#"
       return btoa(bin);
     } catch (e) { return ''; }
   }
-  function send(title, opts) {
+  // Referência da conversa enviada pelo serviço (tag/data). O WhatsApp usa o JID
+  // (`5511...@c.us`, `...@g.us`); o Telegram costuma usar `peer<id>`.
+  function chatRef(opts) {
+    try {
+      var cand = [];
+      if (opts) {
+        cand.push(String(opts.tag || ''));
+        if (typeof opts.data === 'string' || typeof opts.data === 'number') {
+          cand.push(String(opts.data));
+        } else if (opts.data && typeof opts.data === 'object') {
+          ['chatId', 'chatid', 'jid', 'peer', 'id', 'chat'].forEach(function (k) {
+            if (opts.data[k]) cand.push(String(opts.data[k]));
+          });
+        }
+      }
+      for (var i = 0; i < cand.length; i++) {
+        var v = cand[i];
+        if (v && v.length <= 160) return v;
+      }
+    } catch (e) {}
+    return '';
+  }
+  function send(title, opts, nid) {
     try {
       var body = String((opts && opts.body) || '');
-      var payload = MARK + b64(JSON.stringify({ t: String(title || ''), b: body, n: Date.now() }));
+      var payload = MARK + b64(JSON.stringify({
+        t: String(title || ''), b: body, id: String(nid || ''), g: chatRef(opts), n: Date.now()
+      }));
       var prev = document.title;
       document.title = payload;
       setTimeout(function () {
@@ -1818,15 +1844,51 @@ const NOTIFY_SHIM_TEMPLATE: &str = r#"
     } catch (e) {}
   }
   function NexoraNotification(title, opts) {
-    send(title, opts);
+    opts = opts || {};
+    var self = this;
+    var nid = String(++notifSeq) + '-' + String(Date.now());
+    this.__nexoraId = nid;
     this.title = title;
-    this.body = (opts && opts.body) || '';
+    this.body = String(opts.body || '');
+    this.tag = opts.tag || '';
+    this.data = opts.data;
+    this.icon = opts.icon || '';
+    this.dir = opts.dir || 'auto';
+    this.lang = opts.lang || '';
+    this.renotify = !!opts.renotify;
+    this.requireInteraction = !!opts.requireInteraction;
+    this.silent = !!opts.silent;
     this.onclick = null;
     this.onclose = null;
     this.onerror = null;
-    this.close = function () {};
-    this.addEventListener = function () {};
-    this.removeEventListener = function () {};
+    this.onshow = null;
+    this.__listeners = Object.create(null);
+    this.close = function () {
+      try {
+        if (typeof self.onclose === 'function') self.onclose.call(self, { type: 'close' });
+      } catch (e) {}
+      try { delete notifMap[nid]; } catch (e) {}
+    };
+    this.addEventListener = function (type, fn) {
+      if (!type || typeof fn !== 'function') return;
+      var arr = self.__listeners[type] || (self.__listeners[type] = []);
+      if (arr.indexOf(fn) < 0) arr.push(fn);
+    };
+    this.removeEventListener = function (type, fn) {
+      var arr = self.__listeners[type];
+      if (!arr) return;
+      var i = arr.indexOf(fn);
+      if (i >= 0) arr.splice(i, 1);
+    };
+    notifMap[nid] = this;
+    var keys = Object.keys(notifMap);
+    while (keys.length > 50) { delete notifMap[keys.shift()]; }
+    send(title, opts, nid);
+    setTimeout(function () {
+      try {
+        if (typeof self.onshow === 'function') self.onshow.call(self, { type: 'show' });
+      } catch (e) {}
+    }, 0);
   }
   NexoraNotification.permission = 'granted';
   NexoraNotification.maxActions = 2;
@@ -1845,11 +1907,177 @@ const NOTIFY_SHIM_TEMPLATE: &str = r#"
   try {
     if (window.ServiceWorkerRegistration && ServiceWorkerRegistration.prototype.showNotification) {
       ServiceWorkerRegistration.prototype.showNotification = function (title, opts) {
-        send(title, opts);
+        send(title, opts, '');
         return Promise.resolve();
       };
     }
   } catch (e) {}
+
+  // -------------------------------------------------------------------------
+  // Clique no toast do Windows → reabre a conversa que gerou a notificação.
+  // -------------------------------------------------------------------------
+  // O WhatsApp/Telegram registram o próprio `onclick`/`addEventListener` na
+  // Notification. Guardamos cada instância e, quando o Rust avisa que o toast
+  // foi clicado, chamamos esses handlers como se o próprio serviço tivesse
+  // recebido o clique. Se a página não tiver handler (ou falhar), caímos para
+  // abertura direta da conversa pelo JID e, por último, pela busca por nome.
+  function findWaStore() {
+    var found = { store: null, wid: null, cmd: null };
+    function scan(exp) {
+      try {
+        if (!exp || typeof exp !== 'object') return;
+        if (!found.store) {
+          if (exp.ChatCollection) found.store = { Chat: exp.ChatCollection };
+          else if (exp.Chat && typeof exp.Chat.find === 'function') found.store = { Chat: exp.Chat };
+        }
+        if (typeof exp.createWid === 'function' && !found.wid) found.wid = exp;
+        if (exp.Cmd && exp.Cmd.openChatBottom && !found.cmd) found.cmd = exp;
+        if (exp.default && typeof exp.default === 'object') scan(exp.default);
+      } catch (e) {}
+    }
+    try { scan(window.Store); } catch (e) {}
+    if (!found.store || !found.wid) {
+      try {
+        var req = null;
+        var chunk = window.webpackChunkwhatsapp_web_client;
+        if (chunk && chunk.push) {
+          chunk.push([[ 'nexora-' + String(Date.now()) ], {}, function (r) { req = r; }]);
+          if (req && req.c) {
+            for (var k in req.c) scan(req.c[k] && req.c[k].exports);
+          }
+        }
+      } catch (e) {}
+    }
+    return found;
+  }
+  function openChatRef(ref) {
+    if (!ref) return false;
+    try {
+      var m = findWaStore();
+      var wid = null;
+      if (m.wid) {
+        try { wid = m.wid.createWid(String(ref)); } catch (e) {}
+      }
+      var chat = null;
+      if (m.store && m.store.Chat && wid) {
+        try { chat = m.store.Chat.get(wid); } catch (e) {}
+        if (!chat) {
+          try {
+            var maybe = m.store.Chat.find(wid);
+            if (maybe && typeof maybe.then !== 'function') chat = maybe;
+          } catch (e) {}
+        }
+      }
+      if (chat) {
+        if (m.cmd && m.cmd.Cmd && typeof m.cmd.Cmd.openChatBottom === 'function') {
+          try {
+            m.cmd.Cmd.openChatBottom({ chat: chat });
+            return true;
+          } catch (e) {
+            try {
+              m.cmd.Cmd.openChatBottom(chat);
+              return true;
+            } catch (e2) {}
+          }
+        }
+        if (typeof chat.openChat === 'function') { chat.openChat(); return true; }
+        if (m.cmd && m.cmd.Cmd && typeof m.cmd.Cmd.openChatAt === 'function') {
+          m.cmd.Cmd.openChatAt(chat);
+          return true;
+        }
+      }
+    } catch (e) {}
+    // contato comum: rota oficial do WhatsApp Web (navega só como último recurso)
+    var m2 = /^([0-9]{6,20})@c\.us$/.exec(String(ref));
+    if (m2) {
+      try {
+        window.location.href = 'https://web.whatsapp.com/send?phone=' + m2[1];
+        return true;
+      } catch (e) {}
+    }
+    return false;
+  }
+  function searchChatByName(name) {
+    name = String(name || '').trim();
+    if (!name) return false;
+    try {
+      var side = document.getElementById('side');
+      if (!side) return false;
+      var box = side.querySelector('div[contenteditable="true"]') ||
+                side.querySelector('input[type="text"]');
+      if (!box) return false;
+      box.focus();
+      if (box.isContentEditable) {
+        try {
+          var sel = window.getSelection();
+          var range = document.createRange();
+          range.selectNodeContents(box);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        } catch (e) {}
+      } else if (typeof box.select === 'function') {
+        box.select();
+      }
+      try { document.execCommand('insertText', false, name); } catch (e) {}
+      var tries = 0;
+      var timer = setInterval(function () {
+        tries++;
+        try {
+          var pane = document.getElementById('pane-side');
+          var row = null;
+          if (pane) {
+            var rows = pane.querySelectorAll('[role="listitem"], [role="row"], [role="button"]');
+            var needle = name.toLowerCase();
+            for (var i = 0; i < rows.length; i++) {
+              var txt = String(rows[i].innerText || '').trim().toLowerCase();
+              if (txt && txt.indexOf(needle) >= 0) { row = rows[i]; break; }
+            }
+            if (!row && rows.length) row = rows[0];
+          }
+          if (row) {
+            clearInterval(timer);
+            row.click();
+            if (box.blur) box.blur();
+          } else if (tries > 15) {
+            clearInterval(timer);
+          }
+        } catch (e) {
+          if (tries > 15) clearInterval(timer);
+        }
+      }, 120);
+      return true;
+    } catch (e) { return false; }
+  }
+  window.__nexoraNotifyActivate = function (nid, ref, name) {
+    var fired = false;
+    try {
+      var n = nid ? notifMap[nid] : null;
+      if (n) {
+        var ev = {
+          type: 'click', target: n, currentTarget: n,
+          preventDefault: function () {}, stopPropagation: function () {}
+        };
+        try {
+          if (typeof n.onclick === 'function') { n.onclick.call(n, ev); fired = true; }
+        } catch (e) {}
+        var ls = n.__listeners && n.__listeners.click;
+        if (ls) {
+          for (var i = 0; i < ls.length; i++) {
+            try { ls[i].call(n, ev); fired = true; } catch (e) {}
+          }
+        }
+        try { delete notifMap[nid]; } catch (e) {}
+      }
+    } catch (e) {}
+    if (!fired) {
+      try { if (openChatRef(ref)) fired = true; } catch (e) {}
+    }
+    if (!fired) {
+      try { fired = searchChatByName(name); } catch (e) {}
+    }
+    try { window.focus(); } catch (e) {}
+    return fired;
+  };
 
   // -------------------------------------------------------------------------
   // Clique esquerdo em links externos
@@ -2143,16 +2371,34 @@ fn store_account_avatar(app: &AppHandle, id: &str, data: &str) {
     let _ = app.emit("avatar-updated", id.to_string());
 }
 
-/// Decodifica o título especial do shim → (contato/grupo, mensagem).
-fn parse_notify_title(title: &str) -> Option<(String, String)> {
+/// Dados que o shim JS manda junto com a notificação: id da instância (para
+/// reexecutar o `onclick` da página) + JID da conversa, quando o serviço informa.
+struct PageNotification {
+    id: Option<String>,
+    contact: String,
+    message: String,
+    chat: Option<String>,
+}
+
+/// Decodifica o título especial do shim → (contato/grupo, mensagem, id, JID).
+fn parse_notify_title(title: &str) -> Option<PageNotification> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     let rest = title.trim().strip_prefix(NOTIFY_MARK)?;
     let bytes = STANDARD.decode(rest.trim()).ok()?;
     let v: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-    Some((
-        v.get("t")?.as_str()?.to_string(),
-        v.get("b")?.as_str()?.to_string(),
-    ))
+    let text = |key: &str| {
+        v.get(key)
+            .and_then(|x| x.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
+    Some(PageNotification {
+        id: text("id"),
+        contact: text("t")?,
+        message: text("b").unwrap_or_default(),
+        chat: text("g"),
+    })
 }
 
 fn truncate_chars(s: &str, max: usize) -> String {
@@ -2165,8 +2411,8 @@ fn truncate_chars(s: &str, max: usize) -> String {
 }
 
 /// Toast "rico" a partir da Notification API do WhatsApp: título = nome do perfil,
-/// corpo = "Contato: mensagem".
-fn notify_from_page(app: &AppHandle, account_id: &str, contact: &str, message: &str) {
+/// corpo = "Contato: mensagem". Clicar no toast reabre a conta e a conversa.
+fn notify_from_page(app: &AppHandle, account_id: &str, notification: &PageNotification) {
     let st = app.state::<AppState>();
     let (enabled, muted, show_contact, show_msg) = {
         let s = st.settings.lock().unwrap();
@@ -2199,8 +2445,8 @@ fn notify_from_page(app: &AppHandle, account_id: &str, contact: &str, message: &
         }
         last.insert(account_id.to_string(), now);
     }
-    let contact = contact.trim();
-    let message = message.trim();
+    let contact = notification.contact.trim();
+    let message = notification.message.trim();
     let body = if !show_msg {
         "Nova mensagem…".to_string()
     } else if show_contact && !contact.is_empty() {
@@ -2209,8 +2455,25 @@ fn notify_from_page(app: &AppHandle, account_id: &str, contact: &str, message: &
         message.to_string()
     };
     let body = truncate_chars(&body, 240);
+    // clique no toast: mesmo se o corpo estiver oculto, usamos o contato p/ busca
+    let on_click = {
+        let app = app.clone();
+        let account_id = account_id.to_string();
+        let notify_id = notification.id.clone();
+        let chat = notification.chat.clone();
+        let contact = contact.to_string();
+        Some(Box::new(move || {
+            focus_notification_target(
+                &app,
+                &account_id,
+                notify_id.as_deref(),
+                chat.as_deref(),
+                Some(&contact),
+            );
+        }) as Box<dyn FnOnce() + Send>)
+    };
     // título = nome do perfil (sempre); o contato aparece como prefixo no corpo
-    match show_toast(app, &name, &body) {
+    match show_toast(app, &name, &body, on_click) {
         Ok(()) => log_line(app, &format!("toast conta={account_id} contato={contact}")),
         Err(e) => log_line(app, &format!("toast erro: {e}")),
     }
@@ -2356,7 +2619,14 @@ fn maybe_notify_unread(app: &AppHandle, account_id: &str, unread: u32) {
     } else {
         format!("{unread} novas mensagens")
     };
-    match show_toast(app, &name, &body) {
+    let on_click = {
+        let app = app.clone();
+        let account_id = account_id.to_string();
+        Some(Box::new(move || {
+            focus_notification_target(&app, &account_id, None, None, None);
+        }) as Box<dyn FnOnce() + Send>)
+    };
+    match show_toast(app, &name, &body, on_click) {
         Ok(()) => log_line(app, &format!("toast unread={unread} conta={account_id}")),
         Err(e) => log_line(app, &format!("toast erro: {e}")),
     }
@@ -2786,25 +3056,8 @@ fn set_account_zoom(
 }
 
 #[tauri::command]
-fn switch_account(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
-    *state.active_account.lock().unwrap() = id.clone();
-    let account = state
-        .accounts
-        .lock()
-        .unwrap()
-        .iter()
-        .find(|a| a.id == id)
-        .cloned();
-    if let Some(acc) = account {
-        // add_child BLOQUEIA esperando a main thread → nunca chamar da main thread.
-        let a = app.clone();
-        std::thread::spawn(move || {
-            if let Err(e) = create_or_focus_account_window(&a, &acc) {
-                log_line(&a, &format!("switch_account webview: {}", e));
-            }
-        });
-    }
-    let _ = app.emit("active-account", id);
+fn switch_account(app: AppHandle, id: String) -> Result<(), String> {
+    activate_account(&app, &id);
     Ok(())
 }
 
@@ -2995,22 +3248,124 @@ fn open_external_url(app: AppHandle, target: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Tipo do callback disparado quando o usuário clica no toast.
+type ToastClick = Box<dyn FnOnce() + Send + 'static>;
+
+/// Ativa uma conta (usado pela UI e pelo clique no toast).
+fn activate_account(app: &AppHandle, id: &str) {
+    let st = app.state::<AppState>();
+    *st.active_account.lock().unwrap() = id.to_string();
+    let account = st
+        .accounts
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|a| a.id == id)
+        .cloned();
+    if let Some(acc) = account {
+        // add_child BLOQUEIA esperando a main thread → nunca chamar da main thread.
+        let a = app.clone();
+        std::thread::spawn(move || {
+            if let Err(e) = create_or_focus_account_window(&a, &acc) {
+                log_line(&a, &format!("activate_account webview: {}", e));
+            }
+        });
+    }
+    let _ = app.emit("active-account", id.to_string());
+}
+
+/// Clique no toast: traz a janela, troca para a conta e pede à página que reabra
+/// a conversa (reaplicando o `onclick` da notificação; senão, pelo JID/nome).
+fn focus_notification_target(
+    app: &AppHandle,
+    account_id: &str,
+    notify_id: Option<&str>,
+    chat_ref: Option<&str>,
+    contact: Option<&str>,
+) {
+    log_line(
+        app,
+        &format!(
+            "notificacao clicada conta={account_id} id={} chat={}",
+            notify_id.unwrap_or("-"),
+            chat_ref.unwrap_or("-")
+        ),
+    );
+    // configurações/novo contato escondem os webviews das contas; reexibe
+    if let Ok(mut visible) = app.state::<AppState>().webviews_visible.lock() {
+        *visible = true;
+    }
+    let _ = app.emit("notification-clicked", ());
+    show_main_window(app);
+    activate_account(app, account_id);
+
+    let js = format!(
+        "(function(){{try{{return window.__nexoraNotifyActivate({}, {}, {});}}catch(e){{return false;}}}})()",
+        serde_json::to_string(&notify_id).unwrap_or_else(|_| "null".into()),
+        serde_json::to_string(&chat_ref).unwrap_or_else(|_| "null".into()),
+        serde_json::to_string(&contact).unwrap_or_else(|_| "null".into()),
+    );
+    let app = app.clone();
+    let account_id = account_id.to_string();
+    std::thread::spawn(move || {
+        for attempt in 0..12 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let label = window_label_for_id(&app, &account_id);
+            if let Some(view) = app.get_webview(&label) {
+                match view.eval(&js) {
+                    Ok(()) => {
+                        log_line(
+                            &app,
+                            &format!(
+                                "notificacao clique: conversa ativada conta={account_id} tentativa={attempt}"
+                            ),
+                        );
+                        return;
+                    }
+                    Err(e) => {
+                        log_line(&app, &format!("notificacao clique: eval falhou: {e}"));
+                    }
+                }
+            }
+        }
+        log_line(
+            &app,
+            &format!("notificacao clique: webview da conta {account_id} indisponivel"),
+        );
+    });
+}
+
 /// Mostra um toast nativo. No Windows usa `notify-rust` direto (erros de verdade
 /// em vez de serem engolidos pelo plugin) e cai para o AUMID do PowerShell se o
 /// AppUserModelID do app não estiver registrado — assim o toast SEMPRE aparece.
-fn show_toast(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
+fn show_toast(
+    app: &AppHandle,
+    title: &str,
+    body: &str,
+    on_click: Option<ToastClick>,
+) -> Result<(), String> {
     #[cfg(windows)]
     {
+        let mut on_click = on_click;
         let mut n = notify_rust::Notification::new();
-        n.summary(title).body(body).app_id(APP_ID);
+        n.summary(title)
+            .body(body)
+            .app_id(APP_ID)
+            .timeout(notify_rust::Timeout::Never);
         match n.show() {
-            Ok(_) => Ok(()),
+            Ok(handle) => {
+                spawn_toast_click_waiter(handle, on_click.take());
+                Ok(())
+            }
             Err(e1) => {
                 let mut fb = notify_rust::Notification::new();
-                fb.summary(title).body(body);
+                fb.summary(title)
+                    .body(body)
+                    .timeout(notify_rust::Timeout::Never);
                 match fb.show() {
-                    Ok(_) => {
+                    Ok(handle) => {
                         log_line(app, &format!("toast fallback PowerShell: {e1}"));
+                        spawn_toast_click_waiter(handle, on_click.take());
                         Ok(())
                     }
                     Err(e2) => {
@@ -3023,6 +3378,7 @@ fn show_toast(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
     }
     #[cfg(not(windows))]
     {
+        let _ = on_click; // o plugin não expõe clique no desktop
         app.notification()
             .builder()
             .title(title)
@@ -3030,6 +3386,21 @@ fn show_toast(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
             .show()
             .map_err(|e| e.to_string())
     }
+}
+
+/// Mantém o handle do toast vivo (senão o Windows não entrega o clique) e chama
+/// `on_click` quando o usuário ativa a notificação.
+#[cfg(windows)]
+fn spawn_toast_click_waiter(handle: notify_rust::NotificationHandle, on_click: Option<ToastClick>) {
+    let Some(on_click) = on_click else { return };
+    std::thread::spawn(move || {
+        use notify_rust::NotificationResponse;
+        let _ = handle.wait_for_response(|response: &NotificationResponse| {
+            if matches!(response, NotificationResponse::Default) {
+                on_click();
+            }
+        });
+    });
 }
 
 #[tauri::command]
@@ -3062,7 +3433,11 @@ fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
         .lock()
         .unwrap()
         .insert("__app__".to_string(), now_ms());
-    show_toast(&app, &title, &body)
+    let on_click = {
+        let app = app.clone();
+        Some(Box::new(move || show_main_window(&app)) as ToastClick)
+    };
+    show_toast(&app, &title, &body, on_click)
 }
 
 /// Esconde/mostra os webviews das contas. Chamado quando um diálogo HTML (configurações /
@@ -3187,7 +3562,7 @@ pub fn run() {
                     let test_app = app_handle.clone();
                     std::thread::spawn(move || {
                         std::thread::sleep(std::time::Duration::from_secs(3));
-                        match show_toast(&test_app, "Nexora", "Teste de notificação do Windows") {
+                        match show_toast(&test_app, "Nexora", "Teste de notificação do Windows", None) {
                             Ok(()) => log_line(&test_app, "test toast ok"),
                             Err(e) => log_line(&test_app, &format!("test toast erro: {e}")),
                         }

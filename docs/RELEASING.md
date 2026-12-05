@@ -22,7 +22,7 @@ O projeto usa **SemVer** (`MAJOR.MINOR.PATCH`):
 
 - **MAJOR**: mudanças incompatíveis (ex.: formato de dados sem migração).
 - **MINOR**: recursos novos compatíveis (ex.: OTA na 5.1.0).
-- **PATCH**: correções compatíveis (ex.: 5.1.1).
+- **PATCH**: correções compatíveis (ex.: 5.2.0).
 
 A versão precisa estar sincronizada em:
 
@@ -36,10 +36,10 @@ A versão precisa estar sincronizada em:
 | `README.md` / `README.en.md` | nomes de exemplo dos instaladores |
 | `docs/INSTALL.md` / `docs/TUTORIAL.md` | nomes de exemplo dos instaladores |
 
-Exemplo (PowerShell), para `5.1.0`:
+Exemplo (PowerShell), para `5.2.0`:
 
 ```powershell
-$v = "5.1.0"
+$v = "5.2.0"
 (Get-Content package.json -Raw) -replace '"version": "5\.0\.0"', "`"version`": `"$v`"" |
   Set-Content package.json -NoNewline
 (Get-Content src-tauri/tauri.conf.json -Raw) -replace '"version": "5\.0\.0"', "`"version`": `"$v`"" |
@@ -59,7 +59,7 @@ cd src-tauri; cargo check; cd ..
 Adicione uma seção em [CHANGELOG.md](../CHANGELOG.md):
 
 ```markdown
-## [5.1.0] — 2026-12-04
+## [5.2.0] — 2026-12-05
 
 ### Adicionado
 
@@ -121,10 +121,10 @@ Registre a versão e os testes no PR/commit.
 
 ```powershell
 git add -A
-git commit -m "chore(release): v5.1.0"
+git commit -m "chore(release): v5.2.0"
 git push origin main
-git tag -a v5.1.0 -m "Nexora 5.1.0"
-git push origin v5.1.0
+git tag -a v5.2.0 -m "Nexora 5.2.0"
+git push origin v5.2.0
 ```
 
 Enviar a tag dispara o workflow **Release** (`.github/workflows/release.yml`).
@@ -147,8 +147,8 @@ Acompanhe em **Actions → Release**. Se falhar, o log mostra o passo e o comand
 
 1. Abra **Releases → rascunho da versão**.
 2. Confira:
-   - tag correta (`v5.1.0`);
-   - assets: `Nexora_5.1.0_x64-setup.exe`, MSIs, ZIP portátil, `SHA256SUMS.txt`;
+   - tag correta (`v5.2.0`);
+   - assets: `Nexora_5.2.0_x64-setup.exe`, MSIs, ZIP portátil, `SHA256SUMS.txt`;
    - **`latest.json`** e arquivos **`.sig`** (NSIS e MSI);
    - notas e links.
 3. Baixe o instalador do próprio rascunho e teste uma instalação limpa.
@@ -175,7 +175,7 @@ Acompanhe em **Actions → Release**. Se falhar, o log mostra o passo e o comand
 ### Conferir hashes baixados
 
 ```powershell
-Get-FileHash .\Nexora_5.1.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Nexora_5.2.0_x64-setup.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -237,7 +237,7 @@ o ZIP portátil, e cole as notas.
 
 Para uma correção urgente:
 
-1. crie uma branch a partir da tag afetada (`hotfix/5.1.0`);
+1. crie uma branch a partir da tag afetada (`hotfix/5.2.0`);
 2. aplique a correção mínima;
 3. bump de **PATCH**;
 4. repita os passos 2–7;

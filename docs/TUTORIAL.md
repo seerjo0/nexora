@@ -1,6 +1,6 @@
 # Tutorial do Nexora
 
-Guia completo de uso do **Nexora 5.1.0** no Windows. Se você só quer instalar e começar,
+Guia completo de uso do **Nexora 5.2.0** no Windows. Se você só quer instalar e começar,
 veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 > [!NOTE]
@@ -31,7 +31,7 @@ veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 1. Baixe o instalador mais recente em
    **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
-   `Nexora_5.1.0_x64-setup.exe`.
+   `Nexora_5.2.0_x64-setup.exe`.
 2. Execute o arquivo. Como o Nexora **não é assinado digitalmente**, o Windows pode exibir
    o aviso do SmartScreen. Clique em **Mais informações → Executar assim mesmo**.
 3. Conclua o assistente. A instalação é **por usuário** (não pede administrador) e cria

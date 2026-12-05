@@ -1,4 +1,4 @@
-// Nexora 5.1.0 - frontend do shell (Rust + Tauri 2).
+// Nexora 5.2.0 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -60,6 +60,8 @@ async function init() {
   await listen("active-account", (e) => { state.active = e.payload; renderAccounts(); });
   await listen("mute-changed", (e) => { const m = $("#mute"); if (m) m.textContent = e.payload ? "🔇" : "🔊"; });
   await listen("open-settings", openSettings);
+  // clique no toast do Windows: fecha diálogos para o webview da conversa aparecer
+  await listen("notification-clicked", () => { closeSettings(); closeAccountModal(); });
   await listen("settings-changed", (e) => { state.settings = e.payload; applyAppearance(e.payload); });
   await listen("theme-changed", () => applyAppearance(state.settings));
   await listen("avatar-updated", () => setAvatarStatus("Foto do perfil atualizada.", false));

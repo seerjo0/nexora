@@ -110,7 +110,7 @@ Windows implementation is independent and distributed under the same GPL-3.0 lic
 ### Installer (recommended)
 
 1. Open the **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** page.
-2. Download **`Nexora_5.1.0_x64-setup.exe`** (NSIS, per-user install).
+2. Download **`Nexora_5.2.0_x64-setup.exe`** (NSIS, per-user install).
 3. Run it. The binary is **not code-signed**, so SmartScreen may show “Windows protected
    your PC”. Click **More info → Run anyway**.
 4. Launch Nexora from the Start Menu shortcut.
@@ -119,7 +119,7 @@ MSI installers (`pt-BR` and `en-US`) and a portable ZIP may also be published as
 assets.
 
 > [!TIP]
-> Silent install: `Nexora_5.1.0_x64-setup.exe /S /D=C:\Path\Nexora`
+> Silent install: `Nexora_5.2.0_x64-setup.exe /S /D=C:\Path\Nexora`
 
 ### First run
 
