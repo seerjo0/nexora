@@ -52,7 +52,7 @@ jobs:
           echo "Release alvo: $tag"
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # No evento de release, compila a tag publicada. No dispatch, compila
           # o branch/commit escolhido na interface (normalmente `main`).
