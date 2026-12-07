@@ -38,7 +38,7 @@ Atualizar por cima preserva contas, fotos, configurações e sessões.
 ## Notas
 
 - Cliente **não oficial** do WhatsApp Web; use por sua conta e risco.
-- Limite de **8 contas**; WebView2 isolado por conta.
+- Limite de **16 contas**; WebView2 isolado por conta.
 - Instalador sem assinatura digital — avisos do SmartScreen são esperados.
 - Limitações conhecidas: ...
 

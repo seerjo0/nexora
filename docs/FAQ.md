@@ -27,7 +27,7 @@ telemetria. Se o projeto for útil, contribua com código, documentação ou rel
 
 ## Quantas contas posso usar?
 
-Até **8 contas simultâneas**, somando WhatsApp e Telegram, todas na mesma janela. Cada uma
+Até **16 contas simultâneas**, somando WhatsApp e Telegram, todas na mesma janela. Cada uma
 tem um perfil WebView2 separado (cookies, sessão, cache e storage independentes).
 
 ## Preciso instalar o WhatsApp Desktop ou o Telegram Desktop?

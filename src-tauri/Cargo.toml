@@ -1,6 +1,6 @@
 [package]
 name = "nexora"
-version = "5.2.0"
+version = "5.2.1"
 description = "Nexora - hub multichat modular para Windows e Linux (WhatsApp + Telegram), fork do ZapZap, reescrito em Rust + Tauri 2"
 authors = ["Nexora contributors"]
 edition = "2021"
@@ -34,6 +34,7 @@ tauri-plugin-window-state = "2"
 tauri-plugin-shell = "2"
 tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
+tauri-plugin-dialog = "2"
 
 # Notificações nativas + clique: Windows (WinRT/AUMID) e Linux (zbus, sem libdbus).
 notify-rust = "4"
@@ -51,7 +52,7 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [profile.release]
-# Nexora 5.2.0 - performance máxima (Rust + Tauri 2)
+# Nexora 5.2.1 - performance máxima (Rust + Tauri 2)
 opt-level = 3
 lto = "thin"
 codegen-units = 1

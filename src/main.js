@@ -1,4 +1,4 @@
-// Nexora 5.2.0 - frontend do shell (Rust + Tauri 2).
+// Nexora 5.2.1 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -69,7 +69,11 @@ async function init() {
     setAvatarStatus("Não encontrei a foto do perfil do WhatsApp. Abra a conta, aguarde carregar e tente novamente. Para o Telegram, envie uma imagem do computador.", true);
     renderAccountSettings();
   });
-  await listen("update-available", (e) => { state.update = e.payload; renderUpdateState(); });
+  await listen("update-available", (e) => {
+    state.update = e.payload;
+    renderUpdateState();
+    openUpdateModal();
+  });
   await listen("update-progress", (e) => onUpdateProgress(e.payload));
 
   try { await syncSettingsForm(); } catch (e) { console.error("syncSettingsForm", e); }
@@ -320,8 +324,8 @@ async function setWebviewsVisible(visible) {
   try { await invoke("set_webviews_visible", { visible }); } catch (e) { console.error("set_webviews_visible", e); }
 }
 function anyModalOpen() {
-  const s = $("#settings"); const a = $("#account-modal");
-  return (s && !s.hidden) || (a && !a.hidden);
+  const s = $("#settings"); const a = $("#account-modal"); const u = $("#update-modal");
+  return (s && !s.hidden) || (a && !a.hidden) || (u && !u.hidden);
 }
 function openSettings() { $("#settings").hidden = false; setWebviewsVisible(false); syncSettingsForm(); renderAccountSettings(); renderUpdateState(); }
 function closeSettings() { $("#settings").hidden = true; if (!anyModalOpen()) setWebviewsVisible(true); }
@@ -395,6 +399,40 @@ function renderUpdateState() {
   }
 }
 
+function openUpdateModal() {
+  const info = state.update;
+  const modal = $("#update-modal");
+  if (!modal || !info || !info.available) return;
+
+  if ($("#update-modal-version")) $("#update-modal-version").textContent = "v" + info.version;
+  if ($("#update-modal-date")) {
+    $("#update-modal-date").textContent = info.date ? "Publicada em " + info.date : "";
+  }
+  if ($("#update-modal-notes")) {
+    $("#update-modal-notes").textContent = info.notes || "Consulte a página de releases para as notas desta versão.";
+  }
+  if ($("#update-modal-status")) {
+    $("#update-modal-status").textContent = "Baixe agora para instalar e reiniciar o Nexora. Se preferir, clique em “Depois”.";
+  }
+  if ($("#update-modal-progress")) {
+    $("#update-modal-progress").hidden = true;
+    $("#update-modal-progress").value = 0;
+  }
+  if ($("#update-modal-download")) {
+    $("#update-modal-download").disabled = false;
+    $("#update-modal-download").textContent = "Baixar agora";
+  }
+
+  modal.hidden = false;
+  setWebviewsVisible(false);
+}
+
+function closeUpdateModal() {
+  const modal = $("#update-modal");
+  if (modal) modal.hidden = true;
+  if (!anyModalOpen()) setWebviewsVisible(true);
+}
+
 async function checkForUpdates() {
   const btn = $("#check-update");
   if (btn) btn.disabled = true;
@@ -417,32 +455,40 @@ async function checkForUpdates() {
 }
 
 async function installUpdate() {
-  const btn = $("#install-update");
-  const prog = $("#update-progress");
-  if (btn) { btn.disabled = true; btn.textContent = "Baixando…"; }
-  if (prog) { prog.hidden = false; prog.value = 0; }
-  setUpdateStatus("Baixando e instalando a atualização. O Nexora vai reiniciar.");
+  const settingsBtn = $("#install-update");
+  const modalBtn = $("#update-modal-download");
+  const bars = [$("#update-progress"), $("#update-modal-progress")].filter(Boolean);
+  if (settingsBtn) { settingsBtn.disabled = true; settingsBtn.textContent = "Baixando…"; }
+  if (modalBtn) { modalBtn.disabled = true; modalBtn.textContent = "Baixando…"; }
+  bars.forEach((p) => { p.hidden = false; p.value = 0; });
+  const message = "Baixando e instalando a atualização. O Nexora vai reiniciar.";
+  setUpdateStatus(message);
+  if ($("#update-modal-status")) $("#update-modal-status").textContent = message;
   try {
     await invoke("install_update");
   } catch (e) {
-    setUpdateStatus("Falha ao instalar: " + (e?.message || e), true);
-    if (btn) { btn.disabled = false; btn.textContent = "Baixar e instalar"; }
-    if (prog) prog.hidden = true;
+    const fail = "Falha ao instalar: " + (e?.message || e);
+    setUpdateStatus(fail, true);
+    if ($("#update-modal-status")) $("#update-modal-status").textContent = fail;
+    if (settingsBtn) { settingsBtn.disabled = false; settingsBtn.textContent = "Baixar e instalar"; }
+    if (modalBtn) { modalBtn.disabled = false; modalBtn.textContent = "Baixar agora"; }
+    bars.forEach((p) => { p.hidden = true; });
   }
 }
 
 function onUpdateProgress(p) {
-  const prog = $("#update-progress");
-  if (!prog) return;
-  prog.hidden = false;
+  const bars = [$("#update-progress"), $("#update-modal-progress")].filter(Boolean);
+  if (!bars.length) return;
   const total = p && p.total ? p.total : 0;
   if (total > 0) {
-    prog.max = 100;
-    prog.value = Math.min(100, Math.round((p.downloaded / total) * 100));
-    setUpdateStatus("Baixando atualização… " + prog.value + "%");
+    const pct = Math.min(100, Math.round((p.downloaded / total) * 100));
+    bars.forEach((prog) => { prog.hidden = false; prog.max = 100; prog.value = pct; });
+    setUpdateStatus("Baixando atualização… " + pct + "%");
+    if ($("#update-modal-status")) $("#update-modal-status").textContent = "Baixando atualização… " + pct + "%";
   } else {
-    prog.removeAttribute("value");
+    bars.forEach((prog) => { prog.hidden = false; prog.removeAttribute("value"); });
     setUpdateStatus("Baixando atualização…");
+    if ($("#update-modal-status")) $("#update-modal-status").textContent = "Baixando atualização…";
   }
 }
 
@@ -476,7 +522,10 @@ function wire() {
 
   // fechar modais clicando no fundo / Esc (restaura os webviews)
   document.querySelectorAll(".modal").forEach((m) => m.addEventListener("click", (e) => {
-    if (e.target === m) { if (m.id === "settings") closeSettings(); else closeAccountModal(); }
+    if (e.target !== m) return;
+    if (m.id === "settings") closeSettings();
+    else if (m.id === "update-modal") closeUpdateModal();
+    else closeAccountModal();
   }));
   window.addEventListener("keydown", onKey);
 
@@ -551,7 +600,30 @@ function wire() {
   }
 
   // downloads
-  $("#set-downloads-path").onchange = (e) => setSetting("downloads_path", e.target.value);
+  $("#set-downloads-path").onchange = (e) => setSetting("downloads_path", e.target.value.trim());
+  const pickDownloads = $("#pick-downloads-path");
+  if (pickDownloads) {
+    pickDownloads.onclick = async () => {
+      const current = $("#set-downloads-path").value.trim();
+      try {
+        const dir = await invoke("plugin:dialog|open", {
+          options: {
+            directory: true,
+            multiple: false,
+            title: "Selecionar pasta de downloads",
+            defaultPath: current || undefined,
+          },
+        });
+        if (typeof dir === "string" && dir) {
+          $("#set-downloads-path").value = dir;
+          await setSetting("downloads_path", dir);
+        }
+      } catch (e) {
+        console.error("selecionar pasta de downloads", e);
+        alert("Não foi possível abrir o seletor de pastas: " + (e?.message || e));
+      }
+    };
+  }
   bindCheck("#set-downloads-ask", (v) => setSetting("downloads_ask", v));
   bindCheck("#set-downloads-open", (v) => setSetting("downloads_open_folder", v));
 
@@ -581,6 +653,8 @@ function wire() {
   // versão / atualizações
   if ($("#check-update")) $("#check-update").onclick = checkForUpdates;
   if ($("#install-update")) $("#install-update").onclick = installUpdate;
+  if ($("#update-modal-later")) $("#update-modal-later").onclick = closeUpdateModal;
+  if ($("#update-modal-download")) $("#update-modal-download").onclick = installUpdate;
   if ($("#open-release")) $("#open-release").onclick = () =>
     invoke("open_external_url", { target: "https://github.com/seerjo0/nexora/releases/latest" })
       .catch((e) => console.error("open_release", e));
@@ -589,7 +663,7 @@ function wire() {
 function bindCheck(sel, fn) { const el = $(sel); if (el) el.onchange = (e) => fn(e.target.checked); }
 
 function onKey(e) {
-  if (e.key === "Escape") { closeSettings(); closeAccountModal(); }
+  if (e.key === "Escape") { closeSettings(); closeAccountModal(); closeUpdateModal(); }
   if (e.ctrlKey && e.shiftKey && (e.key === "I" || e.key === "i" || e.code === "KeyI")) {
     e.preventDefault();
     if (state.settings && state.settings.devtools) {
@@ -605,7 +679,7 @@ function onKey(e) {
     if (e.key === ",") { e.preventDefault(); openSettings(); }
     if (e.key === "b" || e.key === "B") { e.preventDefault(); toggleSidebar(); }
     const num = parseInt(e.key, 10);
-    if (num >= 1 && num <= 8 && state.accounts[num - 1]) { e.preventDefault(); switchAccount(state.accounts[num - 1].id); }
+    if (num >= 1 && num <= 9 && state.accounts[num - 1]) { e.preventDefault(); switchAccount(state.accounts[num - 1].id); }
   }
   if (e.ctrlKey && (e.key === "PgUp" || e.key === "PgDn")) {
     e.preventDefault();

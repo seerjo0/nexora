@@ -191,7 +191,7 @@ serviços externos.
 Antes de abrir uma release, valide em uma instalação limpa (ou pasta temporária):
 
 - [ ] App abre, cria a conta “Pessoal” e mostra o QR code.
-- [ ] Login em duas contas; alternância por clique e `Ctrl+1..8`.
+- [ ] Login em duas contas; alternância por clique e `Ctrl+1..9`; criar até 16 contas e confirmar que a 17ª é recusada.
 - [ ] Criar uma conta de **Telegram** e alternar entre serviços.
 - [ ] Barra lateral colapsa/expande (`Ctrl+B`) e os webviews se reposicionam.
 - [ ] Notificação de teste aparece com o nome da conta.

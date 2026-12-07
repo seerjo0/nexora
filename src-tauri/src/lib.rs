@@ -66,10 +66,11 @@ pub const APP_ID: &str = "com.nexora.app";
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const WHATSAPP_URL: &str = "https://web.whatsapp.com/";
 pub const TELEGRAM_URL: &str = "https://web.telegram.org/a/";
-pub const MAX_ACCOUNTS: usize = 8;
+pub const MAX_ACCOUNTS: usize = 16;
 
-pub const ACCOUNT_COLORS: [&str; 8] = [
+pub const ACCOUNT_COLORS: [&str; 16] = [
     "#21c063", "#00a8f3", "#ff8c00", "#e01b24", "#9141ac", "#13c2c2", "#d63384", "#6c757d",
+    "#2f9e44", "#1971c2", "#e8590c", "#c92a2a", "#ae3ec9", "#0c8599", "#f06595", "#495057",
 ];
 
 // --------------------------------------------------------------- serviços
@@ -3558,6 +3559,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 // NÃO salvar/restaurar visibilidade: fechar para a bandeja deixa a janela

@@ -8,6 +8,28 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - Correções e melhorias em andamento.
 
+## [5.2.1] — 2026-12-07
+
+Notas de lançamento: [docs/releases/v5.2.1.md](docs/releases/v5.2.1.md).
+
+### Adicionado
+
+- **Aviso de atualização ao iniciar**: quando a verificação automática encontra uma versão
+  nova, o Nexora abre um modal com as notas e as ações **Baixar agora** e **Depois**. O
+  “Depois” vale apenas para a execução atual; o ponto no ícone de configurações continua
+  visível até a atualização ser instalada.
+- **Seletor nativo de pasta de downloads**: o botão **Selecionar caminho** em
+  **Configurações → Downloads** abre o seletor de pastas do sistema (Windows e Linux), grava o
+  caminho escolhido e passa a usá-lo nos próximos downloads.
+- **Limite de contas ampliado para 16**, com uma paleta de 16 cores distintas e atalhos
+  `Ctrl+1` … `Ctrl+9` (as contas 10–16 ficam no clique ou em `Ctrl+PgUp`/`Ctrl+PgDn`).
+
+### Alterado
+
+- **Ícone do aplicativo**: cantos mais arredondados, sem o brilho externo que fazia o ícone
+  parecer quadrado, e monograma **N** ampliado no centro. Todos os formatos do bundle
+  (ICO, ICNS, PNG, Store/Square, iOS e Android) foram regenerados a partir da nova fonte.
+
 ## [5.2.0] — 2026-12-05
 
 Notas de lançamento: [docs/releases/v5.2.0.md](docs/releases/v5.2.0.md).
@@ -198,6 +220,7 @@ Notas de lançamento: [docs/releases/v4.0.0.md](docs/releases/v4.0.0.md).
 
 ---
 
+[5.2.1]: https://github.com/seerjo0/Nexora/releases/tag/v5.2.1
 [5.2.0]: https://github.com/seerjo0/Nexora/releases/tag/v5.2.0
 [5.1.0]: https://github.com/seerjo0/Nexora/releases/tag/v5.1.0
 [5.0.0]: https://github.com/seerjo0/Nexora/releases/tag/v5.0.0

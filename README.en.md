@@ -64,7 +64,7 @@ protocols and NSIS/MSI (.exe/.msi) or .deb/.rpm installers. Version 5.0.0 took t
 | Language / UI | Python + PyQt6 + QtWebEngine | **Rust + Tauri 2 + WebView2/WebKitGTK** |
 | Target platform | Linux-first | **Windows 10/11 x64 and Linux x86_64** |
 | Services | WhatsApp | **WhatsApp + Telegram** |
-| Accounts | Multi-account | **Up to 8 accounts in one window**, isolated profiles |
+| Accounts | Multi-account | **Up to 16 accounts in one window**, isolated profiles |
 | Notifications | Qt | **Native toasts** (AUMID on Windows; zbus on Linux), account name as title |
 | Tray | Qt | **Native tray** with unread count, menu and close-to-tray |
 | Installer | Distro package / AppImage | **NSIS + MSI/WiX** and **.deb + .rpm** with in-place upgrades |
@@ -78,7 +78,7 @@ implementation is independent and distributed under the same GPL-3.0 license.
 
 - **WhatsApp Web and Telegram Web** in the same window, with a service selector when
   creating an account.
-- **Up to 8 accounts** in the **same Nexora window**, each with a dedicated webview
+- **Up to 16 accounts** in the **same Nexora window**, each with a dedicated webview
   `data_directory` + `profile_identifier` (WebView2 on Windows, WebKitGTK on Linux).
 - **Modular service registry in Rust**: URL, allowed hosts, window prefix, color and
   capabilities live in one place — easy to extend.
@@ -94,14 +94,15 @@ implementation is independent and distributed under the same GPL-3.0 license.
   window can minimize to tray instead of quitting.
 - **Collapsible sidebar** (`Ctrl+B`), unread badges, service indicators, light/dark/auto
   theme, accent color, font family/size and compact density.
-- **Drag-and-drop files** straight into a chat; configurable download folder, “Save as…” and
-  open-folder-after-download.
+- **Drag-and-drop files** straight into a chat; configurable download folder (native folder
+  picker), “Save as…” and open-folder-after-download.
 - **Single instance** with argument forwarding and **deep links** (`nexora://`,
   `whatsapp://`, `tg://`).
 - **Start with the system**, **start minimized**, and persisted window size/position.
-- **OTA updates on Windows** from GitHub releases: automatic check on startup, manual check,
-  and signed download/install in **Settings → Version**. On Linux, update by reinstalling the
-  latest `.deb`/`.rpm` — your data is preserved.
+- **OTA updates on Windows** from GitHub releases: automatic check on startup, a **popup with
+  “Download now” or “Later”**, manual check, and signed download/install in
+  **Settings → Version**. On Linux, update by reinstalling the latest `.deb`/`.rpm` — your data
+  is preserved.
 
 ## Installation
 
@@ -123,7 +124,7 @@ implementation is independent and distributed under the same GPL-3.0 license.
 ### Windows (recommended installer)
 
 1. Open the **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** page.
-2. Download **`Nexora_5.2.0_x64-setup.exe`** (NSIS, per-user install).
+2. Download **`Nexora_5.2.1_x64-setup.exe`** (NSIS, per-user install).
 3. Run it. The binary is **not code-signed**, so SmartScreen may show “Windows protected
    your PC”. Click **More info → Run anyway**.
 4. Launch Nexora from the Start Menu shortcut.
@@ -132,7 +133,7 @@ MSI installers (`pt-BR` and `en-US`) and a portable ZIP may also be published as
 assets.
 
 > [!TIP]
-> Silent install: `Nexora_5.2.0_x64-setup.exe /S /D=C:\Path\Nexora`
+> Silent install: `Nexora_5.2.1_x64-setup.exe /S /D=C:\Path\Nexora`
 
 ### Linux (.deb and .rpm)
 
@@ -142,14 +143,14 @@ Download the **x86_64** package from the
 **Debian, Ubuntu, Linux Mint and derivatives:**
 
 ```bash
-sudo apt install ./Nexora_5.2.0_amd64.deb
+sudo apt install ./Nexora_5.2.1_amd64.deb
 ```
 
 **Fedora, RHEL, openSUSE and derivatives:**
 
 ```bash
-sudo dnf install ./Nexora-5.2.0-1.x86_64.rpm
-# openSUSE: sudo zypper install ./Nexora-5.2.0-1.x86_64.rpm
+sudo dnf install ./Nexora-5.2.1-1.x86_64.rpm
+# openSUSE: sudo zypper install ./Nexora-5.2.1-1.x86_64.rpm
 ```
 
 Launch **Nexora** from the application menu or run `nexora`. If the window is blank on
@@ -201,7 +202,7 @@ Nexora uses **OTA updates** based on the official GitHub releases:
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl+1` … `Ctrl+8` | Switch to account 1–8 |
+| `Ctrl+1` … `Ctrl+9` | Switch to account 1–9 (10–16 by click or `Ctrl+PgUp`/`Ctrl+PgDn`) |
 | `Ctrl+PgUp` / `Ctrl+PgDn` | Previous / next account |
 | `Ctrl+N` | New account |
 | `Ctrl+,` | Settings |
@@ -271,7 +272,7 @@ on Linux); the executable is `src-tauri/target/release/nexora` (`nexora.exe` on 
   Windows-only (reinstall the `.deb`/`.rpm` to update).
 - **Unofficial** WhatsApp and Telegram clients; web changes may break features.
 - The app must be running (including in the tray) to receive notifications.
-- **8 accounts** maximum (across all services).
+- **16 accounts** maximum (across all services).
 - The installer is **unsigned**; SmartScreen warnings are expected.
 - Automatic profile-picture capture is WhatsApp-only and depends on the current page
   layout; for Telegram, upload an image instead.

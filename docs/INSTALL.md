@@ -1,6 +1,6 @@
 # Instalação, atualização e desinstalação
 
-Guia específico de instalação do **Nexora 5.2.0** no **Windows** e no **Linux**. Para o uso
+Guia específico de instalação do **Nexora 5.2.1** no **Windows** e no **Linux**. Para o uso
 do dia a dia, veja o [tutorial](TUTORIAL.md).
 
 ## Requisitos
@@ -23,12 +23,12 @@ Abra **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** e escolha
 
 | Asset | Quando usar |
 |---|---|
-| `Nexora_5.2.0_x64-setup.exe` | **Windows, recomendado.** Instalador NSIS, por usuário, com atalhos |
-| `Nexora_5.2.0_x64_pt-BR.msi` | Windows: implantação corporativa / GPO (interface em português) |
-| `Nexora_5.2.0_x64_en-US.msi` | Windows: implantação corporativa / GPO (interface em inglês) |
-| `Nexora_5.2.0_x64-portable.zip` | Windows: executar sem instalar (quando publicado) |
-| `Nexora_5.2.0_amd64.deb` | **Linux Debian/Ubuntu/Mint (x86_64).** Instalação via `apt` |
-| `Nexora-5.2.0-1.x86_64.rpm` | **Linux Fedora/RHEL/openSUSE (x86_64).** Instalação via `dnf`/`zypper` |
+| `Nexora_5.2.1_x64-setup.exe` | **Windows, recomendado.** Instalador NSIS, por usuário, com atalhos |
+| `Nexora_5.2.1_x64_pt-BR.msi` | Windows: implantação corporativa / GPO (interface em português) |
+| `Nexora_5.2.1_x64_en-US.msi` | Windows: implantação corporativa / GPO (interface em inglês) |
+| `Nexora_5.2.1_x64-portable.zip` | Windows: executar sem instalar (quando publicado) |
+| `Nexora_5.2.1_amd64.deb` | **Linux Debian/Ubuntu/Mint (x86_64).** Instalação via `apt` |
+| `Nexora-5.2.1-1.x86_64.rpm` | **Linux Fedora/RHEL/openSUSE (x86_64).** Instalação via `dnf`/`zypper` |
 | `SHA256SUMS.txt` | Conferir a integridade dos downloads do Windows |
 | `SHA256SUMS-linux.txt` | Conferir a integridade dos pacotes Linux |
 
@@ -41,7 +41,7 @@ Abra **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** e escolha
 No PowerShell, na pasta do arquivo:
 
 ```powershell
-Get-FileHash .\Nexora_5.2.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Nexora_5.2.1_x64-setup.exe -Algorithm SHA256
 ```
 
 Compare com a linha correspondente em `SHA256SUMS.txt`.
@@ -51,7 +51,7 @@ No Linux:
 ```bash
 sha256sum -c SHA256SUMS-linux.txt
 # ou, para um arquivo específico:
-sha256sum Nexora_5.2.0_amd64.deb
+sha256sum Nexora_5.2.1_amd64.deb
 ```
 
 ## Instalação no Linux (.deb e .rpm)
@@ -62,27 +62,27 @@ O app usa o **WebKitGTK 4.1** do sistema — não há runtime próprio para inst
 ### Debian, Ubuntu, Linux Mint e derivados
 
 ```bash
-sudo apt install ./Nexora_5.2.0_amd64.deb
+sudo apt install ./Nexora_5.2.1_amd64.deb
 ```
 
 O `apt` resolve as dependências (`libwebkit2gtk-4.1-0`, `libgtk-3-0` e
 `libayatana-appindicator3-1`). Se preferir o `dpkg`:
 
 ```bash
-sudo dpkg -i Nexora_5.2.0_amd64.deb
+sudo dpkg -i Nexora_5.2.1_amd64.deb
 sudo apt-get -f install
 ```
 
 ### Fedora, RHEL, openSUSE e derivados
 
 ```bash
-sudo dnf install ./Nexora-5.2.0-1.x86_64.rpm
+sudo dnf install ./Nexora-5.2.1-1.x86_64.rpm
 ```
 
 Em openSUSE:
 
 ```bash
-sudo zypper install ./Nexora-5.2.0-1.x86_64.rpm
+sudo zypper install ./Nexora-5.2.1-1.x86_64.rpm
 ```
 
 Dependências: `webkit2gtk4.1`, `gtk3` e `libayatana-appindicator-gtk3` (o nome pode variar
@@ -120,7 +120,7 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 nexora
 ## Instalação no Windows (NSIS, recomendada)
 
 1. Feche qualquer instância do Nexora (inclusive na bandeja: **Sair**).
-2. Execute `Nexora_5.2.0_x64-setup.exe`.
+2. Execute `Nexora_5.2.1_x64-setup.exe`.
 3. Se o **SmartScreen** aparecer:
    - clique em **Mais informações**;
    - clique em **Executar assim mesmo**.
@@ -142,7 +142,7 @@ O instalador:
 Para scripts ou implantação:
 
 ```bat
-Nexora_5.2.0_x64-setup.exe /S /D=C:\Apps\Nexora
+Nexora_5.2.1_x64-setup.exe /S /D=C:\Apps\Nexora
 ```
 
 Regras do NSIS:
@@ -155,7 +155,7 @@ Regras do NSIS:
 Exemplo em PowerShell:
 
 ```powershell
-Start-Process .\Nexora_5.2.0_x64-setup.exe `
+Start-Process .\Nexora_5.2.1_x64-setup.exe `
   -ArgumentList '/S','/D=C:\Apps\Nexora' -Wait
 ```
 
@@ -164,13 +164,13 @@ Start-Process .\Nexora_5.2.0_x64-setup.exe `
 Use os MSI para ambientes gerenciados:
 
 ```bat
-msiexec /i Nexora_5.2.0_x64_pt-BR.msi /qn
+msiexec /i Nexora_5.2.1_x64_pt-BR.msi /qn
 ```
 
 Dependendo da política do Windows, o MSI pode solicitar elevação. Para desinstalar:
 
 ```bat
-msiexec /x Nexora_5.2.0_x64_pt-BR.msi /qn
+msiexec /x Nexora_5.2.1_x64_pt-BR.msi /qn
 ```
 
 ## Versão portátil (Windows)
@@ -196,7 +196,7 @@ Para integração completa com o Windows, prefira o instalador.
 1. Abra o Nexora. A conta **Pessoal** (WhatsApp) é criada e o WhatsApp Web carrega.
 2. No celular: **WhatsApp → Dispositivos conectados → Conectar dispositivo**.
 3. Escaneie o QR code.
-4. Adicione outras contas com **＋** / `Ctrl+N` (até 8). Para Telegram, escolha **Telegram**
+4. Adicione outras contas com **＋** / `Ctrl+N` (até 16). Para Telegram, escolha **Telegram**
    no campo **Serviço** e faça login no Telegram Web.
 
 Detalhes em [TUTORIAL.md](TUTORIAL.md#2-primeiro-acesso).

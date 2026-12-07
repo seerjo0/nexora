@@ -99,9 +99,12 @@
             <!-- Downloads -->
             <section class="settings-panel" data-panel="downloads">
               <h2>Downloads</h2>
-              <label class="row">Pasta de downloads
-                <input type="text" id="set-downloads-path" placeholder="Pasta padrão do Windows" />
-              </label>
+              <div class="row downloads-path-row">
+                <span class="downloads-path-label">Pasta de downloads</span>
+                <input type="text" id="set-downloads-path" placeholder="Pasta padrão do sistema" />
+                <button id="pick-downloads-path" class="btn" type="button">Selecionar caminho</button>
+              </div>
+              <p class="note">Deixe o campo vazio para usar a pasta padrão do sistema. O botão abre o seletor de pastas do computador.</p>
               <label class="row"><input type="checkbox" id="set-downloads-ask" /> Perguntar onde salvar (Salvar como…)</label>
               <label class="row"><input type="checkbox" id="set-downloads-open" /> Abrir a pasta no Explorador após baixar</label>
             </section>
@@ -207,6 +210,22 @@
         <div class="modal-actions">
           <button id="cancel-account" class="btn">Cancelar</button>
           <button id="save-account" class="btn primary">Criar conta</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== Atualização encontrada ===================== -->
+    <div class="modal" id="update-modal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
+        <h2 id="update-modal-title">Atualização disponível</h2>
+        <p>Nexora <strong id="update-modal-version"></strong> já está disponível.</p>
+        <p class="note" id="update-modal-date"></p>
+        <pre class="update-notes" id="update-modal-notes"></pre>
+        <p id="update-modal-status" class="note" aria-live="polite">Baixe agora para instalar e reiniciar o Nexora. Se preferir, clique em “Depois”.</p>
+        <progress id="update-modal-progress" max="100" value="0" hidden></progress>
+        <div class="modal-actions">
+          <button id="update-modal-later" class="btn" type="button">Depois</button>
+          <button id="update-modal-download" class="btn primary" type="button">Baixar agora</button>
         </div>
       </div>
     </div>

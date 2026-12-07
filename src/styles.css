@@ -1,4 +1,4 @@
-/* Nexora 5.2.0 - UI "mais bonita" + customizável (Rust + Tauri 2). */
+/* Nexora 5.2.1 - UI "mais bonita" + customizável (Rust + Tauri 2). */
 :root {
   --accent: #21c063;
   --accent-text: #ffffff;
@@ -204,3 +204,10 @@ body {
   border: 1px solid var(--border); border-radius: 8px; padding: 8px; margin: 8px 0 12px;
 }
 #update-progress { width: 100%; margin-top: 10px; accent-color: var(--accent); }
+
+/* ---------------- downloads ---------------- */
+.downloads-path-row { align-items: center; }
+.downloads-path-label { flex: 0 0 auto; }
+#set-downloads-path { flex: 1 1 220px; min-width: 160px; }
+#update-modal-progress { width: 100%; margin-top: 10px; accent-color: var(--accent); }
+#update-modal .update-notes { max-height: 180px; margin-top: 10px; }

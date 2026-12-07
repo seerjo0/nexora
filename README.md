@@ -64,7 +64,7 @@ deu o próximo passo: **um único app para mais de um mensageiro**.
 | Linguagem / UI | Python + PyQt6 + QtWebEngine | **Rust + Tauri 2 + WebView2/WebKitGTK** |
 | Plataforma-alvo | Linux-first | **Windows 10/11 x64 e Linux x86_64** |
 | Serviços | WhatsApp | **WhatsApp + Telegram** |
-| Contas | Multi-conta | **Até 8 contas na mesma janela**, isolamento por perfil |
+| Contas | Multi-conta | **Até 16 contas na mesma janela**, isolamento por perfil |
 | Notificações | Qt | **Nativas** (AUMID no Windows; zbus no Linux), título = nome da conta |
 | Bandeja | Qt | **Bandeja nativa** com contador, menu e fechar-para-bandeja |
 | Instalador | Distro / AppImage | **NSIS + MSI/WiX** e **.deb + .rpm**, com atualização por cima |
@@ -79,7 +79,7 @@ mesma licença GPL-3.0.
 
 ### Vários serviços, uma janela
 - **WhatsApp Web e Telegram Web** lado a lado, com seletor de serviço ao criar a conta.
-- **Até 8 contas** simultâneas, **na mesma janela** do Nexora.
+- **Até 16 contas** simultâneas, **na mesma janela** do Nexora.
 - **Isolamento real por conta**: cada conta usa um `data_directory` + `profile_identifier`
   exclusivos do webview (WebView2 no Windows, WebKitGTK no Linux), com cookies, IndexedDB,
   cache e storage separados.
@@ -87,7 +87,7 @@ mesma licença GPL-3.0.
   cor e capacidades vêm de um registro de serviços — fácil de estender.
 - Conta “Pessoal” (WhatsApp) criada no primeiro acesso; criação de contas com serviço, nome e
   cor, renomeação e troca de cor em **Contas e perfis**.
-- Alternância por clique, `Ctrl+1..8` ou `Ctrl+PgUp/PgDn`; não-lidas por conta e total.
+- Alternância por clique, `Ctrl+1..9` ou `Ctrl+PgUp/PgDn`; não-lidas por conta e total.
 
 ### Interface
 - Barra lateral **colapsável** (56 px) com `Ctrl+B`; o webview ocupa o espaço liberado.
@@ -111,7 +111,8 @@ mesma licença GPL-3.0.
 - Links internos de cada serviço continuam dentro do app; os controles ficam em
   **Configurações → Avançado → Links e protocolos**.
 - **Arrastar-e-soltar arquivos** direto na conversa (HTML5 nativo).
-- Downloads com pasta configurável, “Salvar como…” e abrir pasta ao concluir.
+- Downloads com pasta configurável (seletor nativo de pastas), “Salvar como…” e abrir pasta
+  ao concluir.
 
 ### Sistema
 - **Notificações nativas** (Windows e Linux): título = nome da conta; corpo =
@@ -124,8 +125,9 @@ mesma licença GPL-3.0.
 - **Iniciar com o sistema** e **iniciar minimizado** (opcional).
 - Estado da janela (tamanho, posição e maximização) persistido entre execuções.
 - **Atualizações OTA no Windows** pelos releases do GitHub: verificação automática ao iniciar,
-  verificação manual e download/instalação assinada em **Configurações → Versão**. No Linux,
-  atualize reinstalando o `.deb`/`.rpm` mais recente — os dados são preservados.
+  **aviso em destaque com “Baixar agora” ou “Depois”**, verificação manual e download/instalação
+  assinada em **Configurações → Versão**. No Linux, atualize reinstalando o `.deb`/`.rpm` mais
+  recente — os dados são preservados.
 
 ## Instalação
 
@@ -147,18 +149,18 @@ mesma licença GPL-3.0.
 ### Windows (instalador recomendado)
 
 1. Abra a página de **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**.
-2. Baixe **`Nexora_5.2.0_x64-setup.exe`** (NSIS, instalação por usuário).
+2. Baixe **`Nexora_5.2.1_x64-setup.exe`** (NSIS, instalação por usuário).
 3. Execute o instalador. Como o binário **não é assinado digitalmente**, o SmartScreen pode
    exibir “O Windows protegeu o computador”. Clique em **Mais informações → Executar assim
    mesmo**.
 4. Abra o Nexora pelo atalho do Menu Iniciar.
 
-Também são publicados instaladores **MSI** (`Nexora_5.2.0_x64_pt-BR.msi` e `en-US`) e uma
+Também são publicados instaladores **MSI** (`Nexora_5.2.1_x64_pt-BR.msi` e `en-US`) e uma
 versão **portátil** em ZIP (quando disponível nos assets da release).
 
 > [!TIP]
 > Instalação silenciosa (implantação em massa):
-> `Nexora_5.2.0_x64-setup.exe /S /D=C:\Pasta\Nexora`
+> `Nexora_5.2.1_x64-setup.exe /S /D=C:\Pasta\Nexora`
 
 ### Linux (.deb e .rpm)
 
@@ -168,14 +170,14 @@ Baixe o pacote da arquitetura **x86_64** na página de
 **Debian, Ubuntu, Linux Mint e derivados:**
 
 ```bash
-sudo apt install ./Nexora_5.2.0_amd64.deb
+sudo apt install ./Nexora_5.2.1_amd64.deb
 ```
 
 **Fedora, RHEL, openSUSE e derivados:**
 
 ```bash
-sudo dnf install ./Nexora-5.2.0-1.x86_64.rpm
-# openSUSE: sudo zypper install ./Nexora-5.2.0-1.x86_64.rpm
+sudo dnf install ./Nexora-5.2.1-1.x86_64.rpm
+# openSUSE: sudo zypper install ./Nexora-5.2.1-1.x86_64.rpm
 ```
 
 Abra o **Nexora** pelo menu de aplicativos ou execute `nexora` no terminal. Se a janela ficar
@@ -214,8 +216,9 @@ está no **[tutorial](docs/TUTORIAL.md)**.
 
 O Nexora tem **atualização OTA** baseada nos releases oficiais do GitHub:
 
-- ao iniciar, o app verifica **uma vez** se há uma versão nova e mostra um ponto no ícone de
-  configurações quando ela existe;
+- ao iniciar, o app verifica **uma vez** se há uma versão nova, mostra um ponto no ícone de
+  configurações e abre um aviso com as notas, **Baixar agora** e **Depois** (o “Depois” só vale
+  para a execução atual);
 - em **Configurações → Versão** você vê a versão atual, pode **verificar manualmente**, ler as
   notas e **baixar e instalar** com barra de progresso;
 - as atualizações são **assinadas digitalmente** e o app recusa pacotes sem assinatura válida;
@@ -229,7 +232,7 @@ O Nexora tem **atualização OTA** baseada nos releases oficiais do GitHub:
 
 | Atalho | Ação |
 |---|---|
-| `Ctrl+1` … `Ctrl+8` | Ir para a conta 1–8 |
+| `Ctrl+1` … `Ctrl+9` | Ir para a conta 1–9 (10–16 por clique ou `Ctrl+PgUp`/`Ctrl+PgDn`) |
 | `Ctrl+PgUp` / `Ctrl+PgDn` | Conta anterior / próxima |
 | `Ctrl+N` | Nova conta |
 | `Ctrl+,` | Configurações |
@@ -304,7 +307,7 @@ Instruções detalhadas, solução de erros de compilação e como regenerar o �
 - Clientes **não oficiais** de WhatsApp e Telegram; mudanças nas versões web podem quebrar
   recursos.
 - O app precisa estar aberto (inclusive na bandeja) para receber e notificar mensagens.
-- Limite de **8 contas** (somando todos os serviços).
+- Limite de **16 contas** (somando todos os serviços).
 - O instalador **não é assinado**; o SmartScreen exibirá aviso até que haja assinatura de código.
 - A captura automática de foto está disponível apenas para WhatsApp e depende do layout
   atual da página; no Telegram, envie uma imagem do computador.

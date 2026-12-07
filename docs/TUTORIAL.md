@@ -1,6 +1,6 @@
 # Tutorial do Nexora
 
-Guia completo de uso do **Nexora 5.2.0** no Windows e no Linux. Se você só quer instalar e
+Guia completo de uso do **Nexora 5.2.1** no Windows e no Linux. Se você só quer instalar e
 começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 > [!NOTE]
@@ -33,7 +33,7 @@ começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 1. Baixe o instalador mais recente em
    **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
-   `Nexora_5.2.0_x64-setup.exe`.
+   `Nexora_5.2.1_x64-setup.exe`.
 2. Execute o arquivo. Como o Nexora **não é assinado digitalmente**, o Windows pode exibir
    o aviso do SmartScreen. Clique em **Mais informações → Executar assim mesmo**.
 3. Conclua o assistente. A instalação é **por usuário** (não pede administrador) e cria
@@ -48,13 +48,13 @@ começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 1. Baixe o pacote da sua distro em
    **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
-   `Nexora_5.2.0_amd64.deb` (Debian/Ubuntu/Mint) ou `Nexora-5.2.0-1.x86_64.rpm`
+   `Nexora_5.2.1_amd64.deb` (Debian/Ubuntu/Mint) ou `Nexora-5.2.1-1.x86_64.rpm`
    (Fedora/RHEL/openSUSE).
 2. Instale:
 
    ```bash
-   sudo apt install ./Nexora_5.2.0_amd64.deb
-   # ou: sudo dnf install ./Nexora-5.2.0-1.x86_64.rpm
+   sudo apt install ./Nexora_5.2.1_amd64.deb
+   # ou: sudo dnf install ./Nexora-5.2.1-1.x86_64.rpm
    ```
 
 3. Abra **Nexora** pelo menu de aplicativos ou execute `nexora`.
@@ -98,13 +98,13 @@ direto no WhatsApp, sem QR code.
 - Clique em **Criar conta** e conclua o login do serviço escolhido (QR code no WhatsApp,
   número/QR code no Telegram).
 
-O limite é de **8 contas**, somando todos os serviços. A barra lateral mostra um pequeno
+O limite é de **16 contas**, somando todos os serviços. A barra lateral mostra um pequeno
 indicador com a cor do serviço de cada conta (verde para WhatsApp, azul para Telegram).
 
 ### Alternar entre contas
 
 - Clique no avatar/nome da conta na barra lateral.
-- Ou use **`Ctrl+1`** … **`Ctrl+8`**.
+- Ou use **`Ctrl+1`** … **`Ctrl+9`** (as contas 10–16 ficam no clique ou em `Ctrl+PgUp`/`Ctrl+PgDn`).
 - Ou **`Ctrl+PgUp`** / **`Ctrl+PgDn`** para anterior/próxima.
 
 A conta ativa fica destacada com a cor de destaque. Cada conta mantém sua própria sessão,
@@ -142,7 +142,7 @@ do serviço ocupa o espaço liberado. A preferência é salva.
 
 | Atalho | Ação |
 |---|---|
-| `Ctrl+1` … `Ctrl+8` | Ir para a conta 1–8 |
+| `Ctrl+1` … `Ctrl+9` | Ir para a conta 1–9 |
 | `Ctrl+PgUp` / `Ctrl+PgDn` | Conta anterior / próxima |
 | `Ctrl+N` | Nova conta |
 | `Ctrl+,` | Abrir configurações |
