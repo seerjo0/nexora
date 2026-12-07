@@ -23,7 +23,7 @@ serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
 anyhow = "1"
 url = "2"
-base64 = "0.22"
+base64 = "0.23"
 
 # Plugins Tauri 2
 tauri-plugin-notification = "2"
