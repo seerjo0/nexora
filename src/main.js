@@ -1,4 +1,4 @@
-// Nexora 6.0.0 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.0.1 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,

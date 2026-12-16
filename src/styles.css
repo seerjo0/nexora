@@ -1,4 +1,4 @@
-/* Nexora 6.0.0 - UI "mais bonita" + customizável (Rust + Tauri 2). */
+/* Nexora 6.0.1 - UI "mais bonita" + customizável (Rust + Tauri 2). */
 :root {
   --accent: #21c063;
   --accent-text: #ffffff;
@@ -232,6 +232,31 @@ body {
   padding: 24px;
 }
 #drop-zone[hidden] { display: none !important; }
+
+/* ---------------- personalização: layout em colunas ===================== */
+[data-panel="personalizacao"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+[data-panel="personalizacao"] .group {
+  flex: 1 1 260px;
+  min-width: 240px;
+  max-width: 420px;
+}
+[data-panel="personalizacao"] .group > .row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+[data-panel="personalizacao"] .group .row > * {
+  width: 100%;
+  max-width: 100%;
+}
+[data-panel="personalizacao"] select#set-theme-preset {
+  width: 100%;
+  max-width: 420px;
+}
 
 /* ===================== Mods (lista) ===================== */
 .mods-list { display: flex; flex-direction: column; gap: 8px; }
