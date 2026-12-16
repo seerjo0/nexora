@@ -1,4 +1,4 @@
-/* Nexora 6.0.1 - UI "mais bonita" + customizável (Rust + Tauri 2). */
+/* Nexora 6.0.2 - UI "mais bonita" + customizável (Rust + Tauri 2). */
 :root {
   --accent: #21c063;
   --accent-text: #ffffff;
@@ -234,7 +234,7 @@ body {
 #drop-zone[hidden] { display: none !important; }
 
 /* ---------------- personalização: layout em colunas ===================== */
-[data-panel="personalizacao"] {
+[data-panel="personalizacao"].active {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;

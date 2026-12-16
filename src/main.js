@@ -1,4 +1,4 @@
-// Nexora 6.0.1 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.0.2 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -75,38 +75,461 @@ const MODS = [
     name: "Visual: modo foco na conversa",
     desc: "Escurece as barras laterais para focar na conversa aberta.",
     type: "css",
-    css: `[data-theme-preset=""] .main, [data-theme-preset=""] .two { filter: none; } .main, .two { opacity: 0.55 !important; } .main .focused, .two .focused, .main .focused *, .two .focused * { opacity: 1 !important; filter: none !important; }`,
+    css: `.main, .two { opacity: 0.55 !important; } .main .focused, .two .focused, .main .focused *, .two .focused * { opacity: 1 !important; filter: none !important; }`,
+  },
+  {
+    id: "recovery-msg",
+    name: "Recuperação: mensagens apagadas",
+    desc: "Tenta restaurar mensagens apagadas pelo remetente (tipo WA WEB PLUS). Funciona se a mensagem ainda estiver no DOM/cache da página.",
+    type: "js",
+    js: `(function(){
+      const KEY = '__nexora_deleted_msgs__';
+      const store = JSON.parse(localStorage.getItem(KEY) || '{}');
+      const save = () => localStorage.setItem(KEY, JSON.stringify(store));
+      const seen = new Set(Object.keys(store));
+      const scan = () => document.querySelectorAll('div').forEach(el=>{
+        const t = (el.textContent||'').trim();
+        if(t && t.length>3 && t.length<200 && !seen.has(t)){
+          const id = el.id || el.getAttribute('data-id') || Math.random().toString(36).slice(2);
+          if(!seen.has(id)){
+            store[id] = { text: t, time: Date.now(), service: (location.hostname.includes('whatsapp')?'whatsapp':'telegram') };
+            seen.add(id);
+          }
+        }
+      });
+      scan();
+      new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
+      window.__nexoraDeletedMsgs = store;
+    })()`,
   },
 ];
 
-function modsFromSettings(s) {
-  try { return JSON.parse(s.active_mods || "[]"); } catch { return []; }
+// ------------------------------------------------------------------- temas
+// CSS dos temas pré-definidos que afeta TANTO o app Nexora quanto as páginas
+// do WhatsApp Web / Telegram Web (injetado via global_css nos webviews).
+const THEME_CSS = {
+  zelda: {
+    app: `
+      :root {
+        --accent: #7cb342 !important;
+        --accent-text: #ffffff !important;
+        --bg: #f1f8e9 !important;
+        --surface: #ffffff !important;
+        --surface-2: #e8f5e9 !important;
+        --text: #1b5e20 !important;
+        --muted: #558b2f !important;
+        --border: #a5d6a7 !important;
+        --radius: 12px !important;
+        color-scheme: light !important;
+      }
+      [data-theme="dark"] {
+        --bg: #1b5e20 !important;
+        --surface: #2e7d32 !important;
+        --surface-2: #388e3c !important;
+        --text: #e8f5e9 !important;
+        --muted: #a5d6a7 !important;
+        --border: #4caf50 !important;
+        color-scheme: dark !important;
+      }
+    `,
+    service: `
+      /* WhatsApp Web - Zelda */
+      [data-testid="cell-frame-header"], header, #side header {
+        background: #7cb342 !important;
+        color: #fff !important;
+      }
+      [data-testid="cell-frame-title"], [data-testid="cell-frame-subtitle"] {
+        color: #fff !important;
+      }
+      .message-in, .message-out {
+        background: #e8f5e9 !important;
+        color: #1b5e20 !important;
+      }
+      .message-in .selectable-text, .message-out .selectable-text {
+        color: #1b5e20 !important;
+      }
+      #side, [data-testid="sidebar"] {
+        background: #f1f8e9 !important;
+      }
+      /* Telegram Web - Zelda */
+      .tgmes_header, .tgmes_col_header {
+        background: #7cb342 !important;
+        color: #fff !important;
+      }
+      .bubble, .message {
+        background: #e8f5e9 !important;
+        color: #1b5e20 !important;
+      }
+      .tgmes_col_members, .tgmes_dialog {
+        background: #f1f8e9 !important;
+      }
+    `,
+  },
+  cyberpunk: {
+    app: `
+      :root {
+        --accent: #ff00ff !important;
+        --accent-text: #000000 !important;
+        --bg: #0b0b0f !important;
+        --surface: #14141a !important;
+        --surface-2: #1e1e28 !important;
+        --text: #e0e0ff !important;
+        --muted: #9a8cf0 !important;
+        --border: #3a2a5a !important;
+        --radius: 6px !important;
+        color-scheme: dark !important;
+      }
+    `,
+    service: `
+      /* WhatsApp Web - Cyberpunk */
+      [data-testid="cell-frame-header"], header, #side header {
+        background: #0b0b0f !important;
+        color: #e0e0ff !important;
+        border-bottom: 1px solid #ff00ff !important;
+      }
+      .message-in, .message-out {
+        background: #1e1e28 !important;
+        color: #e0e0ff !important;
+        border: 1px solid #3a2a5a !important;
+      }
+      #side, [data-testid="sidebar"] {
+        background: #0b0b0f !important;
+      }
+      /* Telegram Web - Cyberpunk */
+      .tgmes_header, .tgmes_col_header {
+        background: #0b0b0f !important;
+        color: #e0e0ff !important;
+      }
+      .bubble, .message {
+        background: #1e1e28 !important;
+        color: #e0e0ff !important;
+      }
+      .tgmes_col_members, .tgmes_dialog {
+        background: #0b0b0f !important;
+      }
+    `,
+  },
+  princesas: {
+    app: `
+      :root {
+        --accent: #f06292 !important;
+        --accent-text: #ffffff !important;
+        --bg: #fce4ec !important;
+        --surface: #ffffff !important;
+        --surface-2: #f8bbd0 !important;
+        --text: #880e4f !important;
+        --muted: #c2185b !important;
+        --border: #f48fb1 !important;
+        --radius: 14px !important;
+        color-scheme: light !important;
+      }
+    `,
+    service: `
+      /* WhatsApp Web - Princesas */
+      [data-testid="cell-frame-header"], header, #side header {
+        background: #f06292 !important;
+        color: #fff !important;
+      }
+      .message-in, .message-out {
+        background: #f8bbd0 !important;
+        color: #880e4f !important;
+      }
+      #side, [data-testid="sidebar"] {
+        background: #fce4ec !important;
+      }
+      /* Telegram Web - Princesas */
+      .tgmes_header, .tgmes_col_header {
+        background: #f06292 !important;
+        color: #fff !important;
+      }
+      .bubble, .message {
+        background: #f8bbd0 !important;
+        color: #880e4f !important;
+      }
+      .tgmes_col_members, .tgmes_dialog {
+        background: #fce4ec !important;
+      }
+    `,
+  },
+  madeira: {
+    app: `
+      :root {
+        --accent: #8d6e63 !important;
+        --accent-text: #ffffff !important;
+        --bg: #efebe9 !important;
+        --surface: #ffffff !important;
+        --surface-2: #d7ccc8 !important;
+        --text: #3e2723 !important;
+        --muted: #5d4037 !important;
+        --border: #bcaaa4 !important;
+        --radius: 10px !important;
+        color-scheme: light !important;
+      }
+    `,
+    service: `
+      /* WhatsApp Web - Amadeirado */
+      [data-testid="cell-frame-header"], header, #side header {
+        background: #8d6e63 !important;
+        color: #fff !important;
+      }
+      .message-in, .message-out {
+        background: #d7ccc8 !important;
+        color: #3e2723 !important;
+      }
+      #side, [data-testid="sidebar"] {
+        background: #efebe9 !important;
+      }
+      /* Telegram Web - Amadeirado */
+      .tgmes_header, .tgmes_col_header {
+        background: #8d6e63 !important;
+        color: #fff !important;
+      }
+      .bubble, .message {
+        background: #d7ccc8 !important;
+        color: #3e2723 !important;
+      }
+      .tgmes_col_members, .tgmes_dialog {
+        background: #efebe9 !important;
+      }
+    `,
+  },
+  dark: {
+    app: `
+      :root {
+        --accent: #bb86fc !important;
+        --accent-text: #000000 !important;
+        --bg: #121212 !important;
+        --surface: #1e1e1e !important;
+        --surface-2: #2a2a2a !important;
+        --text: #e0e0e0 !important;
+        --muted: #9e9e9e !important;
+        --border: #333333 !important;
+        --radius: 10px !important;
+        color-scheme: dark !important;
+      }
+    `,
+    service: `
+      /* WhatsApp Web - Dark */
+      [data-testid="cell-frame-header"], header, #side header {
+        background: #121212 !important;
+        color: #e0e0e0 !important;
+      }
+      .message-in, .message-out {
+        background: #2a2a2a !important;
+        color: #e0e0e0 !important;
+      }
+      #side, [data-testid="sidebar"] {
+        background: #121212 !important;
+      }
+      /* Telegram Web - Dark */
+      .tgmes_header, .tgmes_col_header {
+        background: #121212 !important;
+        color: #e0e0e0 !important;
+      }
+      .bubble, .message {
+        background: #2a2a2a !important;
+        color: #e0e0e0 !important;
+      }
+      .tgmes_col_members, .tgmes_dialog {
+        background: #121212 !important;
+      }
+    `,
+  },
+  amoled: {
+    app: `
+      :root {
+        --accent: #00ff41 !important;
+        --accent-text: #000000 !important;
+        --bg: #000000 !important;
+        --surface: #000000 !important;
+        --surface-2: #111111 !important;
+        --text: #ffffff !important;
+        --muted: #888888 !important;
+        --border: #222222 !important;
+        --radius: 8px !important;
+        color-scheme: dark !important;
+      }
+    `,
+    service: `
+      /* WhatsApp Web - Amoled */
+      [data-testid="cell-frame-header"], header, #side header {
+        background: #000000 !important;
+        color: #ffffff !important;
+      }
+      .message-in, .message-out {
+        background: #111111 !important;
+        color: #ffffff !important;
+      }
+      #side, [data-testid="sidebar"] {
+        background: #000000 !important;
+      }
+      /* Telegram Web - Amoled */
+      .tgmes_header, .tgmes_col_header {
+        background: #000000 !important;
+        color: #ffffff !important;
+      }
+      .bubble, .message {
+        background: #111111 !important;
+        color: #ffffff !important;
+      }
+      .tgmes_col_members, .tgmes_dialog {
+        background: #000000 !important;
+      }
+    `,
+  },
+  'alto-contraste': {
+    app: `
+      :root {
+        --accent: #ffeb3b !important;
+        --accent-text: #000000 !important;
+        --bg: #000000 !important;
+        --surface: #000000 !important;
+        --surface-2: #1a1a1a !important;
+        --text: #ffffff !important;
+        --muted: #ffffff !important;
+        --border: #ffffff !important;
+        --radius: 2px !important;
+        color-scheme: dark !important;
+      }
+      * { border-color: #fff !important; }
+      .btn { border: 2px solid #fff !important; background: #000 !important; color: #fff !important; }
+      .btn.primary { background: #ffeb3b !important; color: #000 !important; border: 2px solid #ffeb3b !important; }
+      .settings-tab.active { background: #ffeb3b !important; color: #000 !important; }
+      .account.active { background: #ffeb3b !important; color: #000 !important; border-color: #fff !important; }
+      .service-chip { background: #fff !important; color: #000 !important; }
+      .badge { background: #fff !important; color: #000 !important; border: 1px solid #000 !important; }
+    `,
+    service: `
+      /* WhatsApp Web - Alto Contraste */
+      [data-testid="cell-frame-header"], header, #side header {
+        background: #000 !important;
+        color: #fff !important;
+        border: 2px solid #fff !important;
+      }
+      .message-in, .message-out {
+        background: #000 !important;
+        color: #fff !important;
+        border: 2px solid #fff !important;
+      }
+      #side, [data-testid="sidebar"] {
+        background: #000 !important;
+        border-right: 2px solid #fff !important;
+      }
+      /* Telegram Web - Alto Contraste */
+      .tgmes_header, .tgmes_col_header {
+        background: #000 !important;
+        color: #fff !important;
+        border: 2px solid #fff !important;
+      }
+      .bubble, .message {
+        background: #000 !important;
+        color: #fff !important;
+        border: 2px solid #fff !important;
+      }
+      .tgmes_col_members, .tgmes_dialog {
+        background: #000 !important;
+        border-right: 2px solid #fff !important;
+      }
+    `,
+  },
+  ragnarok: {
+    app: `
+      :root {
+        --accent: #42a5f5 !important;
+        --accent-text: #ffffff !important;
+        --bg: #e3f2fd !important;
+        --surface: #ffffff !important;
+        --surface-2: #bbdefb !important;
+        --text: #0d47a1 !important;
+        --muted: #1565c0 !important;
+        --border: #90caf9 !important;
+        --radius: 10px !important;
+        color-scheme: light !important;
+      }
+    `,
+    service: `
+      /* WhatsApp Web - Ragnarok */
+      [data-testid="cell-frame-header"], header, #side header {
+        background: #42a5f5 !important;
+        color: #fff !important;
+      }
+      .message-in, .message-out {
+        background: #bbdefb !important;
+        color: #0d47a1 !important;
+      }
+      #side, [data-testid="sidebar"] {
+        background: #e3f2fd !important;
+      }
+      /* Telegram Web - Ragnarok */
+      .tgmes_header, .tgmes_col_header {
+        background: #42a5f5 !important;
+        color: #fff !important;
+      }
+      .bubble, .message {
+        background: #bbdefb !important;
+        color: #0d47a1 !important;
+      }
+      .tgmes_col_members, .tgmes_dialog {
+        background: #e3f2fd !important;
+      }
+    `,
+  },
+};
+
+// Variáveis CSS dos temas para aplicar diretamente no elemento raiz do app (efeito imediato).
+const THEME_VARS = {
+  zelda: {
+    "--accent": "#7cb342", "--accent-text": "#ffffff", "--bg": "#f1f8e9", "--surface": "#ffffff",
+    "--surface-2": "#e8f5e9", "--text": "#1b5e20", "--muted": "#558b2f", "--border": "#a5d6a7",
+    "--radius": "12px", "color-scheme": "light",
+  },
+  cyberpunk: {
+    "--accent": "#ff00ff", "--accent-text": "#000000", "--bg": "#0b0b0f", "--surface": "#14141a",
+    "--surface-2": "#1e1e28", "--text": "#e0e0ff", "--muted": "#9a8cf0", "--border": "#3a2a5a",
+    "--radius": "6px", "color-scheme": "dark",
+  },
+  princesas: {
+    "--accent": "#f06292", "--accent-text": "#ffffff", "--bg": "#fce4ec", "--surface": "#ffffff",
+    "--surface-2": "#f8bbd0", "--text": "#880e4f", "--muted": "#c2185b", "--border": "#f48fb1",
+    "--radius": "14px", "color-scheme": "light",
+  },
+  madeira: {
+    "--accent": "#8d6e63", "--accent-text": "#ffffff", "--bg": "#efebe9", "--surface": "#ffffff",
+    "--surface-2": "#d7ccc8", "--text": "#3e2723", "--muted": "#5d4037", "--border": "#bcaaa4",
+    "--radius": "10px", "color-scheme": "light",
+  },
+  dark: {
+    "--accent": "#bb86fc", "--accent-text": "#000000", "--bg": "#121212", "--surface": "#1e1e1e",
+    "--surface-2": "#2a2a2a", "--text": "#e0e0e0", "--muted": "#9e9e9e", "--border": "#333333",
+    "--radius": "10px", "color-scheme": "dark",
+  },
+  amoled: {
+    "--accent": "#00ff41", "--accent-text": "#000000", "--bg": "#000000", "--surface": "#000000",
+    "--surface-2": "#111111", "--text": "#ffffff", "--muted": "#888888", "--border": "#222222",
+    "--radius": "8px", "color-scheme": "dark",
+  },
+  "alto-contraste": {
+    "--accent": "#ffeb3b", "--accent-text": "#000000", "--bg": "#000000", "--surface": "#000000",
+    "--surface-2": "#1a1a1a", "--text": "#ffffff", "--muted": "#ffffff", "--border": "#ffffff",
+    "--radius": "2px", "color-scheme": "dark",
+  },
+  ragnarok: {
+    "--accent": "#42a5f5", "--accent-text": "#ffffff", "--bg": "#e3f2fd", "--surface": "#ffffff",
+    "--surface-2": "#bbdefb", "--text": "#0d47a1", "--muted": "#1565c0", "--border": "#90caf9",
+    "--radius": "10px", "color-scheme": "light",
+  },
+};
+
+function getThemeCss(preset) {
+  if (!preset || !THEME_CSS[preset]) return { app: '', service: '' };
+  return THEME_CSS[preset];
 }
 
-// Remove blocos de mod anteriores (marcados com /* mod: Nome */) de um texto de asset.
-function stripModBlocks(text, modNames) {
-  let out = text || "";
-  for (const m of MODS) {
-    const mark = `/* mod: ${m.name} */`;
-    const idx = out.indexOf(mark);
-    if (idx < 0) continue;
-    // remove do mark até o próximo mark ou fim do bloco (duas quebras de linha)
-    const nextMarks = MODS.map(mm => `/* mod: ${mm.name} */`).filter(x => x !== mark);
-    let end = out.length;
-    for (const nm of nextMarks) {
-      const j = out.indexOf(nm, idx + mark.length);
-      if (j >= 0 && j < end) end = j;
-    }
-    // também corta se houver duas quebras de linha após o bloco (fim do bloco de css/js do mod)
-    const dbl = out.indexOf("\n\n", idx + mark.length);
-    if (dbl >= 0 && dbl < end) end = dbl;
-    out = out.slice(0, idx) + out.slice(end);
-  }
-  return out.replace(/\n{3,}/g, "\n\n").trim();
-}
-
-function buildModsAssets(activeIds) {
+function buildModsAssets(activeIds, themePreset) {
   const cssParts = [], jsParts = [];
+  // CSS do tema para os serviços (WhatsApp/Telegram)
+  const theme = getThemeCss(themePreset);
+  if (theme.service) cssParts.push(`/* tema: ${presetName(themePreset)} */\n${theme.service}`);
   for (const m of MODS) {
     if (!activeIds.includes(m.id)) continue;
     if (m.css) cssParts.push(`/* mod: ${m.name} */\n${m.css}`);
@@ -115,24 +538,78 @@ function buildModsAssets(activeIds) {
   return { css: cssParts.join("\n\n"), js: jsParts.join("\n\n") };
 }
 
+function presetName(id) {
+  const names = {
+    zelda: "The Legend of Zelda",
+    cyberpunk: "Cyberpunk 2077",
+    princesas: "Princesas",
+    madeira: "Amadeirado",
+    dark: "Dark",
+    amoled: "Amoled",
+    "alto-contraste": "Alto Contraste",
+    ragnarok: "Ragnarok Online",
+  };
+  return names[id] || id;
+}
+
+function modsFromSettings(s) {
+  try { return JSON.parse(s.active_mods || "[]"); } catch { return []; }
+}
+
+// Remove blocos anteriores (mods e temas) de um texto de asset, para não acumular ao trocar de tema/mod.
+function stripAssetBlocks(text, keepTheme) {
+  let out = text || "";
+  const allMarks = [];
+  for (const m of MODS) {
+    allMarks.push(`/* mod: ${m.name} */`);
+  }
+  if (!keepTheme) {
+    for (const id of Object.keys(THEME_CSS)) {
+      allMarks.push(`/* tema: ${presetName(id)} */`);
+    }
+  }
+  const marksFound = allMarks.filter((mark) => out.includes(mark));
+  for (const mark of marksFound) {
+    const idx = out.indexOf(mark);
+    if (idx < 0) continue;
+    let end = out.length;
+    const nextMarks = allMarks.filter((x) => x !== mark);
+    for (const nm of nextMarks) {
+      const j = out.indexOf(nm, idx + mark.length);
+      if (j >= 0 && j < end) end = j;
+    }
+    const dbl = out.indexOf("\n\n", idx + mark.length);
+    if (dbl >= 0 && dbl < end) end = dbl;
+    out = out.slice(0, idx) + out.slice(end);
+  }
+  return out.replace(/\n{3,}/g, "\n\n").trim();
+}
+
 function applyMods(activeIds) {
   const s = state.settings || {};
   const curCss = s.global_css || "";
   const curJs = s.global_js || "";
-  const modNames = MODS.map(m => m.name);
-  const baseCss = stripModBlocks(curCss, modNames);
-  const baseJs = stripModBlocks(curJs, modNames);
-  const add = buildModsAssets(activeIds);
+  const themePreset = s.theme_preset || "";
+  // Remove blocos de tema antigo (keepTheme=true para manter o tema atual nos serviços)
+  const baseCss = stripAssetBlocks(curCss, true);
+  const baseJs = stripAssetBlocks(curJs, true);
+  const add = buildModsAssets(activeIds, themePreset);
   const nextCss = [baseCss, add.css].filter(Boolean).join("\n\n");
   const nextJs = [baseJs, add.js].filter(Boolean).join("\n\n");
+  // CSS do tema para o app (variáveis com !important) vai no custom_css_app
+  const themeAppCss = getThemeCss(themePreset).app;
+  const curAppCss = s.custom_css_app || "";
+  const baseAppCss = stripAssetBlocks(curAppCss, false); // remove tema antigo do app também
+  const nextAppCss = [baseAppCss, themeAppCss].filter(Boolean).join("\n\n");
   const p = Promise.all([
     setSetting("active_mods", JSON.stringify(activeIds)),
     setSetting("global_css", nextCss),
     setSetting("global_js", nextJs),
+    setSetting("custom_css_app", nextAppCss),
   ]);
   p.then(() => {
     const el = $("#mods-status");
-    if (el) { el.hidden = false; el.textContent = "Mods aplicados. Eles valem nas próximas janelas de conta abertas."; setTimeout(()=>{el.hidden=true;}, 2500); }
+    if (el) { el.hidden = false; el.textContent = "Tema e mods aplicados. Eles valem nas próximas janelas de conta abertas."; setTimeout(()=>{el.hidden=true;}, 2500); }
   }).catch((e) => console.error("apply mods", e));
 }
 
@@ -465,11 +942,14 @@ function applyAppearance(s) {
   const root = document.documentElement;
   root.dataset.theme = s.theme || "auto";
   root.dataset.compact = String(!!s.compact);
-  // Tema pré-definido: quando ativo, o CSS controla as cores (incluindo --accent).
-  // Sem preset, usamos a cor de destaque personalizada.
   const preset = s.theme_preset || "";
   root.dataset.themePreset = preset;
-  if (!preset) {
+  // Tema pré-definido: aplica variáveis CSS diretamente no raiz (efeito imediato no app).
+  if (preset) {
+    const vars = THEME_VARS[preset] || {};
+    Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
+    // desativa cor de destaque personalizada (o tema controla)
+  } else {
     root.style.setProperty("--accent", s.accent_color || "#21c063");
   }
   root.style.setProperty("--font-size", (s.font_size || 9) * 1.45 + "px");
@@ -870,16 +1350,24 @@ function wire() {
   $("#reset-accent").onclick = () => accent("#21c063");
   const themePreset = $("#set-theme-preset");
   if (themePreset) {
-    themePreset.onchange = (e) => setSetting("theme_preset", e.target.value);
+    themePreset.onchange = async (e) => {
+      await setSetting("theme_preset", e.target.value);
+      const s = state.settings || {};
+      const active = modsFromSettings(s);
+      applyMods(active);
+    };
   }
   bindCheck("#set-compact", (v) => setSetting("compact", v));
   bindCheck("#set-sidebar-collapsed", (v) => { applyCollapsed(v); setSetting("sidebar_collapsed", v); invoke("set_sidebar_collapsed", { collapsed: v }).catch(()=>{}); });
   $("#set-font-family").onchange = (e) => setSetting("font_family", e.target.value);
   $("#set-font-size").onchange = (e) => setSetting("font_size", parseInt(e.target.value || "9", 10));
-  $("#apply-custom").onclick = () => {
-    setSetting("custom_css_app", $("#set-custom-css-app").value);
-    setSetting("global_css", $("#set-global-css").value);
-    setSetting("global_js", $("#set-global-js").value);
+  $("#apply-custom").onclick = async () => {
+    await setSetting("custom_css_app", $("#set-custom-css-app").value);
+    await setSetting("global_css", $("#set-global-css").value);
+    await setSetting("global_js", $("#set-global-js").value);
+    const s = state.settings || {};
+    const active = modsFromSettings(s);
+    applyMods(active);
   };
 
   // avançado
