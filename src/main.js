@@ -1,4 +1,4 @@
-// Nexora 5.2.2 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.0.0 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -11,6 +11,157 @@ const SERVICES = {
   telegram: { name: "Telegram", short: "TG", color: "#229ED9" },
 };
 const serviceOf = (acc) => SERVICES[acc && acc.service] || SERVICES.whatsapp;
+
+// ------------------------------------------------------------------- mods
+// Mods tipo WawPlus: injeções de CSS/JS nos webviews dos serviços.
+// Cada mod contribui com CSS e/ou JS que é concatenado em `global_css` / `global_js`
+// e injetado pelo backend Rust em cada janela de conta (lib.rs apply_account_customizations).
+const MODS = [
+  {
+    id: "priv-acesso",
+    name: "Privacidade: ocultar 'online'",
+    desc: "Esconde o status 'online' do contato no cabeçalho da conversa.",
+    type: "js",
+    js: `(function(){
+      const hide = () => document.querySelectorAll('span,div').forEach(el=>{
+        const t=(el.textContent||'').trim();
+        if(t==='online'||t==='Online') el.style.display='none';
+      });
+      hide(); new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});
+    })()`,
+  },
+  {
+    id: "priv-digitando",
+    name: "Privacidade: ocultar 'digitando...'",
+    desc: "Esconde o indicador de digitação do contato.",
+    type: "js",
+    js: `(function(){
+      const hide = () => document.querySelectorAll('span,div').forEach(el=>{
+        const t=(el.textContent||'').trim();
+        if(/digitando|escrevendo|typing|recording|gravando/i.test(t)) el.style.display='none';
+      });
+      hide(); new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});
+    })()`,
+  },
+  {
+    id: "priv-leitura",
+    name: "Privacidade: ocultar confirmações de leitura",
+    desc: "Esconde os checks/confirmações de mensagem lida (apenas visual no Nexora).",
+    type: "css",
+    css: `span[data-icon="msg-check"], div[data-icon="msg-check"], .x126k92a, .x1qjc9v5 { display:none !important; }`,
+  },
+  {
+    id: "priv-visto",
+    name: "Privacidade: ocultar 'visto por último'",
+    desc: "Esconde a informação de 'visto por último' do perfil/contato.",
+    type: "js",
+    js: `(function(){
+      const hide = () => document.querySelectorAll('span,div').forEach(el=>{
+        const t=(el.textContent||'').trim();
+        if(/visto por últ|última vez|last seen|online hoje/i.test(t)) el.style.display='none';
+      });
+      hide(); new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});
+    })()`,
+  },
+  {
+    id: "visual-encaminhado",
+    name: "Visual: ocultar selo 'encaminhado'",
+    desc: "Esconde a marca 'Encaminhada' nas mensagens.",
+    type: "css",
+    css: `span[data-icon="msg-forwarded"], div[data-icon="msg-forwarded"] { display:none !important; }`,
+  },
+  {
+    id: "visual-foco",
+    name: "Visual: modo foco na conversa",
+    desc: "Escurece as barras laterais para focar na conversa aberta.",
+    type: "css",
+    css: `[data-theme-preset=""] .main, [data-theme-preset=""] .two { filter: none; } .main, .two { opacity: 0.55 !important; } .main .focused, .two .focused, .main .focused *, .two .focused * { opacity: 1 !important; filter: none !important; }`,
+  },
+];
+
+function modsFromSettings(s) {
+  try { return JSON.parse(s.active_mods || "[]"); } catch { return []; }
+}
+
+// Remove blocos de mod anteriores (marcados com /* mod: Nome */) de um texto de asset.
+function stripModBlocks(text, modNames) {
+  let out = text || "";
+  for (const m of MODS) {
+    const mark = `/* mod: ${m.name} */`;
+    const idx = out.indexOf(mark);
+    if (idx < 0) continue;
+    // remove do mark até o próximo mark ou fim do bloco (duas quebras de linha)
+    const nextMarks = MODS.map(mm => `/* mod: ${mm.name} */`).filter(x => x !== mark);
+    let end = out.length;
+    for (const nm of nextMarks) {
+      const j = out.indexOf(nm, idx + mark.length);
+      if (j >= 0 && j < end) end = j;
+    }
+    // também corta se houver duas quebras de linha após o bloco (fim do bloco de css/js do mod)
+    const dbl = out.indexOf("\n\n", idx + mark.length);
+    if (dbl >= 0 && dbl < end) end = dbl;
+    out = out.slice(0, idx) + out.slice(end);
+  }
+  return out.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function buildModsAssets(activeIds) {
+  const cssParts = [], jsParts = [];
+  for (const m of MODS) {
+    if (!activeIds.includes(m.id)) continue;
+    if (m.css) cssParts.push(`/* mod: ${m.name} */\n${m.css}`);
+    if (m.js) jsParts.push(`/* mod: ${m.name} */\n${m.js}`);
+  }
+  return { css: cssParts.join("\n\n"), js: jsParts.join("\n\n") };
+}
+
+function applyMods(activeIds) {
+  const s = state.settings || {};
+  const curCss = s.global_css || "";
+  const curJs = s.global_js || "";
+  const modNames = MODS.map(m => m.name);
+  const baseCss = stripModBlocks(curCss, modNames);
+  const baseJs = stripModBlocks(curJs, modNames);
+  const add = buildModsAssets(activeIds);
+  const nextCss = [baseCss, add.css].filter(Boolean).join("\n\n");
+  const nextJs = [baseJs, add.js].filter(Boolean).join("\n\n");
+  const p = Promise.all([
+    setSetting("active_mods", JSON.stringify(activeIds)),
+    setSetting("global_css", nextCss),
+    setSetting("global_js", nextJs),
+  ]);
+  p.then(() => {
+    const el = $("#mods-status");
+    if (el) { el.hidden = false; el.textContent = "Mods aplicados. Eles valem nas próximas janelas de conta abertas."; setTimeout(()=>{el.hidden=true;}, 2500); }
+  }).catch((e) => console.error("apply mods", e));
+}
+
+function renderMods() {
+  const list = $("#mods-list");
+  if (!list) return;
+  const s = state.settings || {};
+  const active = modsFromSettings(s);
+  list.innerHTML = "";
+  for (const m of MODS) {
+    const on = active.includes(m.id);
+    const item = document.createElement("div");
+    item.className = "mod-item";
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = on;
+    cb.onchange = () => {
+      const next = active.filter((id) => id !== m.id);
+      if (cb.checked) next.push(m.id);
+      applyMods(next);
+    };
+    const info = document.createElement("div"); info.className = "mod-info";
+    const name = document.createElement("div"); name.className = "mod-name"; name.textContent = m.name;
+    const desc = document.createElement("div"); desc.className = "mod-desc"; desc.textContent = m.desc;
+    info.append(name, desc);
+    const chip = document.createElement("span"); chip.className = "mod-chip"; chip.textContent = m.type.toUpperCase();
+    item.append(cb, info, chip);
+    list.append(item);
+  }
+}
 
 function tauri() {
   const t = window.__TAURI__;
@@ -314,7 +465,13 @@ function applyAppearance(s) {
   const root = document.documentElement;
   root.dataset.theme = s.theme || "auto";
   root.dataset.compact = String(!!s.compact);
-  root.style.setProperty("--accent", s.accent_color || "#21c063");
+  // Tema pré-definido: quando ativo, o CSS controla as cores (incluindo --accent).
+  // Sem preset, usamos a cor de destaque personalizada.
+  const preset = s.theme_preset || "";
+  root.dataset.themePreset = preset;
+  if (!preset) {
+    root.style.setProperty("--accent", s.accent_color || "#21c063");
+  }
   root.style.setProperty("--font-size", (s.font_size || 9) * 1.45 + "px");
   root.style.setProperty("--font", (s.font_family ? `"${s.font_family}", ` : "") + `"Segoe UI", system-ui, sans-serif`);
   // CSS extra da nossa UI (ex-QSS), aplicado por último:
@@ -354,9 +511,12 @@ async function syncSettingsForm() {
   text("#set-downloads-path", s.downloads_path);
   set("#set-downloads-ask", s.downloads_ask);
   set("#set-downloads-open", s.downloads_open_folder);
+  const presetSelect = $("#set-theme-preset");
+  if (presetSelect) presetSelect.value = s.theme_preset || "";
   const accent = s.accent_color || "#21c063";
   $("#set-accent").value = accent; $("#set-accent-hex").value = accent;
   set("#set-compact", s.compact);
+  renderMods();
   set("#set-sidebar-collapsed", s.sidebar_collapsed);
   applyCollapsed(!!s.sidebar_collapsed);
   text("#set-font-family", s.font_family);
@@ -708,6 +868,10 @@ function wire() {
   $("#set-accent").oninput = (e) => accent(e.target.value);
   $("#set-accent-hex").onchange = (e) => accent(e.target.value);
   $("#reset-accent").onclick = () => accent("#21c063");
+  const themePreset = $("#set-theme-preset");
+  if (themePreset) {
+    themePreset.onchange = (e) => setSetting("theme_preset", e.target.value);
+  }
   bindCheck("#set-compact", (v) => setSetting("compact", v));
   bindCheck("#set-sidebar-collapsed", (v) => { applyCollapsed(v); setSetting("sidebar_collapsed", v); invoke("set_sidebar_collapsed", { collapsed: v }).catch(()=>{}); });
   $("#set-font-family").onchange = (e) => setSetting("font_family", e.target.value);

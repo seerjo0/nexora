@@ -1,4 +1,4 @@
-/* Nexora 5.2.2 - UI "mais bonita" + customizável (Rust + Tauri 2). */
+/* Nexora 6.0.0 - UI "mais bonita" + customizável (Rust + Tauri 2). */
 :root {
   --accent: #21c063;
   --accent-text: #ffffff;
@@ -232,3 +232,187 @@ body {
   padding: 24px;
 }
 #drop-zone[hidden] { display: none !important; }
+
+/* ===================== Mods (lista) ===================== */
+.mods-list { display: flex; flex-direction: column; gap: 8px; }
+.mod-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2);
+}
+.mod-item input[type="checkbox"] { flex: 0 0 auto; }
+.mod-info { flex: 1; min-width: 0; }
+.mod-name { font-weight: 600; color: var(--text); }
+.mod-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.mod-chip { flex: 0 0 auto; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--border); color: var(--muted); white-space: nowrap; }
+
+/* ===================== Temas pré-definidos (Personalização) =====================
+   Cada tema define variáveis CSS sob [data-theme-preset="id"]. Quando um preset está
+   ativo, o JS não sobrescreve --accent; deixamos o CSS do preset controlar as cores.
+   Cores contidas, nada exagerado. ===================== */
+
+/* ---------- The Legend of Zelda ---------- */
+[data-theme-preset="zelda"] {
+  --accent: #7cb342;
+  --accent-text: #ffffff;
+  --bg: #f1f8e9;
+  --surface: #ffffff;
+  --surface-2: #e8f5e9;
+  --text: #1b5e20;
+  --muted: #558b2f;
+  --border: #a5d6a7;
+  --radius: 12px;
+}
+[data-theme-preset="zelda"] .btn.primary { background: #7cb342; border-color: transparent; }
+[data-theme-preset="zelda"] .settings-tab.active { background: #7cb342; }
+[data-theme-preset="zelda"] .account.active { background: color-mix(in srgb, #7cb342 14%, transparent); border-color: #7cb342; }
+[data-theme-preset="zelda"] .service-chip { background: #7cb342; }
+[data-theme-preset="zelda"] .update-dot { background: linear-gradient(135deg, #7cb342, #fdd835); }
+[data-theme-preset="zelda"] .version-card { background: linear-gradient(135deg, rgba(124,179,66,.10), rgba(253,216,53,.10)); }
+[data-theme-preset="zelda"] .badge { background: #7cb342; }
+
+/* ---------- Cyberpunk 2077 ---------- */
+[data-theme-preset="cyberpunk"] {
+  --accent: #ff00ff;
+  --accent-text: #000000;
+  --bg: #0b0b0f;
+  --surface: #14141a;
+  --surface-2: #1e1e28;
+  --text: #e0e0ff;
+  --muted: #9a8cf0;
+  --border: #3a2a5a;
+  --radius: 6px;
+}
+[data-theme-preset="cyberpunk"] .btn.primary { background: #ff00ff; color: #000; border-color: transparent; }
+[data-theme-preset="cyberpunk"] .settings-tab.active { background: #ff00ff; color: #000; }
+[data-theme-preset="cyberpunk"] .account.active { background: color-mix(in srgb, #ff00ff 14%, transparent); border-color: #ff00ff; }
+[data-theme-preset="cyberpunk"] .service-chip { background: #ff00ff; color: #000; }
+[data-theme-preset="cyberpunk"] .update-dot { background: linear-gradient(135deg, #ff00ff, #00f0ff); box-shadow: 0 0 8px rgba(255,0,255,.7); }
+[data-theme-preset="cyberpunk"] .version-card { background: linear-gradient(135deg, rgba(255,0,255,.10), rgba(0,240,255,.08)); }
+[data-theme-preset="cyberpunk"] .badge { background: #00f0ff; color: #000; }
+
+/* ---------- Princesas ---------- */
+[data-theme-preset="princesas"] {
+  --accent: #f06292;
+  --accent-text: #ffffff;
+  --bg: #fce4ec;
+  --surface: #ffffff;
+  --surface-2: #f8bbd0;
+  --text: #880e4f;
+  --muted: #c2185b;
+  --border: #f48fb1;
+  --radius: 14px;
+}
+[data-theme-preset="princesas"] .btn.primary { background: #f06292; border-color: transparent; }
+[data-theme-preset="princesas"] .settings-tab.active { background: #f06292; }
+[data-theme-preset="princesas"] .account.active { background: color-mix(in srgb, #f06292 14%, transparent); border-color: #f06292; }
+[data-theme-preset="princesas"] .service-chip { background: #f06292; }
+[data-theme-preset="princesas"] .update-dot { background: linear-gradient(135deg, #f06292, #ce93d8); }
+[data-theme-preset="princesas"] .version-card { background: linear-gradient(135deg, rgba(240,98,146,.10), rgba(206,147,216,.10)); }
+[data-theme-preset="princesas"] .badge { background: #f06292; }
+
+/* ---------- Amadeirado ---------- */
+[data-theme-preset="madeira"] {
+  --accent: #8d6e63;
+  --accent-text: #ffffff;
+  --bg: #efebe9;
+  --surface: #ffffff;
+  --surface-2: #d7ccc8;
+  --text: #3e2723;
+  --muted: #5d4037;
+  --border: #bcaaa4;
+  --radius: 10px;
+}
+[data-theme-preset="madeira"] .btn.primary { background: #8d6e63; border-color: transparent; }
+[data-theme-preset="madeira"] .settings-tab.active { background: #8d6e63; }
+[data-theme-preset="madeira"] .account.active { background: color-mix(in srgb, #8d6e63 14%, transparent); border-color: #8d6e63; }
+[data-theme-preset="madeira"] .service-chip { background: #8d6e63; }
+[data-theme-preset="madeira"] .update-dot { background: linear-gradient(135deg, #8d6e63, #5d4037); }
+[data-theme-preset="madeira"] .version-card { background: linear-gradient(135deg, rgba(141,110,99,.10), rgba(93,64,55,.08)); }
+[data-theme-preset="madeira"] .badge { background: #5d4037; }
+
+/* ---------- Dark ---------- */
+[data-theme-preset="dark"] {
+  --accent: #bb86fc;
+  --accent-text: #000000;
+  --bg: #121212;
+  --surface: #1e1e1e;
+  --surface-2: #2a2a2a;
+  --text: #e0e0e0;
+  --muted: #9e9e9e;
+  --border: #333333;
+  --radius: 10px;
+  color-scheme: dark;
+}
+[data-theme-preset="dark"] .btn.primary { background: #bb86fc; color: #000; border-color: transparent; }
+[data-theme-preset="dark"] .settings-tab.active { background: #bb86fc; color: #000; }
+[data-theme-preset="dark"] .account.active { background: color-mix(in srgb, #bb86fc 14%, transparent); border-color: #bb86fc; }
+[data-theme-preset="dark"] .service-chip { background: #bb86fc; color: #000; }
+[data-theme-preset="dark"] .update-dot { background: linear-gradient(135deg, #bb86fc, #03dac6); }
+[data-theme-preset="dark"] .version-card { background: linear-gradient(135deg, rgba(187,134,252,.10), rgba(3,218,198,.08)); }
+[data-theme-preset="dark"] .badge { background: #bb86fc; color: #000; }
+
+/* ---------- Amoled ---------- */
+[data-theme-preset="amoled"] {
+  --accent: #00ff41;
+  --accent-text: #000000;
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #111111;
+  --text: #ffffff;
+  --muted: #888888;
+  --border: #222222;
+  --radius: 8px;
+  color-scheme: dark;
+}
+[data-theme-preset="amoled"] .btn.primary { background: #00ff41; color: #000; border-color: transparent; }
+[data-theme-preset="amoled"] .settings-tab.active { background: #00ff41; color: #000; }
+[data-theme-preset="amoled"] .account.active { background: color-mix(in srgb, #00ff41 14%, transparent); border-color: #00ff41; }
+[data-theme-preset="amoled"] .service-chip { background: #00ff41; color: #000; }
+[data-theme-preset="amoled"] .update-dot { background: linear-gradient(135deg, #00ff41, #00ffff); box-shadow: 0 0 10px rgba(0,255,65,.6); }
+[data-theme-preset="amoled"] .version-card { background: linear-gradient(135deg, rgba(0,255,65,.10), rgba(0,255,255,.08)); }
+[data-theme-preset="amoled"] .badge { background: #00ff41; color: #000; }
+
+/* ---------- Alto Contraste ---------- */
+[data-theme-preset="alto-contraste"] {
+  --accent: #ffeb3b;
+  --accent-text: #000000;
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #1a1a1a;
+  --text: #ffffff;
+  --muted: #ffffff;
+  --border: #ffffff;
+  --radius: 2px;
+  color-scheme: dark;
+}
+[data-theme-preset="alto-contraste"] * { border-color: #fff !important; }
+[data-theme-preset="alto-contraste"] .btn { border: 2px solid #fff; background: #000; color: #fff; }
+[data-theme-preset="alto-contraste"] .btn.primary { background: #ffeb3b; color: #000; border: 2px solid #ffeb3b; }
+[data-theme-preset="alto-contraste"] .settings-tab.active { background: #ffeb3b; color: #000; }
+[data-theme-preset="alto-contraste"] .account.active { background: #ffeb3b; color: #000; border-color: #fff; }
+[data-theme-preset="alto-contraste"] .service-chip { background: #fff; color: #000; }
+[data-theme-preset="alto-contraste"] .update-dot { background: #ffeb3b; box-shadow: 0 0 0 2px #fff; }
+[data-theme-preset="alto-contraste"] .version-card { background: #111; border: 2px solid #fff; }
+[data-theme-preset="alto-contraste"] .badge { background: #fff; color: #000; border: 1px solid #000; }
+[data-theme-preset="alto-contraste"] .sidebar { border-right: 2px solid #fff; }
+[data-theme-preset="alto-contraste"] .content-header { border-bottom: 2px solid #fff; }
+
+/* ---------- Ragnarok Online ---------- */
+[data-theme-preset="ragnarok"] {
+  --accent: #42a5f5;
+  --accent-text: #ffffff;
+  --bg: #e3f2fd;
+  --surface: #ffffff;
+  --surface-2: #bbdefb;
+  --text: #0d47a1;
+  --muted: #1565c0;
+  --border: #90caf9;
+  --radius: 10px;
+}
+[data-theme-preset="ragnarok"] .btn.primary { background: #42a5f5; border-color: transparent; }
+[data-theme-preset="ragnarok"] .settings-tab.active { background: #42a5f5; }
+[data-theme-preset="ragnarok"] .account.active { background: color-mix(in srgb, #42a5f5 14%, transparent); border-color: #42a5f5; }
+[data-theme-preset="ragnarok"] .service-chip { background: #42a5f5; }
+[data-theme-preset="ragnarok"] .update-dot { background: linear-gradient(135deg, #42a5f5, #ffd54f); }
+[data-theme-preset="ragnarok"] .version-card { background: linear-gradient(135deg, rgba(66,165,245,.10), rgba(255,213,79,.10)); }
+[data-theme-preset="ragnarok"] .badge { background: #1565c0; }
