@@ -138,10 +138,10 @@ impl Service {
         }
     }
 
-    /// Foto do próprio perfil capturada do DOM. O WhatsApp tem um shim dedicado;
-    /// no Telegram o usuário envia uma imagem (o layout do TWeb muda com frequência).
+    /// Foto do próprio perfil capturada do DOM. O WhatsApp e o Telegram têm shims
+    /// dedicados; o layout de cada serviço é lido pelo próprio JS injetado.
     pub fn supports_avatar_capture(self) -> bool {
-        matches!(self, Service::Whatsapp)
+        matches!(self, Service::Whatsapp | Service::Telegram)
     }
 
     /// Domínios que devem continuar DENTRO do webview da conta (navegação,
@@ -671,9 +671,18 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
         if target.starts_with("http://") || target.starts_with("https://") {
             if !service.is_allowed_url(&target) {
                 let app = app_for_popup.clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = open_external(&app, &target).await;
-                });
+                #[cfg(target_os = "linux")]
+                {
+                    // No Linux, não abrir navegador sozinho por popups dos serviços.
+                    log_line(&app, &format!("popup externo bloqueado no Linux: {target}"));
+                    return tauri::webview::NewWindowResponse::Deny;
+                }
+                #[cfg(not(target_os = "linux"))]
+                {
+                    tauri::async_runtime::spawn(async move {
+                        let _ = open_external(&app, &target).await;
+                    });
+                }
                 return tauri::webview::NewWindowResponse::Deny;
             }
         }
@@ -787,9 +796,17 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
         } else {
             let app = app_for_load.clone();
             log_line(&app, &format!("on_navigation (bloqueado): {target}"));
-            tauri::async_runtime::spawn(async move {
-                let _ = open_external(&app, &target).await;
-            });
+            #[cfg(target_os = "linux")]
+            {
+                // No Linux, não abrir navegador sozinho por navegação interna dos serviços.
+                return false;
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                tauri::async_runtime::spawn(async move {
+                    let _ = open_external(&app, &target).await;
+                });
+            }
             false
         }
     });
@@ -802,37 +819,37 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
         if let Some(target) = parse_link_title(&title) {
             let target = target.trim().to_string();
             log_line(&app_title, &format!("clique em link (shim): {target}"));
-            let app = app_title.clone();
-            tauri::async_runtime::spawn(async move {
-                if !route_service_link(&app, &target)
-                    && (target.starts_with("http://") || target.starts_with("https://"))
-                {
-                    let _ = open_external(&app, &target).await;
-                }
-            });
+            #[cfg(target_os = "linux")]
+            {
+                // No Linux, não abrir navegador sozinho por cliques automáticos do shim JS.
+                // Cliques explícitos do usuário ainda funcionam pelo comando `open_external_url`.
+                log_line(
+                    &app_title,
+                    &format!("clique externo bloqueado no Linux: {target}"),
+                );
+                return;
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                let app = app_title.clone();
+                tauri::async_runtime::spawn(async move {
+                    if !route_service_link(&app, &target)
+                        && (target.starts_with("http://") || target.starts_with("https://"))
+                    {
+                        let _ = open_external(&app, &target).await;
+                    }
+                });
+            }
             return;
         }
         // foto de perfil capturada da página do WhatsApp (canvas → data URL)
         if let Some(data) = parse_avatar_title(&title) {
-            if data.starts_with("data:image/") && valid_image_data_url(&data) {
-                store_account_avatar(&app_title, &id_title, &data);
-                log_line(
-                    &app_title,
-                    &format!(
-                        "avatar capturado do {} conta={id_title} ({} bytes)",
-                        service.display_name(),
-                        data.len()
-                    ),
-                );
-            } else {
-                let reason = if data.starts_with("data:image/") {
-                    "avatar capturado invalido/truncado"
-                } else {
-                    "avatar do servico nao encontrado"
-                };
-                log_line(&app_title, &format!("{reason} conta={id_title}"));
-                let _ = app_title.emit("avatar-capture-failed", ());
-            }
+            handle_captured_avatar(&app_title, &id_title, &data, service);
+            return;
+        }
+        // foto de perfil capturada da página do Telegram (canvas → data URL)
+        if let Some(data) = decode_marked(&title, TG_AVATAR_MARK) {
+            handle_captured_avatar(&app_title, &id_title, &data, service);
             return;
         }
         // canal de notificação rica do shim JS (conta + contato + mensagem)
@@ -1626,7 +1643,18 @@ async fn open_external(app: &AppHandle, target: &str) -> tauri::Result<()> {
                 log_line(app, "foco no navegador: executavel padrao nao resolvido");
             }
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
+        {
+            // No Linux, não abrir navegador sozinho por navegação interna dos serviços
+            // (WhatsApp/Telegram). Isso evita abas aparecendo "do nada" ao iniciar ou logar.
+            // Links explicitos do usuário ainda passam por `handle_external_message` /
+            // `open_external_url` e seguem aqui, então só bloqueamos o fluxo automático.
+            log_line(
+                app,
+                &format!("navegador externo bloqueado no Linux (auto): {target}"),
+            );
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
         {
             let _ = app.shell().open(target.to_string(), None);
         }
@@ -2305,12 +2333,143 @@ const WA_AVATAR_CAPTURE_JS: &str = r#"
 })();
 "#;
 
+/// Injeta JS na conta para capturar a foto do próprio perfil do Telegram.
+/// O resultado volta como data URL pelo mesmo canal de título (marcador `TG`).
+const TG_AVATAR_CAPTURE_JS: &str = r#"
+(function () {
+  var MARK = '\u2063TG\u2063';
+  function b64(str) {
+    try {
+      var bytes = new TextEncoder().encode(str);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    } catch (e) { return ''; }
+  }
+  function send(data) {
+    try {
+      var payload = MARK + b64(data || '');
+      var prev = document.title;
+      document.title = payload;
+      setTimeout(function () {
+        try { if (document.title === payload) document.title = prev; } catch (e) {}
+      }, 300);
+    } catch (e) {}
+  }
+  function toDataUrl(img) {
+    try {
+      var w = img.naturalWidth || img.width || 0;
+      var h = img.naturalHeight || img.height || 0;
+      if (!w || !h) return '';
+      var s = Math.min(w, h);
+      var sizes = [128, 112, 96, 80];
+      var quals = [0.8, 0.66, 0.52, 0.4];
+      var last = '';
+      var c = document.createElement('canvas');
+      var ctx = c.getContext('2d');
+      for (var si = 0; si < sizes.length; si++) {
+        var size = sizes[si];
+        c.width = size; c.height = size;
+        try {
+          ctx.clearRect(0, 0, size, size);
+          ctx.drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+        } catch (e) { return ''; }
+        for (var qi = 0; qi < quals.length; qi++) {
+          var d = '';
+          try { d = c.toDataURL('image/webp', quals[qi]); } catch (e) {}
+          if (!d || d.indexOf('data:image/webp') !== 0) {
+            try { d = c.toDataURL('image/jpeg', quals[qi]); } catch (e) { d = ''; }
+          }
+          if (!d) return '';
+          last = d;
+          if (d.length <= 2900) return d;
+        }
+      }
+      return last.length <= 2900 ? last : '';
+    } catch (e) { return ''; }
+  }
+  function viaBlob(src, done) {
+    try {
+      fetch(src, { credentials: 'include', cache: 'force-cache' })
+        .then(function (r) { return r.blob(); })
+        .then(function (blob) {
+          var u = URL.createObjectURL(blob);
+          var im = new Image();
+          im.onload = function () { var d = toDataUrl(im); URL.revokeObjectURL(u); done(d); };
+          im.onerror = function () { URL.revokeObjectURL(u); done(''); };
+          im.src = u;
+        })
+        .catch(function () { done(''); });
+    } catch (e) { done(''); }
+  }
+  function viaCors(src, done) {
+    try {
+      var im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = function () { done(toDataUrl(im)); };
+      im.onerror = function () { done(''); };
+      im.src = src;
+    } catch (e) { done(''); }
+  }
+  function attempt(list, i) {
+    if (i >= list.length) { send(''); return; }
+    var im = list[i];
+    var src = im.currentSrc || im.src || '';
+    var direct = toDataUrl(im);
+    if (direct) { send(direct); return; }
+    viaCors(src, function (d) {
+      if (d) { send(d); return; }
+      viaBlob(src, function (d2) {
+        if (d2) send(d2); else attempt(list, i + 1);
+      });
+    });
+  }
+  // Seletores de avatar do próprio perfil no Telegram Web:
+  // 1) avatar no painel de composição de mensagem
+  // 2) avatar no cabeçalho do diálogo / perfil
+  // 3) seletores genéricos por alt/texto
+  // 4) fallback: qualquer imagem de cabeçalho
+  var groups = [
+    ['.compose_avatar img', '.compose_avatar_photo img'],
+    ['.tgme_avatar img', '.tgme_avatar_photo img'],
+    ['img[alt*="profile" i]', 'img[alt*="foto" i]', 'img[alt*="avatar" i]', 'img[alt*="Perfil" i]', 'img[alt*="Foto" i]'],
+    ['.dialog-avatar img', '.profile-avatar img', '.peer-avatar img', 'header img']
+  ];
+  for (var g = 0; g < groups.length; g++) {
+    var list = [];
+    for (var k = 0; k < groups[g].length; k++) {
+      try {
+        document.querySelectorAll(groups[g][k]).forEach(function (im) {
+          if (list.indexOf(im) < 0) list.push(im);
+        });
+      } catch (e) {}
+    }
+    list = list.filter(function (im) {
+      var w = im.naturalWidth || im.width || 0;
+      var h = im.naturalHeight || im.height || 0;
+      return w >= 24 && h >= 24;
+    });
+    if (list.length) {
+      list.sort(function (a, b) {
+        return ((b.naturalWidth || 0) * (b.naturalHeight || 0)) -
+               ((a.naturalWidth || 0) * (a.naturalHeight || 0));
+      });
+      attempt(list, 0);
+      return;
+    }
+  }
+  send('');
+})();
+"#;
+
 /// Prefixo/sufixo invisível usado pelo shim JS para transportar o payload no título.
 const NOTIFY_MARK: &str = "\u{2063}WN\u{2063}";
 /// Canal do clique esquerdo em link (shim JS → Rust).
 const LINK_MARK: &str = "\u{2063}WL\u{2063}";
 /// Canal da foto de perfil capturada da página do WhatsApp.
 const AVATAR_MARK: &str = "\u{2063}WA\u{2063}";
+/// Canal da foto de perfil capturada da página do Telegram.
+const TG_AVATAR_MARK: &str = "\u{2063}TG\u{2063}";
 
 fn decode_marked(title: &str, mark: &str) -> Option<String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -2375,6 +2534,29 @@ fn store_account_avatar(app: &AppHandle, id: &str, data: &str) {
     }
     let _ = app.emit("accounts-changed", ());
     let _ = app.emit("avatar-updated", id.to_string());
+}
+
+/// Trata um data URL de avatar capturado (WhatsApp ou Telegram): valida, persiste e loga.
+fn handle_captured_avatar(app: &AppHandle, id: &str, data: &str, service: Service) {
+    if data.starts_with("data:image/") && valid_image_data_url(data) {
+        store_account_avatar(app, id, data);
+        log_line(
+            app,
+            &format!(
+                "avatar capturado do {} conta={id} ({} bytes)",
+                service.display_name(),
+                data.len()
+            ),
+        );
+    } else {
+        let reason = if data.starts_with("data:image/") {
+            "avatar capturado invalido/truncado"
+        } else {
+            "avatar do servico nao encontrado"
+        };
+        log_line(app, &format!("{reason} conta={id}"));
+        let _ = app.emit("avatar-capture-failed", ());
+    }
 }
 
 /// Dados que o shim JS manda junto com a notificação: id da instância (para
@@ -2965,9 +3147,9 @@ fn set_account_avatar(
     Ok(())
 }
 
-/// Lê a foto do próprio perfil no WhatsApp Web da conta. O resultado chega de forma
-/// assíncrona pelo título da página (`WA_AVATAR_CAPTURE_JS`) e é persistido em
-/// `Account.avatar`; a UI é avisada por `accounts-changed`/`avatar-updated`.
+/// Lê a foto do próprio perfil na página do serviço da conta. O resultado chega de forma
+/// assíncrona pelo título da página (shim JS `WA_AVATAR_CAPTURE_JS` ou `TG_AVATAR_CAPTURE_JS`)
+/// e é persistido em `Account.avatar`; a UI é avisada por `accounts-changed`/`avatar-updated`.
 #[tauri::command]
 fn capture_account_avatar(
     app: AppHandle,
@@ -2984,8 +3166,8 @@ fn capture_account_avatar(
         .ok_or_else(|| "Conta não encontrada.".to_string())?;
     if !service.supports_avatar_capture() {
         return Err(format!(
-            "A captura automática está disponível apenas para {}. Envie uma imagem do computador para esta conta.",
-            Service::Whatsapp.display_name()
+            "A captura automática não está disponível para {}. Envie uma imagem do computador para esta conta.",
+            service.display_name()
         ));
     }
     let win = app
@@ -2996,9 +3178,19 @@ fn capture_account_avatar(
                 service.display_name()
             )
         })?;
-    win.eval(WA_AVATAR_CAPTURE_JS)
+    let js = match service {
+        Service::Telegram => TG_AVATAR_CAPTURE_JS,
+        Service::Whatsapp => WA_AVATAR_CAPTURE_JS,
+    };
+    win.eval(js)
         .map_err(|e| format!("Não foi possível ler a página: {e}"))?;
-    log_line(&app, &format!("captura de avatar solicitada conta={id}"));
+    log_line(
+        &app,
+        &format!(
+            "captura de avatar solicitada conta={id} service={:?}",
+            service
+        ),
+    );
     Ok(())
 }
 

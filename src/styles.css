@@ -211,3 +211,24 @@ body {
 #set-downloads-path { flex: 1 1 220px; min-width: 160px; }
 #update-modal-progress { width: 100%; margin-top: 10px; accent-color: var(--accent); }
 #update-modal .update-notes { max-height: 180px; margin-top: 10px; }
+
+/* ---------------- drop zone (imagem colada/arrastada) ---------------- */
+#drop-zone {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(33, 192, 99, 0.12);
+  border: 2px dashed var(--accent, #21c063);
+  color: var(--accent, #21c063);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 24px;
+}
+#drop-zone[hidden] { display: none !important; }

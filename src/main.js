@@ -66,7 +66,9 @@ async function init() {
   await listen("theme-changed", () => applyAppearance(state.settings));
   await listen("avatar-updated", () => setAvatarStatus("Foto do perfil atualizada.", false));
   await listen("avatar-capture-failed", () => {
-    setAvatarStatus("Não encontrei a foto do perfil do WhatsApp. Abra a conta, aguarde carregar e tente novamente. Para o Telegram, envie uma imagem do computador.", true);
+    const acc = currentAccount();
+    const svc = acc ? serviceOf(acc).name : "o serviço";
+    setAvatarStatus("Não encontrei a foto do perfil do " + svc + ". Abra a conta, aguarde carregar e tente novamente. Você também pode enviar uma imagem do computador.", true);
     renderAccountSettings();
   });
   await listen("update-available", (e) => {
@@ -222,12 +224,12 @@ function renderAccountSettings() {
     upload.className = "btn profile-upload";
     upload.textContent = "Enviar imagem…";
     actions.append(upload);
-    if (acc.service === "whatsapp") {
-      const wa = document.createElement("button");
-      wa.type = "button";
-      wa.className = "btn profile-wa";
-      wa.textContent = "Usar foto do WhatsApp";
-      actions.append(wa);
+    if (acc.service === "whatsapp" || acc.service === "telegram") {
+      const cap = document.createElement("button");
+      cap.type = "button";
+      cap.className = "btn profile-avatar";
+      cap.textContent = acc.service === "whatsapp" ? "Usar foto do WhatsApp" : "Usar foto do Telegram";
+      actions.append(cap);
     }
     if (acc.avatar) {
       const remove = document.createElement("button");
@@ -243,10 +245,12 @@ function renderAccountSettings() {
   }
 }
 
-async function requestWhatsAppAvatar(id, btn) {
+async function requestAvatarCapture(id, btn) {
+  const acc = state.accounts.find((a) => a.id === id);
+  const svc = acc ? serviceOf(acc).name : "";
   const original = btn ? btn.textContent : "";
   if (btn) { btn.disabled = true; btn.textContent = "Capturando…"; }
-  setAvatarStatus("Lendo a foto do perfil do WhatsApp…", false);
+  setAvatarStatus("Lendo a foto do perfil do " + svc + "…", false);
   try {
     await invoke("capture_account_avatar", { id });
   } catch (e) {
@@ -562,8 +566,8 @@ function wire() {
         state.avatarAccountId = id;
         const input = $("#avatar-file");
         if (input) { input.value = ""; input.click(); }
-      } else if (e.target.closest(".profile-wa")) {
-        requestWhatsAppAvatar(id, e.target.closest("button"));
+      } else if (e.target.closest(".profile-avatar")) {
+        requestAvatarCapture(id, e.target.closest("button"));
       } else if (e.target.closest(".profile-remove")) {
         clearAvatar(id);
       }
@@ -626,6 +630,78 @@ function wire() {
   }
   bindCheck("#set-downloads-ask", (v) => setSetting("downloads_ask", v));
   bindCheck("#set-downloads-open", (v) => setSetting("downloads_open_folder", v));
+
+  // colar / arrastar imagem de fora para dentro (Ctrl+V ou drop de arquivo)
+  const dropZone = $("#drop-zone");
+  function showDropZone(show) {
+    if (!dropZone) return;
+    dropZone.hidden = !show;
+  }
+  function usePastedImage(dataUrl) {
+    if (!dataUrl) return;
+    const acc = currentAccount();
+    if (!acc) {
+      setAvatarStatus("Imagem colada, mas não há conta ativa para aplicar a foto.", true);
+      return;
+    }
+    invoke("set_account_avatar", { id: acc.id, avatar: dataUrl })
+      .then(() => {
+        setAvatarStatus("Foto do perfil da conta aplicada a partir da imagem colada/arrastada.", false);
+        refreshAccounts();
+      })
+      .catch((err) => {
+        setAvatarStatus("Erro ao aplicar a imagem colada: " + (err?.message || err), true);
+      });
+  }
+  // paste (Ctrl+V) — captura imagem do clipboard
+  document.addEventListener("paste", (e) => {
+    try {
+      const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.startsWith("image/")) {
+          e.preventDefault();
+          const file = items[i].getAsFile();
+          if (!file) continue;
+          const reader = new FileReader();
+          reader.onload = () => usePastedImage(reader.result);
+          reader.readAsDataURL(file);
+          return;
+        }
+      }
+    } catch (err) { console.error("paste image", err); }
+  }, false);
+  // drag-over / drop no corpo da janela
+  ["dragenter", "dragover"].forEach((ev) => {
+    document.addEventListener(ev, (e) => {
+      e.preventDefault();
+      try {
+        const dt = e.dataTransfer;
+        if (dt && dt.types && dt.types.some((t) => t === "Files")) {
+          showDropZone(true);
+        }
+      } catch (_) {}
+    }, false);
+  });
+  document.addEventListener("dragleave", (e) => {
+    e.preventDefault();
+    showDropZone(false);
+  }, false);
+  document.addEventListener("drop", (e) => {
+    e.preventDefault();
+    showDropZone(false);
+    try {
+      const files = e.dataTransfer.files;
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        if (f.type && f.type.startsWith("image/")) {
+          const reader = new FileReader();
+          reader.onload = () => usePastedImage(reader.result);
+          reader.readAsDataURL(f);
+          return; // processa a primeira imagem
+        }
+      }
+    } catch (err) { console.error("drop image", err); }
+  }, false);
 
   // personalização
   const accent = (hex) => { setSetting("accent_color", hex); $("#set-accent").value = hex; $("#set-accent-hex").value = hex; };
