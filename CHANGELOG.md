@@ -4,11 +4,26 @@ Todas as mudanças relevantes do **Nexora** são documentadas aqui.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
-## [N?o lan?ado]
+## [Não lançado]
 
 - (vazio)
 
-## [6.0.6] ? 2026-03-13
+## [6.0.7] — 2026-03-13
+
+Notas de lançamento: [docs/releases/v6.0.7.md](docs/releases/v6.0.7.md).
+
+### Adicionado
+
+- **Exclusão completa de conta**: o botão "Excluir perfil" agora remove a conta da lateral e de Contas e perfis (dados + perfil), não apenas limpa a sessão.
+- **HTML do tema (personalização profunda)**: editor de HTML incorporado ao Gerenciador de temas; temas ZIP podem trazer `app.html` para substituir a UI do app.
+- **Transições suaves**: painéis, grupos, botões e itens de tema com animação.
+- **Menus das configurações centralizados**: abas da navega??o centralizadas na barra lateral.
+
+### Corrigido
+
+- Lista de temas e aplicação de tema ZIP recarregam o HTML do tema ao aplicar/remover.
+- Limpar CSS/restaurar visual tamb?m remove o HTML do tema.
+
 
 Notas de lan?amento: [docs/releases/v6.0.6.md](docs/releases/v6.0.6.md).
 

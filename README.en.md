@@ -108,10 +108,13 @@ implementation is independent and distributed under the same GPL-3.0 license.
 ### Customization & themes
 - **ZIP theme manager** in **Settings > Personalization**: install, apply and remove themes.
 - ZIP format (root or 1 subfolder): `app.css` (or `*-app.css`) for Nexora UI, `services.css` (or `*-services.css`) and `services.js` (or `*-services.js`) for WhatsApp/Telegram Web.
+- New in 6.0.7: `app.html` (or `*-app.html`) replaces the app UI (deep customization).
 - Applying a theme saves it and **reloads profile pages automatically**.
 - **Clear custom CSS/theme** / **Restore default look** removes custom CSS/JS/theme/HTML and returns to default visuals.
-- **Advanced HTML editor** for the app UI (full customization). Use carefully.
+- Theme HTML editor integrated into the theme manager (apply/remove). Use carefully.
+- **Full account deletion**: the "Delete profile" button now removes the account from the sidebar and Accounts & Profiles (data + profile), not just clears the session.
 - Visual/privacy mods (CSS/JS injection) and accent/font/density settings are available.
+
 ## Installation
 
 ### Requirements
@@ -132,7 +135,7 @@ implementation is independent and distributed under the same GPL-3.0 license.
 ### Windows (recommended installer)
 
 1. Open the **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** page.
-2. Download **`Nexora_6.0.6_x64-setup.exe`** (NSIS, per-user install).
+2. Download **`Nexora_6.0.7_x64-setup.exe`** (NSIS, per-user install).
 3. Run it. The binary is **not code-signed**, so SmartScreen may show “Windows protected
    your PC”. Click **More info → Run anyway**.
 4. Launch Nexora from the Start Menu shortcut.
@@ -141,7 +144,7 @@ MSI installers (`pt-BR` and `en-US`) and a portable ZIP may also be published as
 assets.
 
 > [!TIP]
-> Silent install: `Nexora_6.0.6_x64-setup.exe /S /D=C:\Path\Nexora`
+> Silent install: `Nexora_6.0.7_x64-setup.exe /S /D=C:\Path\Nexora`
 
 ### Linux (.deb and .rpm)
 
@@ -151,14 +154,14 @@ Download the **x86_64** package from the
 **Debian, Ubuntu, Linux Mint and derivatives:**
 
 ```bash
-sudo apt install ./Nexora_6.0.6_amd64.deb
+sudo apt install ./Nexora_6.0.7_amd64.deb
 ```
 
 **Fedora, RHEL, openSUSE and derivatives:**
 
 ```bash
-sudo dnf install ./Nexora-6.0.6-1.x86_64.rpm
-# openSUSE: sudo zypper install ./Nexora-6.0.6-1.x86_64.rpm
+sudo dnf install ./Nexora-6.0.7-1.x86_64.rpm
+# openSUSE: sudo zypper install ./Nexora-6.0.7-1.x86_64.rpm
 ```
 
 Launch **Nexora** from the application menu or run `nexora`. If the window is blank on

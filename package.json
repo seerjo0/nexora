@@ -1,6 +1,6 @@
 {
   "name": "nexora",
-  "version": "6.0.6",
+  "version": "6.0.7",
   "description": "Nexora — hub multichat modular para Windows e Linux: WhatsApp + Telegram (Rust + Tauri 2, fork do ZapZap)",
   "main": "index.js",
   "type": "commonjs",

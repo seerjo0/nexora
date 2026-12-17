@@ -127,15 +127,17 @@
                   <button id="reset-app-visual" class="btn" type="button">Restaurar visual padr?o</button>
                 </div>
               </fieldset>
+
+              <!-- HTML do tema (personaliza??o profunda da UI do app) -->
               <fieldset class="group">
-                <legend>Editor avan?ado de HTML (interface do app)</legend>
-                <p class="note">Edite o HTML do bloco principal da interface para personalizar completamente o app. Use com cuidado: HTML inv?lido pode quebrar a UI. O CSS/JS personalizados continuam funcionando junto.</p>
-                <textarea id="set-custom-html-app" rows="10" spellcheck="false" placeholder="<!-- Cole aqui um HTML personalizado para o painel principal -->"></textarea>
+                <legend>HTML do tema (personaliza??o profunda)</legend>
+                <p class="note">Edite o HTML do bloco principal da interface para personalizar completamente o app. Esse HTML fica salvo no tema ativo e ? aplicado junto com o CSS/JS do tema. Use com cuidado: HTML inv?lido pode quebrar a UI.</p>
+                <textarea id="set-theme-html-app" rows="10" spellcheck="false" placeholder="<!-- Cole aqui um HTML personalizado para o painel principal do tema -->"></textarea>
                 <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;">
-                  <button id="apply-custom-html" class="btn primary" type="button">Aplicar HTML personalizado</button>
-                  <button id="clear-custom-html" class="btn" type="button">Remover HTML personalizado</button>
+                  <button id="apply-theme-html" class="btn primary" type="button">Aplicar HTML ao tema ativo</button>
+                  <button id="clear-theme-html" class="btn" type="button">Remover HTML do tema</button>
                 </div>
-                <p id="custom-html-status" class="note" hidden></p>
+                <p id="theme-html-status" class="note" hidden></p>
               </fieldset>
               <fieldset class="group">
                 <legend>Cor de destaque (accent)</legend>

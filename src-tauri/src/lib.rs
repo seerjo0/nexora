@@ -3759,7 +3759,8 @@ fn read_theme_file(app: &AppHandle, name: &str, file: &str) -> Result<String, St
 }
 
 /// Aplica um tema instalado: carrega app.css → custom_css_app, services.css → global_css,
-/// services.js → global_js, e grava active_theme nas settings.
+/// services.js → global_js e app.html → custom_html_app (personalização profunda da UI),
+/// e grava active_theme nas settings.
 #[tauri::command]
 fn apply_theme_zip(app: AppHandle, name: String) -> Result<(), String> {
     let dir = theme_dir(&app, &name);
@@ -3769,12 +3770,16 @@ fn apply_theme_zip(app: AppHandle, name: String) -> Result<(), String> {
     let app_css = read_theme_file(&app, &name, "app.css").unwrap_or_default();
     let svc_css = read_theme_file(&app, &name, "services.css").unwrap_or_default();
     let svc_js = read_theme_file(&app, &name, "services.js").unwrap_or_default();
+    let app_html = read_theme_file(&app, &name, "app.html").unwrap_or_default();
 
     let mut s = load_settings(&app);
     s.active_theme = name.clone();
     s.custom_css_app = app_css;
     s.global_css = svc_css;
     s.global_js = svc_js;
+    if !app_html.trim().is_empty() {
+        s.custom_html_app = app_html;
+    }
     save_settings(&app, &s);
 
     log_line(&app, &format!("tema aplicado: {name}"));

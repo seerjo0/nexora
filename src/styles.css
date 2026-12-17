@@ -1,4 +1,4 @@
-/* Nexora 6.0.6 - UI "mais bonita" + customizável (Rust + Tauri 2). */
+/* Nexora 6.0.7 - UI "mais bonita" + customizável (Rust + Tauri 2). */
 :root {
   --accent: #21c063;
   --accent-text: #ffffff;
@@ -163,28 +163,37 @@ body {
   width: 210px; flex: 0 0 210px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, var(--surface-2)), var(--surface-2));
   border-right: 1px solid var(--border);
   padding: 14px 10px; display: flex; flex-direction: column; gap: 6px;
+  align-items: center;
 }
 .settings-tab {
-  text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer;
-  font-size: 13px; font-weight: 600; transition: background .15s ease, border-color .15s ease, transform .05s ease;
+  text-align: center; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer;
+  font-size: 13px; font-weight: 600; transition: background .2s ease, border-color .2s ease, transform .1s ease, box-shadow .2s ease;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
 }
-.settings-tab:hover { background: var(--surface); border-color: var(--border); }
-.settings-tab.active { background: var(--accent); color: var(--accent-text); border-color: transparent; box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 28%, transparent); }
+.settings-tab:hover { background: var(--surface); border-color: var(--border); transform: translateY(-1px); }
+.settings-tab.active { background: var(--accent); color: var(--accent-text); border-color: transparent; box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 28%, transparent); transform: translateY(-1px); }
 .settings-panels { flex: 1; overflow-y: auto; padding: 22px 26px; background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 96%, var(--accent) 4%), var(--surface)); }
-.settings-panel { display: none; animation: panelFade .15s ease; }
+.settings-panel { display: none; animation: panelFade .22s ease; }
 .settings-panel.active { display: block; }
-@keyframes panelFade { from { opacity: .6; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes panelFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 .settings-panel h2 { margin: 0 0 14px; font-size: 22px; letter-spacing: .2px; }
 .settings-panel h2::after { content: ""; display: block; width: 56px; height: 3px; margin-top: 8px; border-radius: 999px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 25%, transparent)); }
-.group { border: 1px solid var(--border); border-radius: 14px; padding: 14px 14px 12px; margin: 14px 0; background: color-mix(in srgb, var(--surface-2) 72%, var(--surface)); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset; }
+.group { border: 1px solid var(--border); border-radius: 14px; padding: 14px 14px 12px; margin: 14px 0; background: color-mix(in srgb, var(--surface-2) 72%, var(--surface)); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset; transition: border-color .2s ease, box-shadow .2s ease; }
+.group:hover { border-color: color-mix(in srgb, var(--accent) 20%, var(--border)); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 10%, transparent); }
 .group legend { padding: 0 6px; font-weight: 700; color: var(--text); }
 .hex { width: 110px; }
 #set-accent { width: 44px; height: 34px; padding: 0; border: 0; background: none; }
 .modal-actions { padding: 12px 18px; border-top: 1px solid var(--border); background: var(--surface); }
-.btn-danger { background: #e01b24; color: #fff; border-color: #e01b24; }
+.btn { transition: background .15s ease, border-color .15s ease, transform .05s ease, box-shadow .15s ease; }
+.btn:active { transform: translateY(0); scale: .985; }
+.btn-primary, .btn.primary { transition: background .15s ease, border-color .15s ease, transform .05s ease, box-shadow .15s ease; }
+.btn-danger { background: #e01b24; color: #fff; border-color: #e01b24; transition: background .15s ease, border-color .15s ease; }
 .btn-danger:hover { filter: brightness(1.05); border-color: #e01b24; }
-.theme-empty { padding: 12px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); font-size: 13px; background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
-.theme-item.active { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent) inset; }
+.theme-empty { padding: 12px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); font-size: 13px; background: color-mix(in srgb, var(--surface-2) 60%, transparent); transition: border-color .2s ease; }
+.theme-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 6px 0; background: var(--surface); display: flex; align-items: center; gap: 10px; cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease, background .2s ease; }
+.theme-item:hover { border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 10%, transparent); }
+.theme-item.active { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent) inset; background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.theme-item input[type="radio"] { flex: 0 0 auto; margin-top: 2px; }
 .settings-panel .note { margin-top: 6px; }
 .settings-panel textarea { width: 100%; min-height: 180px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; line-height: 1.45; }
 
