@@ -1,4 +1,4 @@
-// Nexora 6.0.5 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.0.6 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -707,6 +707,7 @@ async function init() {
   await listen("update-progress", (e) => onUpdateProgress(e.payload));
 
   try { await syncSettingsForm(); } catch (e) { console.error("syncSettingsForm", e); }
+  try { await applyCustomHtmlFromSettings(); } catch (e) { console.error("applyCustomHtmlFromSettings", e); }
   if (state.settings && state.settings.mute_all) { const m = $("#mute"); if (m) m.textContent = "🔇"; }
 }
 
@@ -952,20 +953,47 @@ function applyAppearance(s) {
   root.dataset.compact = String(!!s.compact);
   const preset = s.theme_preset || "";
   root.dataset.themePreset = preset;
-  // Tema pré-definido: aplica variáveis CSS diretamente no raiz (efeito imediato no app).
+  // Tema pr?-definido: aplica vari?veis CSS diretamente na raiz (efeito imediato no app).
   if (preset) {
     const vars = THEME_VARS[preset] || {};
     Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
     // desativa cor de destaque personalizada (o tema controla)
   } else {
+    // limpa vari?veis de preset que possam ter ficado
+    ["--bg","--surface","--surface-2","--text","--muted","--border","--radius","--accent-text"].forEach(k=>root.style.removeProperty(k));
     root.style.setProperty("--accent", s.accent_color || "#21c063");
   }
   root.style.setProperty("--font-size", (s.font_size || 9) * 1.45 + "px");
   root.style.setProperty("--font", (s.font_family ? `"${s.font_family}", ` : "") + `"Segoe UI", system-ui, sans-serif`);
-  // CSS extra da nossa UI (ex-QSS), aplicado por último:
+  // CSS extra da nossa UI (ex-QSS), aplicado por ?ltimo:
   document.getElementById("user-css").textContent = s.custom_css_app || "";
 }
 
+let __defaultMainHtml = null;
+async function applyCustomHtmlFromSettings() {
+  const main = document.querySelector("main.content");
+  if (!main) return;
+  if (__defaultMainHtml === null) __defaultMainHtml = main.innerHTML;
+  try {
+    const html = await invoke("get_custom_html");
+    if (html && html.trim()) {
+      if (main.innerHTML !== html) main.innerHTML = html;
+    } else {
+      if (main.innerHTML !== __defaultMainHtml) main.innerHTML = __defaultMainHtml;
+      // re-render dynamic bits after restoring default
+      try { renderAccounts(); } catch {}
+      try { setUnread(state.totalUnread || 0); } catch {}
+      const acc = currentAccount();
+      const title = $("#account-title");
+      if (title) title.textContent = acc ? `${acc.name} ? ${serviceOf(acc).name}` : "Nexora";
+    }
+    // rebind handlers for elements inside main (innerHTML replacement drops listeners)
+    const reloadBtn = $("#reload");
+    if (reloadBtn) reloadBtn.onclick = reloadActive;
+  } catch (e) {
+    console.warn("applyCustomHtmlFromSettings", e);
+  }
+}
 // --------------------------------------------------------------- settings
 // Quando um diálogo HTML abre, ESCONDE os webviews nativos das contas — senão o
 // WhatsApp (webview nativo) fica por CIMA do diálogo e "não aparece nada".
@@ -1204,7 +1232,7 @@ function wire() {
   // contas & perfis
   const accList = $("#accounts-settings-list");
   if (accList) {
-    accList.addEventListener("click", (e) => {
+    accList.addEventListener("click", async (e) => {
       const row = e.target.closest(".account-profile");
       if (!row) return;
       const id = row.dataset.id;
@@ -1216,13 +1244,21 @@ function wire() {
         requestAvatarCapture(id, e.target.closest("button"));
       } else if (e.target.closest(".profile-remove")) {
         clearAvatar(id);
-      } else if (e.target.closest(".profile-delete")) {
-        if (confirm("Excluir o perfil desta conta apagará cookies, sessão e dados salvos. A conta continuará listada, mas você precisará fazer login novamente. Deseja continuar?")) {
-          invoke("delete_account_profile", { id }).then(() => {
-            refreshAccounts();
-          }).catch((err) => {
+            } else if (e.target.closest(".profile-delete")) {
+        const btn = e.target.closest(".profile-delete");
+        if (confirm("Excluir o perfil desta conta apagar? cookies, sess?o e dados salvos. A conta continuar? listada, mas voc? precisar? fazer login novamente. Deseja continuar?")) {
+          if (btn) { btn.disabled = true; btn.textContent = "Excluindo?"; }
+          try {
+            await invoke("delete_account_profile", { id });
+            // reabre a conta para recriar webview com sess?o limpa
+            try { await invoke("switch_account", { id }); } catch {}
+            await refreshAccounts();
+            setAvatarStatus("Perfil exclu?do. A conta vai pedir login novamente.", false);
+          } catch (err) {
             setAvatarStatus("Erro ao excluir perfil: " + (err?.message || err), true);
-          });
+          } finally {
+            if (btn) { btn.disabled = false; btn.textContent = "Excluir perfil"; }
+          }
         }
       }
     });
@@ -1382,11 +1418,20 @@ function wire() {
       const list = $("#themes-list");
       if (!list) return;
       list.innerHTML = "";
+      // refresh local settings so active_theme is current
+      try { state.settings = await invoke("get_settings"); } catch {}
       const s = state.settings || {};
       const active = s.active_theme || "";
+      if (!names || names.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "theme-empty";
+        empty.textContent = "Nenhum tema instalado. Envie um ZIP para adicionar.";
+        list.append(empty);
+        return;
+      }
       for (const name of names) {
         const item = document.createElement("div");
-        item.className = "theme-item";
+        item.className = "theme-item" + (name === active ? " active" : "");
         const radio = document.createElement("input");
         radio.type = "radio";
         radio.name = "theme-zip";
@@ -1394,15 +1439,22 @@ function wire() {
         radio.checked = name === active;
         radio.onchange = async () => {
           if (radio.checked) {
-            await invoke("apply_theme_zip", { name });
-            await invoke("reload_all_accounts");
-            setThemeStatus("Tema aplicado: " + name);
-            listThemes();
+            try {
+              await invoke("apply_theme_zip", { name });
+              await invoke("reload_all_accounts");
+              state.settings = await invoke("get_settings");
+              applyAppearance(state.settings);
+              setThemeStatus("Tema aplicado: " + name);
+              await listThemes();
+            } catch (err) {
+              setThemeStatus("Erro ao aplicar tema: " + (err?.message || err), true);
+            }
           }
         };
         const info = document.createElement("div"); info.className = "theme-info";
         const nameEl = document.createElement("div"); nameEl.className = "theme-name"; nameEl.textContent = name;
-        const desc = document.createElement("div"); desc.className = "theme-desc"; desc.textContent = "Tema instalado";
+        const desc = document.createElement("div"); desc.className = "theme-desc";
+        desc.textContent = name === active ? "Aplicado atualmente" : "Tema instalado";
         info.append(nameEl, desc);
         const actions = document.createElement("div"); actions.className = "theme-actions";
         const btnApply = document.createElement("button");
@@ -1410,20 +1462,36 @@ function wire() {
         btnApply.textContent = name === active ? "Aplicado" : "Aplicar";
         btnApply.disabled = name === active;
         btnApply.onclick = async () => {
-          await invoke("apply_theme_zip", { name });
-          await invoke("reload_all_accounts");
-          setThemeStatus("Tema aplicado: " + name);
-          listThemes();
+          try {
+            await invoke("apply_theme_zip", { name });
+            await invoke("reload_all_accounts");
+            state.settings = await invoke("get_settings");
+            applyAppearance(state.settings);
+            setThemeStatus("Tema aplicado: " + name);
+            await listThemes();
+          } catch (err) {
+            setThemeStatus("Erro ao aplicar tema: " + (err?.message || err), true);
+          }
         };
         const btnRemove = document.createElement("button");
-        btnRemove.type = "button"; btnRemove.className = "btn";
+        btnRemove.type = "button"; btnRemove.className = "btn btn-danger";
         btnRemove.textContent = "Excluir";
-        btnRemove.style.background = "#e01b24"; btnRemove.style.color = "#fff"; btnRemove.style.borderColor = "#e01b24";
         btnRemove.onclick = async () => {
-          if (confirm("Excluir o tema \"" + name + "\"? Isso não poderá ser desfeito.")) {
-            await invoke("remove_theme", { name });
-            setThemeStatus("Tema excluído: " + name);
-            listThemes();
+          if (confirm('Excluir o tema "' + name + '"? Isso n?o poder? ser desfeito.')) {
+            try {
+              await invoke("remove_theme", { name });
+              if (name === active) {
+                // if active theme removed, also clear settings to avoid stale reference
+                await invoke("clear_custom_css");
+                state.settings = await invoke("get_settings");
+                applyAppearance(state.settings);
+                await invoke("reload_all_accounts");
+              }
+              setThemeStatus("Tema exclu?do: " + name);
+              await listThemes();
+            } catch (err) {
+              setThemeStatus("Erro ao excluir tema: " + (err?.message || err), true);
+            }
           }
         };
         actions.append(btnApply, btnRemove);
@@ -1432,6 +1500,8 @@ function wire() {
       }
     } catch (e) {
       console.error("list_themes", e);
+      const list = $("#themes-list");
+      if (list) { list.innerHTML = '<div class="theme-empty error">Erro ao listar temas: ' + (e?.message || e) + '</div>'; }
     }
   }
 
@@ -1473,17 +1543,73 @@ function wire() {
   const clearCssBtn = $("#clear-custom-css");
   if (clearCssBtn) {
     clearCssBtn.onclick = async () => {
-      if (!confirm("Isso removerá todo CSS/tema personalizado e voltará ao visual padrão do app. Deseja continuar?")) return;
+      if (!confirm("Isso remover? todo CSS/tema/HTML personalizado e voltar? ao visual padr?o do app. Deseja continuar?")) return;
       try {
         await invoke("clear_custom_css");
         await invoke("reload_all_accounts");
-        setThemeStatus("CSS/tema personalizado limpo.");
+        state.settings = await invoke("get_settings");
+        applyAppearance(state.settings);
+        await applyCustomHtmlFromSettings();
+        const htmlBox = $("#set-custom-html-app"); if (htmlBox) htmlBox.value = "";
+        setThemeStatus("Personaliza??o limpa. Visual padr?o restaurado.");
         await listThemes();
       } catch (err) {
-        setThemeStatus("Erro ao limpar CSS: " + (err?.message || err), true);
+        setThemeStatus("Erro ao limpar personaliza??o: " + (err?.message || err), true);
       }
     };
   }
+
+  const resetVisualBtn = $("#reset-app-visual");
+  if (resetVisualBtn) {
+    resetVisualBtn.onclick = async () => {
+      try {
+        await invoke("clear_custom_css");
+        state.settings = await invoke("get_settings");
+        applyAppearance(state.settings);
+        await applyCustomHtmlFromSettings();
+        const htmlBox = $("#set-custom-html-app"); if (htmlBox) htmlBox.value = "";
+        setThemeStatus("Visual padr?o restaurado.");
+        await listThemes();
+      } catch (err) {
+        setThemeStatus("Erro ao restaurar visual: " + (err?.message || err), true);
+      }
+    };
+  }
+
+  // HTML personalizado do app
+  const htmlBox = $("#set-custom-html-app");
+  const htmlStatus = $("#custom-html-status");
+  const setHtmlStatus = (msg, isError=false) => { if (!htmlStatus) return; htmlStatus.hidden = false; htmlStatus.textContent = msg; htmlStatus.style.color = isError ? '#e01b24' : ''; setTimeout(()=>{ if(htmlStatus.textContent===msg) htmlStatus.hidden=true; }, 3000); };
+  if (htmlBox) {
+    invoke("get_custom_html").then((html) => { htmlBox.value = html || ""; }).catch(() => {});
+  }
+  const applyHtmlBtn = $("#apply-custom-html");
+  if (applyHtmlBtn) {
+    applyHtmlBtn.onclick = async () => {
+      try {
+        const html = htmlBox ? htmlBox.value : "";
+        await invoke("set_custom_html", { html });
+        await applyCustomHtmlFromSettings();
+        setHtmlStatus("HTML personalizado aplicado.");
+      } catch (err) {
+        setHtmlStatus("Erro ao aplicar HTML: " + (err?.message || err), true);
+      }
+    };
+  }
+  const clearHtmlBtn = $("#clear-custom-html");
+  if (clearHtmlBtn) {
+    clearHtmlBtn.onclick = async () => {
+      try {
+        await invoke("set_custom_html", { html: "" });
+        if (htmlBox) htmlBox.value = "";
+        await applyCustomHtmlFromSettings();
+        setHtmlStatus("HTML personalizado removido.");
+      } catch (err) {
+        setHtmlStatus("Erro ao remover HTML: " + (err?.message || err), true);
+      }
+    };
+  }
+
   // listar temas ao abrir as configurações
   listThemes();
 

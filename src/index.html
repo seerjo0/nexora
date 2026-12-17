@@ -122,7 +122,20 @@
                 <p class="note">Envie um ZIP contendo app.css (interface do Nexora), services.css e/ou services.js (WhatsApp/Telegram Web).</p>
                 <div id="themes-list" class="themes-list"></div>
                 <p id="theme-status" class="note" hidden></p>
-                <button id="clear-custom-css" class="btn" type="button" style="background:#e01b24;color:#fff;border-color:#e01b24;">Limpar CSS/tema personalizado</button>
+                <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;">
+                  <button id="clear-custom-css" class="btn btn-danger" type="button">Limpar CSS/tema personalizado</button>
+                  <button id="reset-app-visual" class="btn" type="button">Restaurar visual padr?o</button>
+                </div>
+              </fieldset>
+              <fieldset class="group">
+                <legend>Editor avan?ado de HTML (interface do app)</legend>
+                <p class="note">Edite o HTML do bloco principal da interface para personalizar completamente o app. Use com cuidado: HTML inv?lido pode quebrar a UI. O CSS/JS personalizados continuam funcionando junto.</p>
+                <textarea id="set-custom-html-app" rows="10" spellcheck="false" placeholder="<!-- Cole aqui um HTML personalizado para o painel principal -->"></textarea>
+                <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;">
+                  <button id="apply-custom-html" class="btn primary" type="button">Aplicar HTML personalizado</button>
+                  <button id="clear-custom-html" class="btn" type="button">Remover HTML personalizado</button>
+                </div>
+                <p id="custom-html-status" class="note" hidden></p>
               </fieldset>
               <fieldset class="group">
                 <legend>Cor de destaque (accent)</legend>

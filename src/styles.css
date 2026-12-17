@@ -1,4 +1,4 @@
-/* Nexora 6.0.5 - UI "mais bonita" + customizável (Rust + Tauri 2). */
+/* Nexora 6.0.6 - UI "mais bonita" + customizável (Rust + Tauri 2). */
 :root {
   --accent: #21c063;
   --accent-text: #ffffff;
@@ -157,26 +157,36 @@ body {
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
 /* ---------------- settings ---------------- */
-.settings-card { width: min(880px, 94vw); height: min(640px, 90vh); display: flex; flex-direction: column; padding: 0; }
+.settings-card { width: min(980px, 96vw); height: min(700px, 92vh); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .settings-layout { display: flex; flex: 1; min-height: 0; }
 .settings-nav {
-  width: 190px; flex: 0 0 190px; background: var(--surface-2); border-right: 1px solid var(--border);
-  padding: 12px; display: flex; flex-direction: column; gap: 4px;
+  width: 210px; flex: 0 0 210px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, var(--surface-2)), var(--surface-2));
+  border-right: 1px solid var(--border);
+  padding: 14px 10px; display: flex; flex-direction: column; gap: 6px;
 }
 .settings-tab {
-  text-align: left; padding: 9px 12px; border-radius: 8px; border: 0; background: transparent; color: var(--text); cursor: pointer;
+  text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer;
+  font-size: 13px; font-weight: 600; transition: background .15s ease, border-color .15s ease, transform .05s ease;
 }
-.settings-tab:hover { background: var(--surface); }
-.settings-tab.active { background: var(--accent); color: var(--accent-text); }
-.settings-panels { flex: 1; overflow-y: auto; padding: 18px 22px; }
-.settings-panel { display: none; }
+.settings-tab:hover { background: var(--surface); border-color: var(--border); }
+.settings-tab.active { background: var(--accent); color: var(--accent-text); border-color: transparent; box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 28%, transparent); }
+.settings-panels { flex: 1; overflow-y: auto; padding: 22px 26px; background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 96%, var(--accent) 4%), var(--surface)); }
+.settings-panel { display: none; animation: panelFade .15s ease; }
 .settings-panel.active { display: block; }
-.settings-panel h2 { margin-top: 0; }
-.group { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin: 10px 0; }
-.group legend { padding: 0 4px; font-weight: 600; }
+@keyframes panelFade { from { opacity: .6; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
+.settings-panel h2 { margin: 0 0 14px; font-size: 22px; letter-spacing: .2px; }
+.settings-panel h2::after { content: ""; display: block; width: 56px; height: 3px; margin-top: 8px; border-radius: 999px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 25%, transparent)); }
+.group { border: 1px solid var(--border); border-radius: 14px; padding: 14px 14px 12px; margin: 14px 0; background: color-mix(in srgb, var(--surface-2) 72%, var(--surface)); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset; }
+.group legend { padding: 0 6px; font-weight: 700; color: var(--text); }
 .hex { width: 110px; }
 #set-accent { width: 44px; height: 34px; padding: 0; border: 0; background: none; }
-.modal-actions { padding: 12px 18px; border-top: 1px solid var(--border); }
+.modal-actions { padding: 12px 18px; border-top: 1px solid var(--border); background: var(--surface); }
+.btn-danger { background: #e01b24; color: #fff; border-color: #e01b24; }
+.btn-danger:hover { filter: brightness(1.05); border-color: #e01b24; }
+.theme-empty { padding: 12px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); font-size: 13px; background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+.theme-item.active { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent) inset; }
+.settings-panel .note { margin-top: 6px; }
+.settings-panel textarea { width: 100%; min-height: 180px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; line-height: 1.45; }
 
 /* ---------------- versão / atualizações ---------------- */
 .update-dot {

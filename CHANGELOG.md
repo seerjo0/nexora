@@ -4,9 +4,31 @@ Todas as mudanças relevantes do **Nexora** são documentadas aqui.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [N?o lan?ado]
 
-- Correções e melhorias em andamento.
+- (vazio)
+
+## [6.0.6] ? 2026-03-13
+
+Notas de lan?amento: [docs/releases/v6.0.6.md](docs/releases/v6.0.6.md).
+
+### Adicionado
+
+- **Bot?o "Limpar CSS/tema personalizado"** e **"Restaurar visual padr?o"** em **Configura??es > Personaliza??o** para voltar ao visual original do app.
+- **Editor avan?ado de HTML** da interface do app (Personaliza??o), com aplicar/remover e persist?ncia nas configura??es.
+- **Manual de temas** no README/tutorial (formato do ZIP, instala??o, aplica??o, reset).
+
+### Corrigido
+
+- **Instala??o de tema ZIP**: erros no fluxo de leitura/instala??o agora s?o exibidos corretamente (tratamento de `FileReader`/erros async) e o bot?o n?o fica travado em "Instalando?".
+- **Compatibilidade de temas ZIP**: o instalador/aplicador aceita `app.css`/`services.css`/`services.js` e tamb?m nomes alternativos como `*-app.css`, `*-services.css`, `*-services.js` (inclusive dentro de uma subpasta do ZIP).
+- **Lista de temas**: estado vazio/erro, atualiza??o do tema ativo ap?s aplicar/limpar e recarregamento autom?tico das p?ginas dos perfis ao aplicar/limpar.
+- **Exclus?o de perfil**: fechamento do webview, espera para liberar arquivos, retries de remo??o, limpeza extra de caminhos WebKitGTK no Linux e mensagem de erro real na UI quando a remo??o n?o conclui.
+- **Apar?ncia das configura??es**: layout visual refinado (navega??o, pain?is, cards/grupos, estados de tema).
+
+### Observa??es
+
+- A exclus?o de perfil depende de o sistema liberar os arquivos do webview; se algum arquivo permanecer travado, a UI agora mostra o erro retornado pelo backend.
 
 ## [5.2.1] — 2026-12-07
 

@@ -329,6 +329,9 @@ pub struct Settings {
     // tema instalado via ZIP (gerenciador de temas)
     #[serde(default)]
     pub active_theme: String,
+    // HTML personalizado do app (inje??o avan?ada)
+    #[serde(default)]
+    pub custom_html_app: String,
 }
 
 fn default_theme() -> String {
@@ -369,6 +372,7 @@ impl Default for Settings {
             links_telegram: true,
             sidebar_collapsed: false,
             active_theme: String::new(),
+            custom_html_app: String::new(),
         }
     }
 }
@@ -3133,12 +3137,17 @@ fn delete_account_profile(
     if let Some(win) = app.get_webview(&label) {
         let _ = win.close();
     }
+    // d? tempo do webview soltar os arquivos
+    std::thread::sleep(std::time::Duration::from_millis(500));
 
     // remove pasta de dados isolada da conta
     let profile = profile_dir(&app, &id);
-    let r1 = remove_dir_all_retry(&profile, 5);
+    let r1 = remove_dir_all_retry(&profile, 6);
     if let Err(e) = &r1 {
-        log_line(&app, &format!("aviso: não foi possível remover perfil da conta={id}: {e}"));
+        log_line(
+            &app,
+            &format!("aviso: n?o foi poss?vel remover perfil da conta={id}: {e}"),
+        );
     }
 
     // remove perfil nomeado do WebView2 (Windows)
@@ -3148,13 +3157,16 @@ fn delete_account_profile(
         .collect();
     for base in profile_lookup_roots(&app) {
         let p = base.join("EBWebView").join(format!("WV2Profile_{hex}"));
-        let r2 = remove_dir_all_retry(&p, 5);
+        let r2 = remove_dir_all_retry(&p, 6);
         if let Err(e) = &r2 {
-            log_line(&app, &format!("aviso: não foi possível remover WV2Profile {hex}: {e}"));
+            log_line(
+                &app,
+                &format!("aviso: n?o foi poss?vel remover WV2Profile {hex}: {e}"),
+            );
         }
     }
 
-    // no Linux, o WebKitGTK/WPE também grava cache/cookies em caminhos globais
+    // no Linux, o WebKitGTK/WPE tamb?m grava cache/cookies em caminhos globais
     #[cfg(target_os = "linux")]
     {
         if let Some(home) = std::env::home_dir() {
@@ -3162,19 +3174,38 @@ fn delete_account_profile(
                 home.join(".cache").join("WebKitGTK").join(id.as_str()),
                 home.join(".cache").join("webkitgtk").join(id.as_str()),
                 home.join(".config").join("webkitgtk").join(id.as_str()),
-                home.join(".local").join("share").join("webkitgtk").join(id.as_str()),
-                home.join(".local").join("share").join("WebKit2GTK").join(id.as_str()),
+                home.join(".local")
+                    .join("share")
+                    .join("webkitgtk")
+                    .join(id.as_str()),
+                home.join(".local")
+                    .join("share")
+                    .join("WebKit2GTK")
+                    .join(id.as_str()),
+                home.join(".local")
+                    .join("share")
+                    .join("Nexora")
+                    .join("profiles")
+                    .join(id.as_str()),
             ];
             for p in extra {
-                let r3 = remove_dir_all_retry(&p, 3);
+                let r3 = remove_dir_all_retry(&p, 4);
                 if let Err(e) = &r3 {
-                    log_line(&app, &format!("aviso: não foi possível remover {p:?}: {e}"));
+                    log_line(&app, &format!("aviso: n?o foi poss?vel remover {p:?}: {e}"));
                 }
             }
         }
     }
 
-    log_line(&app, &format!("perfil excluído conta={id}"));
+    // se o diret?rio principal ainda existe, reporta erro (para a UI mostrar)
+    if profile.exists() {
+        return Err(format!(
+            "N?o foi poss?vel remover completamente o perfil em {}. Feche o app e tente novamente.",
+            profile.display()
+        ));
+    }
+
+    log_line(&app, &format!("perfil exclu?do conta={id}"));
     let _ = app.emit("accounts-changed", ());
     Ok(())
 }
@@ -3194,7 +3225,8 @@ fn remove_dir_all_retry(path: &Path, attempts: u32) -> std::io::Result<()> {
             }
         }
     }
-    Err(last_err.unwrap_or_else(|| std::io::Error::new(std::io::ErrorKind::Other, "falha desconhecida")))
+    Err(last_err
+        .unwrap_or_else(|| std::io::Error::new(std::io::ErrorKind::Other, "falha desconhecida")))
 }
 
 #[tauri::command]
@@ -3433,6 +3465,22 @@ fn get_settings(state: State<'_, AppState>) -> Settings {
     state.settings.lock().unwrap().clone()
 }
 
+/// Retorna o HTML personalizado do app (para inje??o no frontend).
+#[tauri::command]
+fn get_custom_html(app: AppHandle) -> Result<String, String> {
+    let s = load_settings(&app);
+    Ok(s.custom_html_app)
+}
+
+/// Salva HTML personalizado do app.
+#[tauri::command]
+fn set_custom_html(app: AppHandle, html: String) -> Result<(), String> {
+    let mut s = load_settings(&app);
+    s.custom_html_app = html;
+    save_settings(&app, &s);
+    Ok(())
+}
+
 #[tauri::command]
 fn set_setting(
     app: AppHandle,
@@ -3479,6 +3527,9 @@ fn apply_setting(s: &mut Settings, key: &str, value: &serde_json::Value) {
         "font_family" => s.font_family = value.as_str().unwrap_or(&s.font_family).to_string(),
         "custom_css_app" => {
             s.custom_css_app = value.as_str().unwrap_or(&s.custom_css_app).to_string()
+        }
+        "custom_html_app" => {
+            s.custom_html_app = value.as_str().unwrap_or(&s.custom_html_app).to_string()
         }
         "force_wa_dark" => s.force_wa_dark = value.as_bool().unwrap_or(s.force_wa_dark),
         "global_css" => s.global_css = value.as_str().unwrap_or(&s.global_css).to_string(),
@@ -3649,8 +3700,62 @@ fn clear_custom_css(app: AppHandle) -> Result<(), String> {
 
 /// Lê um arquivo de texto do tema, se existir.
 fn read_theme_file(app: &AppHandle, name: &str, file: &str) -> Result<String, String> {
-    let path = theme_dir(app, name).join(file);
-    fs::read_to_string(&path).map_err(|_| format!("arquivo {file} não encontrado no tema {name}"))
+    let dir = theme_dir(app, name);
+    // 1) nome exato na raiz
+    let exact = dir.join(file);
+    if let Ok(v) = fs::read_to_string(&exact) {
+        if !v.trim().is_empty() {
+            return Ok(v);
+        }
+    }
+    // 2) procura por nome correspondente (raiz e 1 n?vel abaixo)
+    let want = file.to_lowercase();
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    let mut stack: Vec<PathBuf> = vec![dir.clone()];
+    while let Some(cur) = stack.pop() {
+        if let Ok(entries) = fs::read_dir(&cur) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    if cur == dir {
+                        stack.push(path);
+                    }
+                    continue;
+                }
+                if let Some(fname) = path.file_name().and_then(|n| n.to_str()) {
+                    let fl = fname.to_lowercase();
+                    let matches = if want == "app.css" {
+                        fl == "app.css" || fl.ends_with("-app.css") || fl.ends_with("_app.css")
+                    } else if want == "services.css" {
+                        fl == "services.css"
+                            || fl.ends_with("-services.css")
+                            || fl.ends_with("_services.css")
+                    } else if want == "services.js" {
+                        fl == "services.js"
+                            || fl.ends_with("-services.js")
+                            || fl.ends_with("_services.js")
+                    } else {
+                        fl == want
+                    };
+                    // evita confundir app.css com services.css
+                    let bad = (want == "services.css") && fl.ends_with("app.css");
+                    if matches && !bad {
+                        candidates.push(path);
+                    }
+                }
+            }
+        }
+    }
+    // preferir o caminho mais curto (raiz primeiro)
+    candidates.sort_by_key(|p| p.components().count());
+    for p in candidates {
+        if let Ok(v) = fs::read_to_string(&p) {
+            if !v.trim().is_empty() {
+                return Ok(v);
+            }
+        }
+    }
+    Err(format!("arquivo {file} n?o encontrado no tema {name}"))
 }
 
 /// Aplica um tema instalado: carrega app.css → custom_css_app, services.css → global_css,
@@ -4345,6 +4450,8 @@ pub fn run() {
             apply_theme_zip,
             remove_theme,
             clear_custom_css,
+            get_custom_html,
+            set_custom_html,
             reload_all_accounts,
         ])
         .run(tauri::generate_context!())

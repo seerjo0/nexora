@@ -114,6 +114,15 @@ mesma licença GPL-3.0.
 - Downloads com pasta configurável (seletor nativo de pastas), “Salvar como…” e abrir pasta
   ao concluir.
 
+
+### Personalização e temas
+- **Gerenciador de temas por ZIP** em **Configurações > Personalização**: instale, aplique e exclua temas.
+- Formato do ZIP (raiz ou 1 subpasta): `app.css` (ou `*-app.css`) para a UI do Nexora, `services.css` (ou `*-services.css`) e `services.js` (ou `*-services.js`) para WhatsApp/Telegram Web.
+- Ao aplicar um tema, o Nexora salva a personalização e **recarrega automaticamente** as páginas dos perfis.
+- **Limpar CSS/tema personalizado** / **Restaurar visual padrão** remove CSS/JS/tema/HTML customizado e volta ao visual original.
+- **Editor avançado de HTML** da interface do app (para personalização completa). Use com cuidado: HTML inválido pode quebrar a UI.
+- Mods visuais/privacidade (injeção CSS/JS) e personalização de cor/fonte/densidade continuam disponíveis.
+
 ### Sistema
 - **Notificações nativas** (Windows e Linux): título = nome da conta; corpo =
   `Contato: mensagem` (o contato e o conteúdo podem ser ocultados nas configurações). Clicar
@@ -149,18 +158,18 @@ mesma licença GPL-3.0.
 ### Windows (instalador recomendado)
 
 1. Abra a página de **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**.
-2. Baixe **`Nexora_5.2.1_x64-setup.exe`** (NSIS, instalação por usuário).
+2. Baixe **`Nexora_6.0.6_x64-setup.exe`** (NSIS, instalação por usuário).
 3. Execute o instalador. Como o binário **não é assinado digitalmente**, o SmartScreen pode
    exibir “O Windows protegeu o computador”. Clique em **Mais informações → Executar assim
    mesmo**.
 4. Abra o Nexora pelo atalho do Menu Iniciar.
 
-Também são publicados instaladores **MSI** (`Nexora_5.2.1_x64_pt-BR.msi` e `en-US`) e uma
+Também são publicados instaladores **MSI** (`Nexora_6.0.6_x64_pt-BR.msi` e `en-US`) e uma
 versão **portátil** em ZIP (quando disponível nos assets da release).
 
 > [!TIP]
 > Instalação silenciosa (implantação em massa):
-> `Nexora_5.2.1_x64-setup.exe /S /D=C:\Pasta\Nexora`
+> `Nexora_6.0.6_x64-setup.exe /S /D=C:\Pasta\Nexora`
 
 ### Linux (.deb e .rpm)
 
@@ -170,14 +179,14 @@ Baixe o pacote da arquitetura **x86_64** na página de
 **Debian, Ubuntu, Linux Mint e derivados:**
 
 ```bash
-sudo apt install ./Nexora_5.2.1_amd64.deb
+sudo apt install ./Nexora_6.0.6_amd64.deb
 ```
 
 **Fedora, RHEL, openSUSE e derivados:**
 
 ```bash
-sudo dnf install ./Nexora-5.2.1-1.x86_64.rpm
-# openSUSE: sudo zypper install ./Nexora-5.2.1-1.x86_64.rpm
+sudo dnf install ./Nexora-6.0.6-1.x86_64.rpm
+# openSUSE: sudo zypper install ./Nexora-6.0.6-1.x86_64.rpm
 ```
 
 Abra o **Nexora** pelo menu de aplicativos ou execute `nexora` no terminal. Se a janela ficar

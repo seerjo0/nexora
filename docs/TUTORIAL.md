@@ -1,6 +1,6 @@
 # Tutorial do Nexora
 
-Guia completo de uso do **Nexora 5.2.1** no Windows e no Linux. Se você só quer instalar e
+Guia completo de uso do **Nexora 6.0.6** no Windows e no Linux. Se você só quer instalar e
 começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 > [!NOTE]
@@ -33,7 +33,7 @@ começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 1. Baixe o instalador mais recente em
    **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
-   `Nexora_5.2.1_x64-setup.exe`.
+   `Nexora_6.0.6_x64-setup.exe`.
 2. Execute o arquivo. Como o Nexora **não é assinado digitalmente**, o Windows pode exibir
    o aviso do SmartScreen. Clique em **Mais informações → Executar assim mesmo**.
 3. Conclua o assistente. A instalação é **por usuário** (não pede administrador) e cria
@@ -48,13 +48,13 @@ começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 1. Baixe o pacote da sua distro em
    **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
-   `Nexora_5.2.1_amd64.deb` (Debian/Ubuntu/Mint) ou `Nexora-5.2.1-1.x86_64.rpm`
+   `Nexora_6.0.6_amd64.deb` (Debian/Ubuntu/Mint) ou `Nexora-6.0.6-1.x86_64.rpm`
    (Fedora/RHEL/openSUSE).
 2. Instale:
 
    ```bash
-   sudo apt install ./Nexora_5.2.1_amd64.deb
-   # ou: sudo dnf install ./Nexora-5.2.1-1.x86_64.rpm
+   sudo apt install ./Nexora_6.0.6_amd64.deb
+   # ou: sudo dnf install ./Nexora-6.0.6-1.x86_64.rpm
    ```
 
 3. Abra **Nexora** pelo menu de aplicativos ou execute `nexora`.
@@ -366,6 +366,23 @@ Em **Configurações → Versão**:
 
 As atualizações são **assinadas digitalmente**; pacotes sem assinatura válida são recusados.
 O tema e o idioma dos serviços não mudam durante a atualização.
+
+## 10.1 Temas por ZIP (manual rápido)
+
+Em **Configurações > Personalização > Gerenciador de temas (ZIP)**:
+
+1. Clique em **Selecionar arquivo** e escolha um `.zip`.
+2. Clique em **Instalar tema** e informe um nome.
+3. Na lista de temas, clique em **Aplicar** (ou selecione o tema). O Nexora aplica o CSS/JS e recarrega as páginas dos perfis automaticamente.
+4. Para voltar ao padrão, use **Limpar CSS/tema personalizado** (ou **Restaurar visual padrão**).
+
+**Formato do ZIP** (arquivos na raiz ou dentro de 1 subpasta):
+
+- `app.css` (ou `*-app.css`) — CSS da interface do Nexora.
+- `services.css` (ou `*-services.css`) — CSS injetado nas páginas do WhatsApp/Telegram.
+- `services.js` (ou `*-services.js`) — JS injetado nas páginas do WhatsApp/Telegram.
+
+Também há um **Editor avançado de HTML** para personalizar a interface do app. Use com cautela e mantenha backup do HTML/CSS antes de alterações grandes.
 
 ## 11. Deep links
 
