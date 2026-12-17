@@ -1,4 +1,4 @@
-// Nexora 6.0.4 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.0.5 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -1445,9 +1445,9 @@ function wire() {
       if (!name) return;
       installBtn.disabled = true;
       installBtn.textContent = "Instalando…";
-      try {
-        const reader = new FileReader();
-        reader.onload = async (e) => {
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
           const base64 = e.target.result.split(",")[1]; // remove data:URL prefix se houver
           await invoke("install_theme", { name, zip_base64: base64 });
           zipInput.value = "";
@@ -1455,12 +1455,32 @@ function wire() {
           installBtn.textContent = "Instalar tema";
           setThemeStatus("Tema instalado: " + name);
           await listThemes();
-        };
-        reader.readAsDataURL(file);
-      } catch (err) {
+        } catch (err) {
+          installBtn.disabled = false;
+          installBtn.textContent = "Instalar tema";
+          setThemeStatus("Erro ao instalar: " + (err?.message || err), true);
+        }
+      };
+      reader.onerror = () => {
         installBtn.disabled = false;
         installBtn.textContent = "Instalar tema";
-        setThemeStatus("Erro ao instalar: " + (err?.message || err), true);
+        setThemeStatus("Erro ao ler o arquivo ZIP.", true);
+      };
+      reader.readAsDataURL(file);
+    };
+  }
+
+  const clearCssBtn = $("#clear-custom-css");
+  if (clearCssBtn) {
+    clearCssBtn.onclick = async () => {
+      if (!confirm("Isso removerá todo CSS/tema personalizado e voltará ao visual padrão do app. Deseja continuar?")) return;
+      try {
+        await invoke("clear_custom_css");
+        await invoke("reload_all_accounts");
+        setThemeStatus("CSS/tema personalizado limpo.");
+        await listThemes();
+      } catch (err) {
+        setThemeStatus("Erro ao limpar CSS: " + (err?.message || err), true);
       }
     };
   }

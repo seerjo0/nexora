@@ -3133,9 +3133,13 @@ fn delete_account_profile(
     if let Some(win) = app.get_webview(&label) {
         let _ = win.close();
     }
+
     // remove pasta de dados isolada da conta
     let profile = profile_dir(&app, &id);
-    let _ = remove_dir_all_retry(&profile, 5);
+    let r1 = remove_dir_all_retry(&profile, 5);
+    if let Err(e) = &r1 {
+        log_line(&app, &format!("aviso: não foi possível remover perfil da conta={id}: {e}"));
+    }
 
     // remove perfil nomeado do WebView2 (Windows)
     let hex: String = profile_ident(&id)
@@ -3143,10 +3147,11 @@ fn delete_account_profile(
         .map(|b| format!("{b:02x}"))
         .collect();
     for base in profile_lookup_roots(&app) {
-        let _ = remove_dir_all_retry(
-            &base.join("EBWebView").join(format!("WV2Profile_{hex}")),
-            5,
-        );
+        let p = base.join("EBWebView").join(format!("WV2Profile_{hex}"));
+        let r2 = remove_dir_all_retry(&p, 5);
+        if let Err(e) = &r2 {
+            log_line(&app, &format!("aviso: não foi possível remover WV2Profile {hex}: {e}"));
+        }
     }
 
     // no Linux, o WebKitGTK/WPE também grava cache/cookies em caminhos globais
@@ -3158,9 +3163,13 @@ fn delete_account_profile(
                 home.join(".cache").join("webkitgtk").join(id.as_str()),
                 home.join(".config").join("webkitgtk").join(id.as_str()),
                 home.join(".local").join("share").join("webkitgtk").join(id.as_str()),
+                home.join(".local").join("share").join("WebKit2GTK").join(id.as_str()),
             ];
             for p in extra {
-                let _ = remove_dir_all_retry(&p, 3);
+                let r3 = remove_dir_all_retry(&p, 3);
+                if let Err(e) = &r3 {
+                    log_line(&app, &format!("aviso: não foi possível remover {p:?}: {e}"));
+                }
             }
         }
     }
@@ -3582,7 +3591,13 @@ fn install_theme(app: AppHandle, name: String, zip_base64: String) -> Result<(),
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     use base64::{engine::general_purpose::STANDARD, Engine as _};
-    let data = STANDARD.decode(&zip_base64).map_err(|e| e.to_string())?;
+    // o frontend pode enviar com ou without o prefixo "data:application/zip;base64,"
+    let b64 = if let Some(idx) = zip_base64.find(',') {
+        &zip_base64[idx + 1..]
+    } else {
+        zip_base64.as_str()
+    };
+    let data = STANDARD.decode(b64).map_err(|e| e.to_string())?;
     let cursor = std::io::Cursor::new(data);
     let mut archive = zip::ZipArchive::new(cursor).map_err(|e| e.to_string())?;
     for i in 0..archive.len() {
@@ -3615,6 +3630,20 @@ fn remove_theme(app: AppHandle, name: String) -> Result<(), String> {
     let dir = theme_dir(&app, &name);
     fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
     log_line(&app, &format!("tema removido: {name}"));
+    Ok(())
+}
+
+/// Limpa todo CSS/JS/tema personalizado, voltando ao visual padrão do app.
+/// Também remove o active_theme para que nenhum tema ZIP fique aplicado.
+#[tauri::command]
+fn clear_custom_css(app: AppHandle) -> Result<(), String> {
+    let mut s = load_settings(&app);
+    s.custom_css_app = String::new();
+    s.global_css = String::new();
+    s.global_js = String::new();
+    s.active_theme = String::new();
+    save_settings(&app, &s);
+    log_line(&app, "css/tema personalizado limpo");
     Ok(())
 }
 
@@ -4315,6 +4344,7 @@ pub fn run() {
             install_theme,
             apply_theme_zip,
             remove_theme,
+            clear_custom_css,
             reload_all_accounts,
         ])
         .run(tauri::generate_context!())
