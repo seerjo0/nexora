@@ -114,21 +114,14 @@
             <section class="settings-panel" data-panel="personalizacao">
               <h2>Personalização</h2>
               <fieldset class="group">
-                <legend>Tema pré-definido</legend>
+                <legend>Gerenciador de temas (ZIP)</legend>
                 <div class="row">
-                  <select id="set-theme-preset" style="min-width:260px; max-width:420px;">
-                    <option value="">Nenhum (usar cor de destaque)</option>
-                    <option value="zelda">The Legend of Zelda</option>
-                    <option value="cyberpunk">Cyberpunk 2077</option>
-                    <option value="princesas">Princesas</option>
-                    <option value="madeira">Amadeirado</option>
-                    <option value="dark">Dark</option>
-                    <option value="amoled">Amoled</option>
-                    <option value="alto-contraste">Alto Contraste</option>
-                    <option value="ragnarok">Ragnarok Online</option>
-                  </select>
+                  <input type="file" id="set-theme-zip" accept=".zip" />
+                  <button id="install-theme-zip" class="btn" type="button">Instalar tema</button>
                 </div>
-                <p class="note">Ao escolher um tema pré-definido, as cores da interface são definidas pelo tema. A cor de destaque personalizada fica desativada enquanto um tema estiver ativo.</p>
+                <p class="note">Envie um ZIP contendo app.css (interface do Nexora), services.css e/ou services.js (WhatsApp/Telegram Web).</p>
+                <div id="themes-list" class="themes-list"></div>
+                <p id="theme-status" class="note" hidden></p>
               </fieldset>
               <fieldset class="group">
                 <legend>Cor de destaque (accent)</legend>
@@ -145,16 +138,6 @@
                 <label class="row">Família <input type="text" id="set-font-family" placeholder="Segoe UI" /></label>
                 <label class="row">Tamanho (pt) <input type="number" id="set-font-size" min="8" max="24" value="9" /></label>
               </fieldset>
-              <fieldset class="group">
-                <legend>CSS extra da interface (aplicado por último)</legend>
-                <textarea id="set-custom-css-app" rows="4" placeholder="/* seu CSS aqui */"></textarea>
-              </fieldset>
-              <fieldset class="group">
-                <legend>CSS/JavaScript nos serviços (global)</legend>
-                <label class="row">CSS global <textarea id="set-global-css" rows="3"></textarea></label>
-                <label class="row">JS global <textarea id="set-global-js" rows="3"></textarea></label>
-              </fieldset>
-              <button id="apply-custom" class="btn primary">Aplicar</button>
             </section>
 
             <!-- Mods (tipo WawPlus: injeções de CSS/JS nos webviews dos serviços) -->

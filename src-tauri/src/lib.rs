@@ -26,7 +26,7 @@
 
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -326,6 +326,9 @@ pub struct Settings {
     // UI
     #[serde(default)]
     pub sidebar_collapsed: bool,
+    // tema instalado via ZIP (gerenciador de temas)
+    #[serde(default)]
+    pub active_theme: String,
 }
 
 fn default_theme() -> String {
@@ -365,6 +368,7 @@ impl Default for Settings {
             links_whatsapp: true,
             links_telegram: true,
             sidebar_collapsed: false,
+            active_theme: String::new(),
         }
     }
 }
@@ -3124,25 +3128,64 @@ fn delete_account_profile(
     _state: State<'_, AppState>,
     id: String,
 ) -> Result<(), String> {
-    // fecha a janela WebView da conta se estiver aberta
+    // fecha a janela WebView da conta se estiver aberta (libera locks de arquivo)
     let label = window_label_for_id(&app, &id);
     if let Some(win) = app.get_webview(&label) {
         let _ = win.close();
     }
-    // remove pasta de dados isolada
+    // remove pasta de dados isolada da conta
     let profile = profile_dir(&app, &id);
-    let _ = fs::remove_dir_all(&profile);
+    let _ = remove_dir_all_retry(&profile, 5);
+
     // remove perfil nomeado do WebView2 (Windows)
     let hex: String = profile_ident(&id)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
     for base in profile_lookup_roots(&app) {
-        let _ = fs::remove_dir_all(base.join("EBWebView").join(format!("WV2Profile_{hex}")));
+        let _ = remove_dir_all_retry(
+            &base.join("EBWebView").join(format!("WV2Profile_{hex}")),
+            5,
+        );
     }
+
+    // no Linux, o WebKitGTK/WPE também grava cache/cookies em caminhos globais
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(home) = std::env::home_dir() {
+            let extra = [
+                home.join(".cache").join("WebKitGTK").join(id.as_str()),
+                home.join(".cache").join("webkitgtk").join(id.as_str()),
+                home.join(".config").join("webkitgtk").join(id.as_str()),
+                home.join(".local").join("share").join("webkitgtk").join(id.as_str()),
+            ];
+            for p in extra {
+                let _ = remove_dir_all_retry(&p, 3);
+            }
+        }
+    }
+
     log_line(&app, &format!("perfil excluído conta={id}"));
     let _ = app.emit("accounts-changed", ());
     Ok(())
+}
+
+/// Remove um diretório tentando várias vezes (arquivos podem ficar travados pelo
+/// webview mesmo após fechar).
+fn remove_dir_all_retry(path: &Path, attempts: u32) -> std::io::Result<()> {
+    let mut last_err = None;
+    for i in 0..attempts {
+        match fs::remove_dir_all(path) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                last_err = Some(e);
+                if i + 1 < attempts {
+                    std::thread::sleep(std::time::Duration::from_millis(300 * (i + 1) as u64));
+                }
+            }
+        }
+    }
+    Err(last_err.unwrap_or_else(|| std::io::Error::new(std::io::ErrorKind::Other, "falha desconhecida")))
 }
 
 #[tauri::command]
@@ -3496,6 +3539,123 @@ fn open_data_folder(app: AppHandle, which: String) -> Result<(), String> {
     #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = path;
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------------- gerenciador de temas (ZIP)
+// Temas instalados pelo usuário ficam em: local_data_dir()/themes/<nome>/
+// Cada tema pode conter: app.css (UI do Nexora), services.css (WhatsApp/Telegram),
+// services.js (injeção JS nos serviços).
+fn themes_dir(app: &AppHandle) -> PathBuf {
+    local_data_dir(app).join("themes")
+}
+fn theme_dir(app: &AppHandle, name: &str) -> PathBuf {
+    themes_dir(app).join(name)
+}
+
+/// Lista os temas instalados (nome dos subdiretórios de themes/).
+#[tauri::command]
+fn list_themes(app: AppHandle) -> Result<Vec<String>, String> {
+    let dir = themes_dir(&app);
+    let _ = fs::create_dir_all(&dir);
+    let mut names = Vec::new();
+    for entry in fs::read_dir(&dir).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        if entry.file_type().map_err(|e| e.to_string())?.is_dir() {
+            if let Some(n) = entry.file_name().to_str() {
+                names.push(n.to_string());
+            }
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+/// Instala um tema a partir de um ZIP enviado como base64.
+#[tauri::command]
+fn install_theme(app: AppHandle, name: String, zip_base64: String) -> Result<(), String> {
+    if name.is_empty() || name.contains(|c| matches!(c, '/' | '\\' | '\0')) {
+        return Err("Nome de tema inválido.".into());
+    }
+    let dir = theme_dir(&app, &name);
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let data = STANDARD.decode(&zip_base64).map_err(|e| e.to_string())?;
+    let cursor = std::io::Cursor::new(data);
+    let mut archive = zip::ZipArchive::new(cursor).map_err(|e| e.to_string())?;
+    for i in 0..archive.len() {
+        let mut file = archive.by_index(i).map_err(|e| e.to_string())?;
+        let outpath = match file.enclosed_name() {
+            Some(p) => dir.join(p),
+            None => continue,
+        };
+        // segura contra path traversal
+        if !outpath.starts_with(&dir) {
+            continue;
+        }
+        if (&*file.name()).ends_with('/') {
+            fs::create_dir_all(&outpath).map_err(|e| e.to_string())?;
+        } else {
+            if let Some(parent) = outpath.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            let mut out = fs::File::create(&outpath).map_err(|e| e.to_string())?;
+            std::io::copy(&mut file, &mut out).map_err(|e| e.to_string())?;
+        }
+    }
+    log_line(&app, &format!("tema instalado: {name}"));
+    Ok(())
+}
+
+/// Remove um tema instalado.
+#[tauri::command]
+fn remove_theme(app: AppHandle, name: String) -> Result<(), String> {
+    let dir = theme_dir(&app, &name);
+    fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
+    log_line(&app, &format!("tema removido: {name}"));
+    Ok(())
+}
+
+/// Lê um arquivo de texto do tema, se existir.
+fn read_theme_file(app: &AppHandle, name: &str, file: &str) -> Result<String, String> {
+    let path = theme_dir(app, name).join(file);
+    fs::read_to_string(&path).map_err(|_| format!("arquivo {file} não encontrado no tema {name}"))
+}
+
+/// Aplica um tema instalado: carrega app.css → custom_css_app, services.css → global_css,
+/// services.js → global_js, e grava active_theme nas settings.
+#[tauri::command]
+fn apply_theme_zip(app: AppHandle, name: String) -> Result<(), String> {
+    let dir = theme_dir(&app, &name);
+    if !dir.is_dir() {
+        return Err(format!("tema '{name}' não encontrado"));
+    }
+    let app_css = read_theme_file(&app, &name, "app.css").unwrap_or_default();
+    let svc_css = read_theme_file(&app, &name, "services.css").unwrap_or_default();
+    let svc_js = read_theme_file(&app, &name, "services.js").unwrap_or_default();
+
+    let mut s = load_settings(&app);
+    s.active_theme = name.clone();
+    s.custom_css_app = app_css;
+    s.global_css = svc_css;
+    s.global_js = svc_js;
+    save_settings(&app, &s);
+
+    log_line(&app, &format!("tema aplicado: {name}"));
+    Ok(())
+}
+
+/// Recarrega todos os webviews de conta para aplicar o tema nos serviços.
+#[tauri::command]
+fn reload_all_accounts(app: AppHandle) -> Result<(), String> {
+    let st = app.state::<AppState>();
+    let accounts = st.accounts.lock().map_err(|e| e.to_string())?;
+    let ids: Vec<String> = accounts.iter().map(|a| a.id.clone()).collect();
+    drop(accounts);
+    for id in ids {
+        let _ = reload_account(app.clone(), id);
     }
     Ok(())
 }
@@ -4150,7 +4310,12 @@ pub fn run() {
             open_external_url,
             notify,
             set_webviews_visible,
-            set_sidebar_collapsed
+            set_sidebar_collapsed,
+            list_themes,
+            install_theme,
+            apply_theme_zip,
+            remove_theme,
+            reload_all_accounts,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Nexora");

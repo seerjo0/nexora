@@ -1,6 +1,6 @@
 [package]
 name = "nexora"
-version = "6.0.3"
+version = "6.0.4"
 description = "Nexora - hub multichat modular para Windows e Linux (WhatsApp + Telegram), fork do ZapZap, reescrito em Rust + Tauri 2"
 authors = ["Nexora contributors"]
 edition = "2021"
@@ -24,6 +24,7 @@ uuid = { version = "1", features = ["v4"] }
 anyhow = "1"
 url = "2"
 base64 = "0.22"
+zip = "1"
 
 # Plugins Tauri 2
 tauri-plugin-notification = "2"

@@ -1,4 +1,4 @@
-// Nexora 6.0.3 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.0.4 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -976,7 +976,7 @@ function anyModalOpen() {
   const s = $("#settings"); const a = $("#account-modal"); const u = $("#update-modal");
   return (s && !s.hidden) || (a && !a.hidden) || (u && !u.hidden);
 }
-function openSettings() { $("#settings").hidden = false; setWebviewsVisible(false); syncSettingsForm(); renderAccountSettings(); renderUpdateState(); }
+function openSettings() { $("#settings").hidden = false; setWebviewsVisible(false); syncSettingsForm(); renderAccountSettings(); renderUpdateState(); listThemes(); }
 function closeSettings() { $("#settings").hidden = true; if (!anyModalOpen()) setWebviewsVisible(true); }
 
 async function syncSettingsForm() {
@@ -999,8 +999,6 @@ async function syncSettingsForm() {
   text("#set-downloads-path", s.downloads_path);
   set("#set-downloads-ask", s.downloads_ask);
   set("#set-downloads-open", s.downloads_open_folder);
-  const presetSelect = $("#set-theme-preset");
-  if (presetSelect) presetSelect.value = s.theme_preset || "";
   const accent = s.accent_color || "#21c063";
   $("#set-accent").value = accent; $("#set-accent-hex").value = accent;
   set("#set-compact", s.compact);
@@ -1364,27 +1362,110 @@ function wire() {
   $("#set-accent").oninput = (e) => accent(e.target.value);
   $("#set-accent-hex").onchange = (e) => accent(e.target.value);
   $("#reset-accent").onclick = () => accent("#21c063");
-  const themePreset = $("#set-theme-preset");
-  if (themePreset) {
-    themePreset.onchange = async (e) => {
-      await setSetting("theme_preset", e.target.value);
-      const s = state.settings || {};
-      const active = modsFromSettings(s);
-      applyMods(active);
-    };
-  }
   bindCheck("#set-compact", (v) => setSetting("compact", v));
   bindCheck("#set-sidebar-collapsed", (v) => { applyCollapsed(v); setSetting("sidebar_collapsed", v); invoke("set_sidebar_collapsed", { collapsed: v }).catch(()=>{}); });
   $("#set-font-family").onchange = (e) => setSetting("font_family", e.target.value);
   $("#set-font-size").onchange = (e) => setSetting("font_size", parseInt(e.target.value || "9", 10));
-  $("#apply-custom").onclick = async () => {
-    await setSetting("custom_css_app", $("#set-custom-css-app").value);
-    await setSetting("global_css", $("#set-global-css").value);
-    await setSetting("global_js", $("#set-global-js").value);
-    const s = state.settings || {};
-    const active = modsFromSettings(s);
-    applyMods(active);
-  };
+
+  // ------- gerenciador de temas (ZIP) -------
+  const themeStatus = $("#theme-status");
+  function setThemeStatus(msg, ms = 2500) {
+    if (!themeStatus) return;
+    themeStatus.hidden = false;
+    themeStatus.textContent = msg;
+    setTimeout(() => { themeStatus.hidden = true; }, ms);
+  }
+
+  async function listThemes() {
+    try {
+      const names = await invoke("list_themes");
+      const list = $("#themes-list");
+      if (!list) return;
+      list.innerHTML = "";
+      const s = state.settings || {};
+      const active = s.active_theme || "";
+      for (const name of names) {
+        const item = document.createElement("div");
+        item.className = "theme-item";
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "theme-zip";
+        radio.value = name;
+        radio.checked = name === active;
+        radio.onchange = async () => {
+          if (radio.checked) {
+            await invoke("apply_theme_zip", { name });
+            await invoke("reload_all_accounts");
+            setThemeStatus("Tema aplicado: " + name);
+            listThemes();
+          }
+        };
+        const info = document.createElement("div"); info.className = "theme-info";
+        const nameEl = document.createElement("div"); nameEl.className = "theme-name"; nameEl.textContent = name;
+        const desc = document.createElement("div"); desc.className = "theme-desc"; desc.textContent = "Tema instalado";
+        info.append(nameEl, desc);
+        const actions = document.createElement("div"); actions.className = "theme-actions";
+        const btnApply = document.createElement("button");
+        btnApply.type = "button"; btnApply.className = "btn";
+        btnApply.textContent = name === active ? "Aplicado" : "Aplicar";
+        btnApply.disabled = name === active;
+        btnApply.onclick = async () => {
+          await invoke("apply_theme_zip", { name });
+          await invoke("reload_all_accounts");
+          setThemeStatus("Tema aplicado: " + name);
+          listThemes();
+        };
+        const btnRemove = document.createElement("button");
+        btnRemove.type = "button"; btnRemove.className = "btn";
+        btnRemove.textContent = "Excluir";
+        btnRemove.style.background = "#e01b24"; btnRemove.style.color = "#fff"; btnRemove.style.borderColor = "#e01b24";
+        btnRemove.onclick = async () => {
+          if (confirm("Excluir o tema \"" + name + "\"? Isso não poderá ser desfeito.")) {
+            await invoke("remove_theme", { name });
+            setThemeStatus("Tema excluído: " + name);
+            listThemes();
+          }
+        };
+        actions.append(btnApply, btnRemove);
+        item.append(radio, info, actions);
+        list.append(item);
+      }
+    } catch (e) {
+      console.error("list_themes", e);
+    }
+  }
+
+  const zipInput = $("#set-theme-zip");
+  const installBtn = $("#install-theme-zip");
+  if (zipInput && installBtn) {
+    installBtn.onclick = async () => {
+      const file = zipInput.files && zipInput.files[0];
+      if (!file) { setThemeStatus("Selecione um arquivo ZIP."); return; }
+      const name = prompt("Nome do tema (ex.: hyrule):", file.name.replace(/\.zip$/i, ""));
+      if (!name) return;
+      installBtn.disabled = true;
+      installBtn.textContent = "Instalando…";
+      try {
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+          const base64 = e.target.result.split(",")[1]; // remove data:URL prefix se houver
+          await invoke("install_theme", { name, zip_base64: base64 });
+          zipInput.value = "";
+          installBtn.disabled = false;
+          installBtn.textContent = "Instalar tema";
+          setThemeStatus("Tema instalado: " + name);
+          await listThemes();
+        };
+        reader.readAsDataURL(file);
+      } catch (err) {
+        installBtn.disabled = false;
+        installBtn.textContent = "Instalar tema";
+        setThemeStatus("Erro ao instalar: " + (err?.message || err), true);
+      }
+    };
+  }
+  // listar temas ao abrir as configurações
+  listThemes();
 
   // avançado
   bindCheck("#set-devtools", (v) => setSetting("devtools", v));
