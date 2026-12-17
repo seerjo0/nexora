@@ -1,4 +1,4 @@
-// Nexora 6.0.2 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.0.3 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -866,6 +866,14 @@ function renderAccountSettings() {
       remove.textContent = "Remover foto";
       actions.append(remove);
     }
+    const delProfile = document.createElement("button");
+    delProfile.type = "button";
+    delProfile.className = "btn profile-delete";
+    delProfile.textContent = "Excluir perfil";
+    delProfile.style.background = "#e01b24";
+    delProfile.style.color = "#fff";
+    delProfile.style.borderColor = "#e01b24";
+    actions.append(delProfile);
 
     fields.append(serviceRow, nameLabel, colorLabel, actions);
     row.append(preview, fields);
@@ -1210,6 +1218,14 @@ function wire() {
         requestAvatarCapture(id, e.target.closest("button"));
       } else if (e.target.closest(".profile-remove")) {
         clearAvatar(id);
+      } else if (e.target.closest(".profile-delete")) {
+        if (confirm("Excluir o perfil desta conta apagará cookies, sessão e dados salvos. A conta continuará listada, mas você precisará fazer login novamente. Deseja continuar?")) {
+          invoke("delete_account_profile", { id }).then(() => {
+            refreshAccounts();
+          }).catch((err) => {
+            setAvatarStatus("Erro ao excluir perfil: " + (err?.message || err), true);
+          });
+        }
       }
     });
     accList.addEventListener("change", (e) => {

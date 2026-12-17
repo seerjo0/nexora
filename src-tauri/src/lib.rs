@@ -638,6 +638,9 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
         .data_directory(data_dir)
         // perfil WebView2 exclusivo → cookies/storage separados mesmo se o ambiente for compartilhado
         .profile_identifier(profile_ident(&account.id))
+        // Força User-Agent de Chrome no Linux para serviços web exibirem
+        // "Continuar conectado / Manter sessão" (ex.: WhatsApp Web).
+        .initialization_script(USER_AGENT_SHIM_JS)
         // intercepta a Notification API ANTES dos scripts do serviço: assim os
         // toasts nativos do Windows usam o remetente/mensagem reais.
         .initialization_script(notify_shim_js(service))
@@ -2462,6 +2465,20 @@ const TG_AVATAR_CAPTURE_JS: &str = r#"
 })();
 "#;
 
+// Shim que força o User-Agent a ser interpretado como Chrome no Linux, para que
+// serviços web (ex.: WhatsApp Web) exibam a opção "Continuar conectado / Manter sessão".
+// O WebKitGTK padrão expõe um UA que o WhatsApp não reconhece como navegador capaz
+// de manter sessão, então a caixinha de "Continuar conectado" nunca aparece.
+const USER_AGENT_SHIM_JS: &str = r#"
+(function () {
+  try {
+    var ua = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+    Object.defineProperty(navigator, 'userAgent', { get: function () { return ua; }, configurable: true });
+    Object.defineProperty(navigator, 'platform', { get: function () { return 'Linux x86_64'; }, configurable: true });
+  } catch (e) {}
+})();
+"#;
+
 /// Prefixo/sufixo invisível usado pelo shim JS para transportar o payload no título.
 const NOTIFY_MARK: &str = "\u{2063}WN\u{2063}";
 /// Canal do clique esquerdo em link (shim JS → Rust).
@@ -2936,45 +2953,61 @@ async fn check_update(app: AppHandle) -> Result<UpdateInfo, String> {
 }
 
 /// Baixa a atualização assinada e a instala. No Windows (NSIS) o instalador é
-/// executado pelo plugin; ao terminar, o app reinicia.
+/// executado pelo plugin; ao terminar, o app reinicia. No Linux não há suporte
+/// à instalação automática de .deb/.rpm pelo plugin, então abre a página de
+/// releases para o usuário baixar manualmente.
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), String> {
-    let updater = app
-        .updater()
-        .map_err(|e| format!("atualizador indisponível: {e}"))?;
-    let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
-        return Err("Nenhuma atualização disponível.".into());
-    };
-    log_line(&app, &format!("baixando atualização {}", update.version));
+    #[cfg(target_os = "linux")]
+    {
+        let _ = app.shell().open(
+            "https://github.com/seerjo0/nexura/releases/latest".to_string(),
+            None,
+        );
+        return Err(
+            "No Linux, atualize baixando o .deb/.rpm na página de releases (aberta no navegador)."
+                .into(),
+        );
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let updater = app
+            .updater()
+            .map_err(|e| format!("atualizador indisponível: {e}"))?;
+        let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
+            return Err("Nenhuma atualização disponível.".into());
+        };
+        log_line(&app, &format!("baixando atualização {}", update.version));
 
-    let downloaded = Arc::new(AtomicU64::new(0));
-    let total = Arc::new(AtomicU64::new(0));
-    let emit_app = app.clone();
-    let dl = downloaded.clone();
-    let tot = total.clone();
+        let downloaded = Arc::new(AtomicU64::new(0));
+        let total = Arc::new(AtomicU64::new(0));
+        let emit_app = app.clone();
+        let dl = downloaded.clone();
+        let tot = total.clone();
 
-    update
-        .download_and_install(
-            move |chunk: usize, content_length: Option<u64>| {
-                let done = dl.fetch_add(chunk as u64, Ordering::Relaxed) + chunk as u64;
-                if let Some(len) = content_length {
-                    tot.store(len, Ordering::Relaxed);
-                }
-                let _ = emit_app.emit(
-                    "update-progress",
-                    serde_json::json!({
-                        "downloaded": done,
-                        "total": tot.load(Ordering::Relaxed),
-                    }),
-                );
-            },
-            || {},
-        )
-        .await
-        .map_err(|e| e.to_string())?;
+        update
+            .download_and_install(
+                move |chunk: usize, content_length: Option<u64>| {
+                    let done = dl.fetch_add(chunk as u64, Ordering::Relaxed) + chunk as u64;
+                    if let Some(len) = content_length {
+                        tot.store(len, Ordering::Relaxed);
+                    }
+                    let _ = emit_app.emit(
+                        "update-progress",
+                        serde_json::json!({
+                            "downloaded": done,
+                            "total": tot.load(Ordering::Relaxed),
+                        }),
+                    );
+                },
+                || {},
+            )
+            .await
+            .map_err(|e| e.to_string())?;
 
-    log_line(&app, "atualização instalada; reiniciando");
-    app.restart();
+        log_line(&app, "atualização instalada; reiniciar");
+        app.restart();
+    }
 }
 
 /// Verifica uma vez por inicialização, sem travar o startup. O frontend recebe
@@ -3078,6 +3111,36 @@ fn remove_account(app: AppHandle, state: State<'_, AppState>, id: String) -> Res
         let _ = fs::remove_dir_all(base.join("EBWebView").join(format!("WV2Profile_{hex}")));
     }
     drop(accounts);
+    let _ = app.emit("accounts-changed", ());
+    Ok(())
+}
+
+/// Exclui apenas o perfil de dados da conta (cookies, IndexedDB, storage), mantendo
+/// a conta cadastrada. Útil quando a sessão está corrompida ou o usuário quer fazer
+/// login novamente do zero. A conta continua listada, mas precisa ser reautenticada.
+#[tauri::command]
+fn delete_account_profile(
+    app: AppHandle,
+    _state: State<'_, AppState>,
+    id: String,
+) -> Result<(), String> {
+    // fecha a janela WebView da conta se estiver aberta
+    let label = window_label_for_id(&app, &id);
+    if let Some(win) = app.get_webview(&label) {
+        let _ = win.close();
+    }
+    // remove pasta de dados isolada
+    let profile = profile_dir(&app, &id);
+    let _ = fs::remove_dir_all(&profile);
+    // remove perfil nomeado do WebView2 (Windows)
+    let hex: String = profile_ident(&id)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    for base in profile_lookup_roots(&app) {
+        let _ = fs::remove_dir_all(base.join("EBWebView").join(format!("WV2Profile_{hex}")));
+    }
+    log_line(&app, &format!("perfil excluído conta={id}"));
     let _ = app.emit("accounts-changed", ());
     Ok(())
 }
@@ -4067,6 +4130,7 @@ pub fn run() {
             list_accounts,
             add_account,
             remove_account,
+            delete_account_profile,
             rename_account,
             set_account_color,
             set_account_avatar,
