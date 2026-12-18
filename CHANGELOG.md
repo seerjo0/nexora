@@ -11,6 +11,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - **Recuperação de mensagens apagadas** (módulo novo): preserva cópias locais de mensagens de texto enquanto estão visíveis na página do serviço, detecta exclusões e permite restaurar/visualizar o conteúdo. Configurações em **Configurações > Recuperação**: ativar/desativar, captura de texto, anotação inline, retenção (dias) e limite de armazenamento (MB). Histórico com busca, exportação (JSON) e limpeza. Armazenado somente localmente, nunca enviado a servidores. Só texto nesta versão.
 - **Persistência de `active_mods` e `theme_preset`**: o Rust agora grava e lê esses campos em `set_setting`/`apply_setting`, então a seleção de mods e o tema pré-definido sobrevivem a reinícios.
 - **Botão "Aplicar mods"**: agora reaplica a seleção atual de mods ao clicar.
+- **Planejamento de implementação do Discord**: documento `docs/DISCORD_IMPLEMENTACAO.md` com arquitetura, fases, arquivos afetados, riscos e checklist de validação para adicionar o Discord como terceiro serviço.
 
 ### Corrigido
 
