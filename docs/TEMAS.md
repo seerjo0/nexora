@@ -2,7 +2,7 @@
 
 Este manual explica como criar, empacotar e distribuir **temas ZIP** para o Nexora. Você pode usar esse guia para montar um repositório público de temas (ex.: `seu-usuario/nexora-temas`) e compartilhá-los com outros usuários.
 
-> **Compatibilidade:** exige Nexora **6.0.7+** (recomendado **6.1.1+**). O arquivo `app.html` está disponível desde a 6.0.7; a partir da 6.1.0 o HTML é gerenciado somente pelo tema importado, sem editor na interface.
+> **Compatibilidade:** exige Nexora **6.0.7+** (recomendado **6.1.13+**). O arquivo `app.html` está disponível desde a 6.0.7; a partir da 6.1.0 o HTML é gerenciado somente pelo tema importado, sem editor na interface. Suporte a **Discord** adicionado na **6.1.8+**.
 
 ---
 
@@ -13,8 +13,8 @@ Um tema do Nexora é simplesmente um arquivo **`.zip`** contendo até quatro tip
 | Arquivo | Onde é usado | Obrigatório? |
 |---|---|---|
 | `app.css` (ou `*-app.css`) | Interface do próprio Nexora (janela principal, sidebar, configurações, etc.) | Não |
-| `services.css` (ou `*-services.css`) | Injetado nas páginas web do WhatsApp e Telegram | Não |
-| `services.js` (ou `*-services.js`) | Injetado nas páginas web do WhatsApp e Telegram | Não |
+| `services.css` (ou `*-services.css`) | Injetado nas páginas web do WhatsApp, Telegram e Discord | Não |
+| `services.js` (ou `*-services.js`) | Injetado nas páginas web do WhatsApp, Telegram e Discord | Não |
 | `app.html` (ou `*-app.html`) | Substitui o HTML da interface principal do Nexora (6.0.7+) | Não |
 
 O nome do arquivo pode ser exatamente `app.css` / `services.css` / `services.js` / `app.html`, **ou** qualquer nome terminado em `-app.css`, `-services.css`, `-services.js`, `-app.html` (ex.: `hyrule-app.css`, `dark-services.css`). Isso permite que vários temas coexistam em pastas diferentes dentro de um mesmo ZIP (veja a seção "Subpastas").
@@ -140,7 +140,7 @@ Você pode redefinir essas variáveis no `:root` do seu `app.css`:
 
 ## 4. Criando CSS/JS para os serviços (`services.*`)
 
-Esses arquivos são injetados nas **páginas web do WhatsApp Web e Telegram Web** (dentro dos webviews de cada conta). Você pode usá-los para:
+Esses arquivos são injetados nas **páginas web do WhatsApp Web, Telegram Web e Discord** (dentro dos webviews de cada conta). Você pode usá-los para:
 
 - Ocultar elementos (QR code, banners, sugestões)
 - Mudar cores da interface do serviço
@@ -156,6 +156,12 @@ div[role="banner"], .landing-window { display: none !important; }
 /* Força cores escuras no WhatsApp Web (experimental) */
 [data-testid="cell-frame-container"] { background: #1a1a1a !important; }
 span[data-testid="default-user-avatar"] { background: #4f4f4f !important; }
+
+/* Discord: oculta a barra de convite "Nitro" */
+[class*="banner"] { display: none !important; }
+
+/* Discord: ajusta a cor da barra lateral */
+[class*="sidebar"] { background: #23272a !important; }
 ```
 
 ### Exemplo de `services.js`
@@ -178,7 +184,25 @@ span[data-testid="default-user-avatar"] { background: #4f4f4f !important; }
 })();
 ```
 
-> **Atenção:** o WhatsApp e o Telegram usam classes dinâmicas (ex.: `x1i10hfl`). Seletores podem quebrar quando os serviços atualizam. Teste e mantenha seus temas com versões revisadas.
+> **Atenção:** WhatsApp, Telegram e Discord usam **classes dinâmicas** (CSS modules, ex.: `x1i10hfl`, classes tipo `abc123xyz`). Seletores podem quebrar quando os serviços atualizam. Para o Discord, prefira seletores por atributo (`img[src*="/avatars/"]`) ou por texto visível. Teste e mantenha seus temas com versões revisadas.
+
+### Dicas específicas para o Discord
+
+O Discord usa classes CSS geradas dinamicamente (CSS modules). Para estilizar elementos do Discord de forma mais estável:
+
+```css
+/* Imagens de avatar do Discord (cdn.discordapp.com) */
+img[src*="/avatars/"] {
+  border-radius: 50% !important;
+  border: 2px solid var(--accent) !important;
+}
+
+/* Canais e servidores - prefira atributos de aria ou data */
+[aria-label*="canal" i],
+[aria-label*="channel" i] {
+  color: var(--text) !important;
+}
+```
 
 ---
 
@@ -291,15 +315,17 @@ Para voltar ao padrão:
 |---|---|
 | Use nomes com prefixo do tema (`hyrule-app.css`) | Evita conflitos se vários temas estiverem instalados |
 | Teste em um perfil secundário antes de distribuir | CSS/JS podem quebrar o layout do serviço |
-| Não dependa de classes dinâmicas (`x1i10hfl`) | Mudam a cada atualização do WhatsApp/Telegram |
+| Não dependa de classes dinâmicas (`x1i10hfl`, classes tipo `abc123`) | Mudam a cada atualização do WhatsApp/Telegram/Discord |
 | Mantenha `app.html` simples e responsivo | Substitui toda a UI principal |
 | Forneça um `README` no seu repositório de temas | Ajuda outros usuários a instalar e adaptar |
+| Para Discord, prefira seletores por atributo (`img[src*="/avatars/"]`) | Classes CSS do Discord são geradas dinamicamente (CSS modules) |
 
 **Armadilhas comuns:**
 
 - Colocar dois arquivos `*-app.css` na mesma pasta → só o primeiro é lido.
 - Esquecer que `services.js` roda no contexto da página do serviço, não do app → não pode acessar APIs do Tauri diretamente.
 - Substituir `#accounts` ou `#reload` no `app.html` sem recriar a funcionalidade → sidebar e recarregar param de funcionar.
+- Esperar que seletores do WhatsApp funcionem no Discord → o Discord usa estrutura de DOM completamente diferente.
 
 ---
 
@@ -333,8 +359,8 @@ No `README` do seu repositório, informe:
 ```
 meu-tema/
 ├── meu-tema-app.css       (interface do app)
-├── meu-tema-services.css  (WhatsApp/Telegram)
-├── meu-tema-services.js   (WhatsApp/Telegram)
+├── meu-tema-services.css  (WhatsApp/Telegram/Discord)
+├── meu-tema-services.js   (WhatsApp/Telegram/Discord)
 ├── meu-tema-app.html      (opcional: UI profunda, 6.0.7+)
 └── preview.png            (opcional: para seu repositório de temas)
 ```
@@ -346,7 +372,10 @@ Compacte tudo em `meu-tema.zip` e distribua.
 ## Perguntas frequentes
 
 **O tema funciona em Windows e Linux?**  
-Sim. O ZIP é multiplataforma. A única diferença é que no Linux o webview é WebKitGTK (não Chromium), então alguns seletores avançados de CSS/JS podem se comportar diferentemente nas páginas do serviço.
+Sim. O ZIP é multiplataforma. A única diferença é que no Linux o webview é WebKitGTK (não Chromium), então alguns seletores avançados de CSS/JS podem se comportar diferentemente nas páginas do serviço (WhatsApp, Telegram e Discord).
+
+**Posso usar o mesmo tema para WhatsApp, Telegram e Discord?**  
+Sim. Os arquivos `services.css` e `services.js` são injetados em todos os três serviços. Porém, lembre-se de que cada serviço tem sua própria estrutura de DOM — seletores que funcionam no WhatsApp provavelmente não funcionarão no Discord, e vice-versa. Teste separadamente para cada serviço.
 
 **Posso atualizar um tema já instalado?**  
 Sim. Reinstale o ZIP com o mesmo nome; ele sobrescreve a pasta do tema. Depois clique em **Aplicar** novamente.
@@ -359,4 +388,4 @@ Não. Contas, sessões e perfis continuam intactos. Apenas a aparência da janel
 
 ---
 
-*Este manual faz parte da documentação do Nexora 6.1.1. Para dúvidas, abra uma issue no repositório do Nexora ou no seu repositório de temas.*
+*Este manual faz parte da documentação do Nexora 6.1.13+. Para dúvidas, abra uma issue no repositório do Nexora ou no seu repositório de temas.*
