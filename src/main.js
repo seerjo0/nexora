@@ -585,11 +585,15 @@ function stripAssetBlocks(text, keepTheme) {
   return out.replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function applyMods(activeIds) {
-  const agora = confirm(
+function askRestart() {
+  return confirm(
     "O tema será aplicado após o reinício do aplicativo.\n\n" +
     "Reiniciar agora para aplicar imediatamente?"
   );
+}
+
+function applyMods(activeIds) {
+  const agora = askRestart();
   const s = state.settings || {};
   const curCss = s.global_css || "";
   const curJs = s.global_js || "";
@@ -1378,7 +1382,14 @@ function wire() {
   bindCheck("#set-close-to-tray", (v) => setSetting("close_to_tray", v));
   bindCheck("#set-tray", (v) => setSetting("tray_enabled", v));
   bindCheck("#set-mute", (v) => invoke("set_mute", { muted: v }));
-  document.querySelectorAll('input[name="theme"]').forEach((r) => r.onchange = () => { if (r.checked) setSetting("theme", r.value); });
+  document.querySelectorAll('input[name="theme"]').forEach((r) => r.onchange = async () => {
+    if (r.checked) {
+      await setSetting("theme", r.value);
+      if (askRestart()) {
+        try { await invoke("restart_app"); } catch (e) { console.error("restart_app", e); }
+      }
+    }
+  });
   bindCheck("#set-force-wa-dark", (v) => setSetting("force_wa_dark", v));
 
   // notificações
