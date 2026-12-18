@@ -601,16 +601,16 @@ function applyMods(activeIds) {
   const curAppCss = s.custom_css_app || "";
   const baseAppCss = stripAssetBlocks(curAppCss, false); // remove tema antigo do app também
   const nextAppCss = [baseAppCss, themeAppCss].filter(Boolean).join("\n\n");
-  // Aplica tudo de uma vez via comando unico (evita varias emissões de settings-changed
-  // e possíveis race conditions entre os quatro set_setting individuais).
-  invoke("set_settings", {
-    values: {
-      active_mods: JSON.stringify(activeIds),
-      global_css: nextCss,
-      global_js: nextJs,
-      custom_css_app: nextAppCss,
-    },
-  }).then(async () => {
+  // Aplica tudo de uma vez via Promise.all (set_setting individual já funciona).
+  // Fecha o modal de configs antes de aplicar para evitar piscadas.
+  closeSettings();
+  const p = Promise.all([
+    setSetting("active_mods", JSON.stringify(activeIds)),
+    setSetting("global_css", nextCss),
+    setSetting("global_js", nextJs),
+    setSetting("custom_css_app", nextAppCss),
+  ]);
+  p.then(async () => {
     const agora = confirm(
       "O tema será aplicado após o reinício do aplicativo.\n\n" +
       "Reiniciar agora para aplicar imediatamente?"
@@ -621,7 +621,10 @@ function applyMods(activeIds) {
       const el = $("#mods-status");
       if (el) { el.hidden = false; el.textContent = "Tema e mods aplicados. Eles valem após reiniciar o aplicativo."; setTimeout(()=>{el.hidden=true;}, 2500); }
     }
-  }).catch((e) => console.error("apply mods", e));
+  }).catch((e) => {
+    console.error("apply mods", e);
+    alert("Erro ao aplicar tema/mods: " + (e?.message || e));
+  });
 }
 
 function renderMods() {
