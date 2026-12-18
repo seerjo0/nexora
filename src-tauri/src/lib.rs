@@ -3810,7 +3810,12 @@ fn apply_account_customizations(
     }
     let _ = win.eval(format!("document.body.style.zoom='{zoom}';"));
     // notificações nativas do Windows (toast com remetente/mensagem reais)
-    let _ = win.eval(notify_shim_js(service));
+    // O Discord usa seu próprio shim (marcador DI); WA/TG usam o shim WN.
+    let _ = win.eval(if service == Service::Discord {
+        discord_shim_js(service)
+    } else {
+        notify_shim_js(service)
+    });
     if mute {
         let _ = win
             .eval("document.querySelectorAll('audio,video').forEach(function(m){m.muted=true;});");
