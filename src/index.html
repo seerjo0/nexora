@@ -53,6 +53,7 @@
             <button class="settings-tab" data-tab="downloads">Downloads</button>
             <button class="settings-tab" data-tab="personalizacao">Personalização</button>
             <button class="settings-tab" data-tab="mods">Mods</button>
+            <button class="settings-tab" data-tab="recuperacao">Recuperação</button>
             <button class="settings-tab" data-tab="avancado">Avançado</button>
             <button class="settings-tab" data-tab="versao">Versão</button>
           </nav>
@@ -178,6 +179,41 @@
               <div id="mods-list" class="mods-list"></div>
               <p class="note" id="mods-status" hidden></p>
               <button id="apply-mods" class="btn primary">Aplicar mods selecionados</button>
+            </section>
+
+            <!-- Recuperação de mensagens apagadas -->
+            <section class="settings-panel" data-panel="recuperacao">
+              <h2>Recuperação de mensagens apagadas</h2>
+              <p class="note">Quando ativado, o Nexora preserva cópias locais de mensagens de texto enquanto elas estão visíveis na página do serviço e detecta quando são apagadas. O conteúdo é armazenado somente em seu computador, nunca enviado a servidores. Só texto nesta versão; mídia fica para uma próxima etapa.</p>
+
+              <fieldset class="group">
+                <legend>Configuração</legend>
+                <div class="settings-grid">
+                  <label class="row setting-item"><input type="checkbox" id="set-recovery-enabled" /> Ativar recuperação de mensagens apagadas</label>
+                  <label class="row setting-item"><input type="checkbox" id="set-recovery-capture" /> Capturar texto das mensagens enquanto estão visíveis</label>
+                  <label class="row setting-item"><input type="checkbox" id="set-recovery-inline" /> Mostrar anotação inline quando uma mensagem for apagada</label>
+                  <div class="setting-item">
+                    <span class="setting-label">Retenção (dias)</span>
+                    <div class="row"><input type="number" id="set-recovery-retention" min="1" max="365" value="30" /> dias</div>
+                  </div>
+                  <div class="setting-item">
+                    <span class="setting-label">Limite de armazenamento</span>
+                    <div class="row"><input type="number" id="set-recovery-max-mb" min="1" max="1024" value="10" /> MB</div>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset class="group">
+                <legend>Histórico</legend>
+                <div id="recovery-stats" class="stats-row" hidden></div>
+                <div class="row">
+                  <input type="text" id="recovery-filter" placeholder="Filtrar por texto, contato ou conversa…" />
+                  <button id="recovery-export" class="btn" type="button">Exportar histórico (JSON)</button>
+                  <button id="recovery-clear" class="btn btn-danger" type="button">Limpar histórico</button>
+                </div>
+                <div id="recovery-history-list" class="recovery-list"></div>
+                <p id="recovery-status" class="note" hidden></p>
+              </fieldset>
             </section>
 
             <!-- Avançado -->

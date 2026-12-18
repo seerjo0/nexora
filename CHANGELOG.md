@@ -6,7 +6,16 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
-- (vazio)
+### Adicionado
+
+- **Recuperação de mensagens apagadas** (módulo novo): preserva cópias locais de mensagens de texto enquanto estão visíveis na página do serviço, detecta exclusões e permite restaurar/visualizar o conteúdo. Configurações em **Configurações > Recuperação**: ativar/desativar, captura de texto, anotação inline, retenção (dias) e limite de armazenamento (MB). Histórico com busca, exportação (JSON) e limpeza. Armazenado somente localmente, nunca enviado a servidores. Só texto nesta versão.
+- **Persistência de `active_mods` e `theme_preset`**: o Rust agora grava e lê esses campos em `set_setting`/`apply_setting`, então a seleção de mods e o tema pré-definido sobrevivem a reinícios.
+- **Botão "Aplicar mods"**: agora reaplica a seleção atual de mods ao clicar.
+
+### Corrigido
+
+- **Mod "Recuperação: mensagens apagadas"**: substitui o coletor genérico de texto (que nunca chamava `save()` nem detectava exclusões) por um shim de inicialização por conta + backend local com deduplicação, retenção e limpeza automática.
+- **Configurações de recuperação**: campos `deleted_recovery_*` agora são aceitos por `set_setting`/`apply_setting` e aplicados aos webviews abertos sem recarregar.
 
 ## [6.1.1] — 2026-12-18
 

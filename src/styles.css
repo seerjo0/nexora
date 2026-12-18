@@ -300,6 +300,27 @@ body {
 .mod-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .mod-chip { flex: 0 0 auto; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--border); color: var(--muted); white-space: nowrap; }
 
+/* ===================== Recuperação de mensagens apagadas ===================== */
+.stats-row {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px 0; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2);
+  font-size: 12.5px; color: var(--text);
+}
+.stats-row .chip { flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; font-size: 11.5px; }
+.recovery-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.recovery-item {
+  display: flex; gap: 10px; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); align-items: flex-start;
+}
+.recovery-chip { flex: 0 0 auto; font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; margin-top: 2px; }
+.recovery-chip.recovered { color: #1b7a3a; border-color: #a5d6a7; background: rgba(27,122,58,.08); }
+.recovery-chip.unrecoverable { color: #b3402e; border-color: #e57373; background: rgba(179,64,46,.08); }
+.recovery-chip.archived { color: var(--muted); border-color: var(--border); background: var(--surface-2); }
+.recovery-info { flex: 1; min-width: 0; }
+.recovery-name { font-weight: 600; color: var(--text); }
+.recovery-desc { font-size: 12.5px; color: var(--text); margin-top: 3px; white-space: pre-wrap; word-break: break-word; max-width: 600px; }
+.recovery-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
 /* ===================== Gerenciador de temas (ZIP) ===================== */
 .themes-list { display: flex; flex-direction: column; gap: 8px; }
 .theme-item {

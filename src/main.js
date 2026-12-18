@@ -640,6 +640,143 @@ function renderMods() {
   }
 }
 
+// --------------------------------------------------------------- recuperação
+async function loadRecoveryStats() {
+  try {
+    const st = await invoke("recovery_stats");
+    const el = $("#recovery-stats");
+    if (!el) return;
+    el.hidden = false;
+    el.innerHTML =
+      '<strong>Estatísticas:</strong> ' +
+      '<span class="chip">Preservadas: ' + st.preserved + '</span> ' +
+      '<span class="chip">Exclusões detectadas: ' + st.deletions_detected + '</span> ' +
+      '<span class="chip">Recuperadas: ' + st.recovered + '</span> ' +
+      '<span class="chip">Não recuperáveis: ' + st.unrecoverable + '</span> ' +
+      '<span class="chip">Contas: ' + st.accounts + '</span> ' +
+      '<span class="chip">Armazenado: ~' + Math.round(st.bytes / 1024) + ' KB</span> ' +
+      '<span class="chip" style="color:' + (st.enabled ? "#21c063" : "#e5484d") + '">' +
+      (st.enabled ? "Ativado" : "Desativado") + "</span>";
+  } catch (e) {
+    console.error("recovery_stats", e);
+  }
+}
+
+async function renderRecoveryHistory() {
+  const list = $("#recovery-history-list");
+  const filterEl = $("#recovery-filter");
+  if (!list) return;
+  const filter = filterEl ? filterEl.value.trim().toLowerCase() : "";
+  try {
+    const records = await invoke("recovery_list", {
+      account_id: null,
+      filter: filter || undefined,
+      limit: 200,
+    });
+    list.innerHTML = "";
+    if (!records.length) {
+      list.innerHTML = '<p class="note">Nenhum registro de recuperação.</p>';
+      return;
+    }
+    for (const r of records) {
+      const item = document.createElement("div");
+      item.className = "recovery-item";
+      const chip = document.createElement("span");
+      chip.className =
+        "recovery-chip " +
+        (r.state === "recovered"
+          ? "recovered"
+          : r.state === "unrecoverable"
+            ? "unrecoverable"
+            : "archived");
+      chip.textContent =
+        (r.state === "recovered"
+          ? "Recuperada"
+          : r.state === "unrecoverable"
+            ? "Não recuperável"
+            : "Arquivada") +
+        " · " +
+        (r.confidence || "low");
+      const info = document.createElement("div");
+      info.className = "recovery-info";
+      const name = document.createElement("div");
+      name.className = "recovery-name";
+      name.textContent =
+        (r.conversation_name || "Conversa") +
+        (r.sender_name ? " — " + r.sender_name : "");
+      const desc = document.createElement("div");
+      desc.className = "recovery-desc";
+      desc.textContent = r.text || "Sem conteúdo (não recuperável).";
+      const meta = document.createElement("div");
+      meta.className = "recovery-meta";
+      meta.textContent =
+        r.account_id.slice(-8) +
+        " · " +
+        new Date(r.captured_at || 0).toLocaleString() +
+        " · " +
+        (r.direction || "unknown");
+      info.append(name, desc, meta);
+      item.append(chip, info);
+      list.append(item);
+    }
+  } catch (e) {
+    list.innerHTML = '<p class="note" style="color:#e5484d">Erro ao carregar histórico.</p>';
+    console.error("recovery_list", e);
+  }
+}
+
+async function recoveryExport() {
+  const btn = $("#recovery-export");
+  try {
+    btn.disabled = true;
+    btn.textContent = "Exportando…";
+    const dir = await invoke("plugin:dialog|save", {
+      options: {
+        defaultPath: "recuperacao-nexora.json",
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      },
+    });
+    if (!dir) return;
+    const count = await invoke("recovery_export", { path: dir });
+    setRecoveryStatus("Histórico exportado: " + count + " registros.", false);
+    await loadRecoveryStats();
+  } catch (e) {
+    setRecoveryStatus("Erro ao exportar: " + (e?.message || e), true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Exportar histórico (JSON)";
+  }
+}
+
+async function recoveryClear() {
+  if (!confirm("Limpar todo o histórico de recuperação? Essa ação não pode ser desfeita.")) return;
+  const btn = $("#recovery-clear");
+  try {
+    btn.disabled = true;
+    btn.textContent = "Limpando…";
+    const removed = await invoke("recovery_clear", { account_id: null, only_recovered: false });
+    setRecoveryStatus("Removidos " + removed + " registros.", false);
+    await loadRecoveryStats();
+    await renderRecoveryHistory();
+  } catch (e) {
+    setRecoveryStatus("Erro ao limpar: " + (e?.message || e), true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Limpar histórico";
+  }
+}
+
+function setRecoveryStatus(msg, isError = false) {
+  const el = $("#recovery-status");
+  if (!el) return;
+  el.hidden = false;
+  el.textContent = msg;
+  el.style.color = isError ? "#e5484d" : "";
+  if (!isError) setTimeout(() => {
+    el.hidden = true;
+  }, 4000);
+}
+
 function tauri() {
   const t = window.__TAURI__;
   if (!t || !t.core || typeof t.core.invoke !== "function") {
@@ -691,6 +828,7 @@ async function init() {
   // clique no toast do Windows: fecha diálogos para o webview da conversa aparecer
   await listen("notification-clicked", () => { closeSettings(); closeAccountModal(); });
   await listen("settings-changed", (e) => { state.settings = e.payload; applyAppearance(e.payload); });
+  await listen("recovery-updated", async () => { await loadRecoveryStats(); await renderRecoveryHistory(); });
   await listen("theme-changed", () => applyAppearance(state.settings));
   await listen("avatar-updated", () => setAvatarStatus("Foto do perfil atualizada.", false));
   await listen("avatar-capture-failed", () => {
@@ -1005,7 +1143,16 @@ function anyModalOpen() {
   const s = $("#settings"); const a = $("#account-modal"); const u = $("#update-modal");
   return (s && !s.hidden) || (a && !a.hidden) || (u && !u.hidden);
 }
-function openSettings() { $("#settings").hidden = false; setWebviewsVisible(false); syncSettingsForm(); renderAccountSettings(); renderUpdateState(); listThemes(); }
+async function openSettings() {
+  $("#settings").hidden = false;
+  setWebviewsVisible(false);
+  syncSettingsForm();
+  renderAccountSettings();
+  renderUpdateState();
+  listThemes();
+  try { await loadRecoveryStats(); } catch (e) { console.error("loadRecoveryStats", e); }
+  try { await renderRecoveryHistory(); } catch (e) { console.error("renderRecoveryHistory", e); }
+}
 function closeSettings() { $("#settings").hidden = true; if (!anyModalOpen()) setWebviewsVisible(true); }
 
 async function syncSettingsForm() {
@@ -1041,6 +1188,13 @@ async function syncSettingsForm() {
   set("#set-devtools", s.devtools);
   set("#set-links-whatsapp", s.links_whatsapp !== false);
   set("#set-links-telegram", s.links_telegram !== false);
+
+  // recuperação de mensagens apagadas
+  set("#set-recovery-enabled", s.deleted_recovery_enabled);
+  set("#set-recovery-capture", s.deleted_recovery_capture_text);
+  set("#set-recovery-inline", s.deleted_recovery_show_inline);
+  text("#set-recovery-retention", s.deleted_recovery_retention_days);
+  text("#set-recovery-max-mb", s.deleted_recovery_max_mb);
 }
 
 async function setSetting(key, value) {
@@ -1324,6 +1478,33 @@ function wire() {
   }
   bindCheck("#set-downloads-ask", (v) => setSetting("downloads_ask", v));
   bindCheck("#set-downloads-open", (v) => setSetting("downloads_open_folder", v));
+
+  // recuperação de mensagens apagadas
+  bindCheck("#set-recovery-enabled", (v) => setSetting("deleted_recovery_enabled", v));
+  bindCheck("#set-recovery-capture", (v) => setSetting("deleted_recovery_capture_text", v));
+  bindCheck("#set-recovery-inline", (v) => setSetting("deleted_recovery_show_inline", v));
+  $("#set-recovery-retention").onchange = (e) => setSetting("deleted_recovery_retention_days", parseInt(e.target.value, 10) || 30);
+  $("#set-recovery-max-mb").onchange = (e) => setSetting("deleted_recovery_max_mb", parseInt(e.target.value, 10) || 10);
+  const recoveryFilter = $("#recovery-filter");
+  if (recoveryFilter) {
+    recoveryFilter.oninput = () => { renderRecoveryHistory(); };
+  }
+  const recoveryExportBtn = $("#recovery-export");
+  if (recoveryExportBtn) {
+    recoveryExportBtn.onclick = recoveryExport;
+  }
+  const recoveryClearBtn = $("#recovery-clear");
+  if (recoveryClearBtn) {
+    recoveryClearBtn.onclick = recoveryClear;
+  }
+  // botão "Aplicar mods" reaplica a seleção atual (mantido para clareza)
+  const applyModsBtn = $("#apply-mods");
+  if (applyModsBtn) {
+    applyModsBtn.onclick = () => {
+      const active = modsFromSettings(state.settings || {});
+      applyMods(active);
+    };
+  }
 
   // colar / arrastar imagem de fora para dentro (Ctrl+V ou drop de arquivo)
   const dropZone = $("#drop-zone");

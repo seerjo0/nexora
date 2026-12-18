@@ -332,6 +332,23 @@ pub struct Settings {
     // HTML personalizado do app (injeção avançada)
     #[serde(default)]
     pub custom_html_app: String,
+    // mods ativos (JSON array de ids, preservado entre reinícios)
+    #[serde(default = "default_active_mods")]
+    pub active_mods: String,
+    // tema pré-definido herdado das versões 6.0.x (mantido por compatibilidade)
+    #[serde(default)]
+    pub theme_preset: String,
+    // Deleted Message Recovery — preservação local de mensagens de texto
+    #[serde(default)]
+    pub deleted_recovery_enabled: bool,
+    #[serde(default = "default_true")]
+    pub deleted_recovery_capture_text: bool,
+    #[serde(default = "default_true")]
+    pub deleted_recovery_show_inline: bool,
+    #[serde(default = "default_recovery_retention_days")]
+    pub deleted_recovery_retention_days: u32,
+    #[serde(default = "default_recovery_max_mb")]
+    pub deleted_recovery_max_mb: u32,
 }
 
 fn default_theme() -> String {
@@ -342,6 +359,15 @@ fn default_accent() -> String {
 }
 fn default_font_size() -> u32 {
     9
+}
+fn default_active_mods() -> String {
+    "[]".into()
+}
+fn default_recovery_retention_days() -> u32 {
+    30
+}
+fn default_recovery_max_mb() -> u32 {
+    10
 }
 
 impl Default for Settings {
@@ -373,6 +399,13 @@ impl Default for Settings {
             sidebar_collapsed: false,
             active_theme: String::new(),
             custom_html_app: String::new(),
+            active_mods: default_active_mods(),
+            theme_preset: String::new(),
+            deleted_recovery_enabled: false,
+            deleted_recovery_capture_text: true,
+            deleted_recovery_show_inline: true,
+            deleted_recovery_retention_days: default_recovery_retention_days(),
+            deleted_recovery_max_mb: default_recovery_max_mb(),
         }
     }
 }
@@ -472,6 +505,617 @@ fn load_settings(app: &AppHandle) -> Settings {
 }
 fn save_settings(app: &AppHandle, settings: &Settings) {
     save_json(&settings_file(app), settings);
+}
+
+// -------------------------------------------- Deleted Message Recovery (archive)
+const RECOVERY_SCHEMA_VERSION: u32 = 1;
+
+/// Nome de arquivo seguro para o id da conta (evita traversal e caracteres inválidos).
+fn safe_file_name(value: &str) -> String {
+    let mut out: String = value
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if out.is_empty() {
+        out.push_str("conta");
+    }
+    out
+}
+
+fn recovery_dir(app: &AppHandle) -> PathBuf {
+    app_data_dir(app).join("recovery")
+}
+fn recovery_file(app: &AppHandle, account_id: &str) -> PathBuf {
+    recovery_dir(app).join(format!("{}.json", safe_file_name(account_id)))
+}
+
+/// Uma cópia preservada. Campos desconhecidos ficam vazios — nunca inventamos texto.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RecoveredMessage {
+    pub id: String,
+    pub account_id: String,
+    pub service: String,
+    pub conversation_id: String,
+    pub conversation_name: String,
+    pub sender_id: String,
+    pub sender_name: String,
+    pub original_message_id: String,
+    pub dom_key: String,
+    pub text: String,
+    pub direction: String,
+    pub message_type: String,
+    pub timestamp_text: String,
+    pub captured_at: i64,
+    pub deletion_detected: bool,
+    pub deletion_detected_at: Option<i64>,
+    /// `archived`, `recovered` ou `unrecoverable`.
+    pub state: String,
+    /// `high`, `medium`, `low` ou `ambiguous`.
+    pub confidence: String,
+    pub capture_source: String,
+    pub schema_version: u32,
+}
+
+impl Default for RecoveredMessage {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            account_id: String::new(),
+            service: String::new(),
+            conversation_id: String::new(),
+            conversation_name: String::new(),
+            sender_id: String::new(),
+            sender_name: String::new(),
+            original_message_id: String::new(),
+            dom_key: String::new(),
+            text: String::new(),
+            direction: "unknown".into(),
+            message_type: "text".into(),
+            timestamp_text: String::new(),
+            captured_at: 0,
+            deletion_detected: false,
+            deletion_detected_at: None,
+            state: "archived".into(),
+            confidence: "low".into(),
+            capture_source: "dom-observer".into(),
+            schema_version: RECOVERY_SCHEMA_VERSION,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RecoveryArchive {
+    pub version: u32,
+    pub messages: Vec<RecoveredMessage>,
+}
+
+impl Default for RecoveryArchive {
+    fn default() -> Self {
+        Self {
+            version: RECOVERY_SCHEMA_VERSION,
+            messages: Vec::new(),
+        }
+    }
+}
+
+/// Evento enviado pelo shim injetado no webview pelo canal `document.title`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+struct RecoveryPageEvent {
+    v: u32,
+    kind: String,
+    key: String,
+    text: String,
+    #[serde(rename = "conversationId")]
+    conversation_id: String,
+    #[serde(rename = "conversationName")]
+    conversation_name: String,
+    #[serde(rename = "senderName")]
+    sender_name: String,
+    direction: String,
+    #[serde(rename = "timestampText")]
+    timestamp_text: String,
+    #[serde(rename = "originalMessageId")]
+    original_message_id: String,
+}
+
+impl Default for RecoveryPageEvent {
+    fn default() -> Self {
+        Self {
+            v: 0,
+            kind: String::new(),
+            key: String::new(),
+            text: String::new(),
+            conversation_id: String::new(),
+            conversation_name: String::new(),
+            sender_name: String::new(),
+            direction: "unknown".into(),
+            timestamp_text: String::new(),
+            original_message_id: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RecoveryStats {
+    pub enabled: bool,
+    pub preserved: usize,
+    pub deletions_detected: usize,
+    pub recovered: usize,
+    pub unrecoverable: usize,
+    pub accounts: usize,
+    pub bytes: usize,
+}
+
+fn load_recovery_archive(app: &AppHandle, account_id: &str) -> RecoveryArchive {
+    load_json(&recovery_file(app, account_id))
+}
+fn save_recovery_archive(app: &AppHandle, account_id: &str, archive: &RecoveryArchive) {
+    save_json(&recovery_file(app, account_id), archive);
+}
+
+fn recovery_archives(app: &AppHandle) -> Vec<RecoveryArchive> {
+    let mut out = Vec::new();
+    if let Ok(rd) = fs::read_dir(recovery_dir(app)) {
+        for entry in rd.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            if let Ok(text) = fs::read_to_string(&path) {
+                if let Ok(archive) = serde_json::from_str::<RecoveryArchive>(&text) {
+                    out.push(archive);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// FNV-1a estável: usada apenas para compor chave de deduplicação local.
+fn recovery_hash(value: &str) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in value.as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+fn recovery_identity(event: &RecoveryPageEvent, account_id: &str) -> String {
+    // A chave gerada no webview é a forma mais segura de correlacionar captura e
+    // exclusão — mesmo quando o DOM troca o nó da mensagem.
+    if !event.original_message_id.trim().is_empty() {
+        return format!("id:{}:{}", account_id, event.original_message_id);
+    }
+    if !event.key.trim().is_empty() {
+        return format!("key:{}:{}", account_id, event.key);
+    }
+    let bucket = event.timestamp_text.chars().take(4).collect::<String>();
+    format!(
+        "key:{}:{}:{}:{:08x}:{}",
+        account_id,
+        event.conversation_id,
+        event.direction,
+        recovery_hash(&event.text),
+        bucket
+    )
+}
+
+fn recovery_limit_bytes(max_mb: u32) -> usize {
+    (max_mb as usize).saturating_mul(1024 * 1024)
+}
+
+/// Aplica retenção e limite de tamanho. Mantém registros recuperados primeiro.
+fn trim_recovery_archive(archive: &mut RecoveryArchive, settings: &Settings) -> bool {
+    let before = archive.messages.len();
+    let now = now_ms() as i64;
+    let retention_ms =
+        (settings.deleted_recovery_retention_days as i64).saturating_mul(24 * 60 * 60 * 1000);
+    if retention_ms > 0 {
+        archive
+            .messages
+            .retain(|m| now.saturating_sub(m.captured_at) <= retention_ms);
+    }
+
+    let limit = recovery_limit_bytes(settings.deleted_recovery_max_mb);
+    if limit > 0 {
+        let mut current = serde_json::to_string(archive).map(|s| s.len()).unwrap_or(0);
+        while current > limit && !archive.messages.is_empty() {
+            let victim = archive
+                .messages
+                .iter()
+                .enumerate()
+                .min_by_key(|(i, m)| {
+                    (
+                        if m.state == "recovered" { 1 } else { 0 },
+                        m.captured_at,
+                        *i as i64,
+                    )
+                })
+                .map(|(i, _)| i);
+            match victim {
+                Some(i) => {
+                    archive.messages.remove(i);
+                }
+                None => break,
+            }
+            current = serde_json::to_string(archive).map(|s| s.len()).unwrap_or(0);
+        }
+    }
+    before != archive.messages.len()
+}
+
+fn cleanup_recovery_archives(app: &AppHandle, settings: &Settings) -> usize {
+    let mut removed = 0usize;
+    for mut archive in recovery_archives(app) {
+        let account_id = archive
+            .messages
+            .first()
+            .map(|m| m.account_id.clone())
+            .unwrap_or_default();
+        if trim_recovery_archive(&mut archive, settings) {
+            if !account_id.is_empty() {
+                save_recovery_archive(app, &account_id, &archive);
+            }
+            removed += 1;
+        }
+    }
+    removed
+}
+
+fn compute_recovery_stats(app: &AppHandle, settings: &Settings) -> RecoveryStats {
+    let archives = recovery_archives(app);
+    let mut bytes = 0usize;
+    if let Ok(rd) = fs::read_dir(recovery_dir(app)) {
+        for entry in rd.flatten() {
+            if let Ok(meta) = entry.metadata() {
+                bytes += meta.len() as usize;
+            }
+        }
+    }
+    let mut preserved = 0usize;
+    let mut deletions_detected = 0usize;
+    let mut recovered = 0usize;
+    let mut unrecoverable = 0usize;
+    for archive in &archives {
+        for m in &archive.messages {
+            if m.state != "unrecoverable" {
+                preserved += 1;
+            }
+            if m.deletion_detected {
+                deletions_detected += 1;
+            }
+            match m.state.as_str() {
+                "recovered" => recovered += 1,
+                "unrecoverable" => unrecoverable += 1,
+                _ => {}
+            }
+        }
+    }
+    RecoveryStats {
+        enabled: settings.deleted_recovery_enabled,
+        preserved,
+        deletions_detected,
+        recovered,
+        unrecoverable,
+        accounts: archives.len(),
+        bytes,
+    }
+}
+
+fn recovery_render_js(
+    app: &AppHandle,
+    service: Service,
+    account_id: &str,
+    payload: serde_json::Value,
+) {
+    let label = account_window_label(service, account_id);
+    let Some(view) = app.get_webview(&label) else {
+        return;
+    };
+    let Ok(json) = serde_json::to_string(&payload) else {
+        return;
+    };
+    let function = if payload
+        .get("unavailable")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+    {
+        "window.__nexoraRecoveryUnavailable"
+    } else {
+        "window.__nexoraRecoveryShow"
+    };
+    let _ = view.eval(format!("if ({function}) {{ {function}({json}); }}"));
+}
+
+fn handle_recovery_event(
+    app: &AppHandle,
+    account_id: &str,
+    service: Service,
+    event: RecoveryPageEvent,
+) {
+    if event.v != 1 {
+        return;
+    }
+    let settings = {
+        let st = app.state::<AppState>();
+        let snapshot = st.settings.lock().unwrap().clone();
+        snapshot
+    };
+    if !settings.deleted_recovery_enabled {
+        return;
+    }
+    if event.kind == "capture" && !settings.deleted_recovery_capture_text {
+        return;
+    }
+
+    let text = event.text.trim().chars().take(1200).collect::<String>();
+    if event.kind == "capture" && text.is_empty() {
+        return;
+    }
+
+    let identity = recovery_identity(&event, account_id);
+    let mut archive = load_recovery_archive(app, account_id);
+    let now = now_ms() as i64;
+
+    if event.kind == "capture" {
+        if let Some(existing) = archive.messages.iter_mut().find(|m| m.dom_key == identity) {
+            if existing.text != text && !existing.text.is_empty() {
+                existing.confidence = "ambiguous".into();
+            } else {
+                existing.captured_at = now;
+            }
+        } else {
+            archive.messages.push(RecoveredMessage {
+                id: uuid::Uuid::new_v4().simple().to_string(),
+                account_id: account_id.to_string(),
+                service: format!("{service:?}").to_lowercase(),
+                conversation_id: event.conversation_id.clone(),
+                conversation_name: event.conversation_name.clone(),
+                sender_name: if event.sender_name.trim().is_empty() {
+                    if event.direction == "outgoing" {
+                        "Você".into()
+                    } else {
+                        String::new()
+                    }
+                } else {
+                    event.sender_name.clone()
+                },
+                original_message_id: event.original_message_id.clone(),
+                dom_key: identity.clone(),
+                text: text.clone(),
+                direction: event.direction.clone(),
+                timestamp_text: event.timestamp_text.clone(),
+                captured_at: now,
+                confidence: if event.original_message_id.trim().is_empty() {
+                    "medium".into()
+                } else {
+                    "high".into()
+                },
+                ..Default::default()
+            });
+        }
+    } else if event.kind == "delete" {
+        let found = archive
+            .messages
+            .iter()
+            .position(|m| m.dom_key == identity && m.state != "unrecoverable");
+        if let Some(i) = found {
+            let record = &mut archive.messages[i];
+            let recovered = record.confidence != "ambiguous";
+            let payload = if recovered {
+                record.deletion_detected = true;
+                record.deletion_detected_at = Some(now);
+                record.state = "recovered".into();
+                serde_json::json!({
+                    "key": record.dom_key,
+                    "text": record.text,
+                    "senderName": record.sender_name,
+                    "timestampText": record.timestamp_text,
+                    "conversationName": record.conversation_name,
+                    "unavailable": false
+                })
+            } else {
+                // Correlação dúbia: não inventamos conteúdo. A cópia é marcada
+                // como não recuperável para evitar exibir texto errado.
+                record.state = "unrecoverable".into();
+                serde_json::json!({ "key": record.dom_key, "unavailable": true })
+            };
+            if settings.deleted_recovery_show_inline {
+                recovery_render_js(app, service, account_id, payload);
+            }
+            let kind = if recovered {
+                "recovered"
+            } else {
+                "unrecoverable"
+            };
+            let _ = app.emit(
+                "recovery-updated",
+                serde_json::json!({ "kind": kind, "accountId": account_id }),
+            );
+            log_line(
+                app,
+                &format!("recovery: exclusão {kind} na conta {account_id}"),
+            );
+        } else {
+            archive.messages.push(RecoveredMessage {
+                id: uuid::Uuid::new_v4().simple().to_string(),
+                account_id: account_id.to_string(),
+                service: format!("{service:?}").to_lowercase(),
+                conversation_id: event.conversation_id.clone(),
+                conversation_name: event.conversation_name.clone(),
+                dom_key: identity.clone(),
+                state: "unrecoverable".into(),
+                confidence: "low".into(),
+                captured_at: now,
+                deletion_detected: true,
+                deletion_detected_at: Some(now),
+                ..Default::default()
+            });
+            if settings.deleted_recovery_show_inline {
+                recovery_render_js(
+                    app,
+                    service,
+                    account_id,
+                    serde_json::json!({
+                        "key": identity,
+                        "unavailable": true
+                    }),
+                );
+            }
+            let _ = app.emit(
+                "recovery-updated",
+                serde_json::json!({ "kind": "unrecoverable", "accountId": account_id }),
+            );
+            log_line(
+                app,
+                &format!("recovery: exclusão sem cópia local na conta {account_id}"),
+            );
+        }
+    } else {
+        return;
+    }
+
+    if trim_recovery_archive(&mut archive, &settings) {
+        log_line(
+            app,
+            &format!("recovery: limpeza por retenção/limite na conta {account_id}"),
+        );
+    }
+    save_recovery_archive(app, account_id, &archive);
+}
+
+#[tauri::command]
+fn recovery_stats(app: AppHandle, state: State<'_, AppState>) -> RecoveryStats {
+    let settings = state.settings.lock().unwrap().clone();
+    compute_recovery_stats(&app, &settings)
+}
+
+#[tauri::command]
+fn recovery_list(
+    app: AppHandle,
+    account_id: Option<String>,
+    filter: Option<String>,
+    limit: Option<usize>,
+) -> Vec<RecoveredMessage> {
+    let needle = filter.unwrap_or_default().trim().to_lowercase();
+    let wanted_id = account_id.unwrap_or_default();
+    let mut out: Vec<RecoveredMessage> = recovery_archives(&app)
+        .into_iter()
+        .flat_map(|a| a.messages)
+        .filter(|m| wanted_id.is_empty() || m.account_id == wanted_id)
+        .filter(|m| {
+            if needle.is_empty() {
+                true
+            } else {
+                m.text.to_lowercase().contains(&needle)
+                    || m.conversation_name.to_lowercase().contains(&needle)
+                    || m.sender_name.to_lowercase().contains(&needle)
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| b.captured_at.cmp(&a.captured_at));
+    if let Some(limit) = limit {
+        out.truncate(limit);
+    }
+    out
+}
+
+#[tauri::command]
+fn recovery_export(app: AppHandle, path: String) -> Result<usize, String> {
+    let mut out = PathBuf::from(path.trim());
+    if out.as_os_str().is_empty() {
+        return Err("Caminho inválido para exportar o histórico.".into());
+    }
+    if out.extension().and_then(|e| e.to_str()) != Some("json") {
+        out.set_extension("json");
+    }
+    if let Some(parent) = out.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let records: Vec<RecoveredMessage> = recovery_archives(&app)
+        .into_iter()
+        .flat_map(|a| a.messages)
+        .collect();
+    let count = records.len();
+    let document = serde_json::json!({
+        "format": "nexora-recovery",
+        "version": RECOVERY_SCHEMA_VERSION,
+        "exported_at_ms": now_ms() as u64,
+        "note": "Registros preservados localmente pelo módulo Deleted Message Recovery.",
+        "records": records
+    });
+    let text = serde_json::to_string_pretty(&document).map_err(|e| e.to_string())?;
+    fs::write(&out, text).map_err(|e| format!("não foi possível salvar o histórico: {e}"))?;
+    log_line(
+        &app,
+        &format!("histórico de recuperação exportado: {}", out.display()),
+    );
+    Ok(count)
+}
+
+#[tauri::command]
+fn recovery_clear(
+    app: AppHandle,
+    account_id: Option<String>,
+    only_recovered: Option<bool>,
+) -> Result<usize, String> {
+    let wanted_id = account_id.unwrap_or_default();
+    let only_recovered = only_recovered.unwrap_or(false);
+    let mut removed = 0usize;
+    for path in fs::read_dir(recovery_dir(&app))
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
+    {
+        let text = match fs::read_to_string(&path) {
+            Ok(t) => t,
+            Err(_) => continue,
+        };
+        let mut archive: RecoveryArchive = match serde_json::from_str(&text) {
+            Ok(a) => a,
+            Err(_) => continue,
+        };
+        let belongs = archive
+            .messages
+            .first()
+            .map(|m| m.account_id == wanted_id)
+            .unwrap_or(false);
+        if !wanted_id.is_empty() && !belongs {
+            continue;
+        }
+        if only_recovered {
+            let before = archive.messages.len();
+            archive.messages.retain(|m| m.state != "recovered");
+            removed += before - archive.messages.len();
+            save_json(&path, &archive);
+        } else {
+            removed += archive.messages.len();
+            let _ = fs::remove_file(&path);
+        }
+    }
+    let _ = app.emit("recovery-updated", serde_json::json!({ "kind": "cleared" }));
+    Ok(removed)
+}
+
+/// Aplica a política de retenção e limite de tamanho em todos os arquivos de
+/// recuperação locais (útil para forçar a limpeza após mudar as configurações).
+#[tauri::command]
+fn recovery_cleanup(app: AppHandle, state: State<'_, AppState>) -> Result<usize, String> {
+    let settings = state.settings.lock().unwrap().clone();
+    let removed = cleanup_recovery_archives(&app, &settings);
+    let _ = app.emit("recovery-updated", serde_json::json!({ "kind": "cleaned" }));
+    Ok(removed)
 }
 
 // --------------------------------------------------------------- WebView por conta
@@ -652,6 +1296,9 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
         // intercepta a Notification API ANTES dos scripts do serviço: assim os
         // toasts nativos do Windows usam o remetente/mensagem reais.
         .initialization_script(notify_shim_js(service))
+        // Deleted Message Recovery: observa mensagens acessíveis ANTES dos scripts
+        // do serviço. O estado inicial respeita a preferência salva.
+        .initialization_script(recovery_shim_js(settings.deleted_recovery_enabled))
         // **arrastar-e-soltar arquivos no WhatsApp**: o Tauri por padrão instala um handler
         // OLE que CONSOME o drag-drop e impede o HTML5 nativo do WebView2. Desativar →
         // soltar arquivo em web.whatsapp.com funciona (anexos, imagens, docs).
@@ -866,6 +1513,15 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
         // canal de notificação rica do shim JS (conta + contato + mensagem)
         if let Some(notification) = parse_notify_title(&title) {
             notify_from_page(&app_title, &id_title, &notification);
+            return;
+        }
+        // Deleted Message Recovery: captura/exclusão enviados pelo shim do webview
+        if let Some(event) = parse_recovery_title(&title) {
+            let app = app_title.clone();
+            let id = id_title.clone();
+            tauri::async_runtime::spawn(async move {
+                handle_recovery_event(&app, &id, service, event);
+            });
             return;
         }
         let unread = parse_unread(&title);
@@ -2215,6 +2871,230 @@ fn notify_shim_js(service: Service) -> String {
     NOTIFY_SHIM_TEMPLATE.replace("__NEXORA_INTERNAL_HOSTS__", &hosts)
 }
 
+/// Shim injetado ANTES dos scripts do serviço. Observa somente mensagens visíveis,
+/// preserva texto enquanto está acessível e detecta a substituição por aviso de
+/// exclusão. Seletores ficam isolados aqui para manutenção; falha isolada nunca
+/// inventa conteúdo.
+const RECOVERY_SHIM_TEMPLATE: &str = r#"
+(function () {
+  if (window.__nexoraRecoveryInstalled) return;
+  window.__nexoraRecoveryInstalled = true;
+
+  var MARK = '\u2063WR\u2063';
+  var enabled = __NEXORA_RECOVERY_ENABLED__;
+  var observer = null;
+  var booted = false;
+  var sent = Object.create(null);
+  var queue = [];
+  var pumping = false;
+
+  var ROW_SELECTORS = [
+    '[data-testid="msg-container"]',
+    '[data-message-id]',
+    '.message-in',
+    '.message-out',
+    '[role="row"]'
+  ].join(',');
+  var TEXT_SELECTORS = [
+    '.selectable-text',
+    '[data-testid="message-text"]',
+    '.copyable-text',
+    'span'
+  ].join(',');
+
+  function b64(str) {
+    try {
+      var bytes = new TextEncoder().encode(str);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    } catch (e) { return ''; }
+  }
+  function clean(value) {
+    return String(value || '').replace(/\u00a0/g, ' ').trim();
+  }
+  function hash(value) {
+    var h = 2166136261;
+    for (var i = 0; i < value.length; i++) {
+      h ^= value.charCodeAt(i);
+      h = (h * 16777619) >>> 0;
+    }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+  function isDeleted(text) {
+    var t = clean(text);
+    if (!t) return false;
+    return /^(mensagem apagada|this message was deleted|message was deleted|deleted message|mensaje eliminado|messaggio eliminato)/i.test(t)
+      || (/apagad|deleted/i.test(t) && t.length < 80);
+  }
+  function hasDeletedIcon(row) {
+    try {
+      return !!row.querySelector('[data-icon*="deleted"], [data-icon*="revoked"], [data-icon="msg-deleted"]');
+    } catch (e) { return false; }
+  }
+  function pump() {
+    if (pumping || !queue.length) return;
+    pumping = true;
+    var item = queue.shift();
+    var payload = MARK + b64(JSON.stringify(Object.assign({ v: 1, kind: item.kind }, item.data)));
+    var prev = '';
+    try { prev = document.title; document.title = payload; } catch (e) { pumping = false; pump(); return; }
+    setTimeout(function () {
+      try { if (document.title === payload) document.title = prev; } catch (e) {}
+      pumping = false;
+      pump();
+    }, 220);
+  }
+  function send(kind, data) {
+    try { queue.push({ kind: kind, data: data }); pump(); } catch (e) {}
+  }
+  function currentChat() {
+    var id = '';
+    var name = '';
+    var m = (location.hash || '').match(/(?:chat|channel|status)[/@]([^/?#]+)/i);
+    if (m) { try { id = decodeURIComponent(m[1]); } catch (e) { id = m[1]; } }
+    var header = document.querySelector('[data-testid="conversation-header"], #main header, header');
+    if (header) name = clean(header.innerText || header.textContent || '').split('\n')[0].slice(0, 120);
+    if (!id && name) id = 'name:' + hash(name);
+    return { id: id, name: name };
+  }
+  function rowsIn(root) {
+    var rows = [];
+    if (!root || root.nodeType !== 1) return rows;
+    try {
+      if (root.matches && root.matches(ROW_SELECTORS)) rows.push(root);
+      if (root.querySelectorAll) Array.prototype.push.apply(rows, root.querySelectorAll(ROW_SELECTORS));
+    } catch (e) {}
+    return rows.filter(function (row, i, all) { return all.indexOf(row) === i; });
+  }
+  function captureRow(row) {
+    try {
+      var textEl = row.querySelector(TEXT_SELECTORS) || row;
+      var text = clean(textEl.innerText || textEl.textContent || '').slice(0, 1200);
+      if (!text || text.length < 3 || isDeleted(text) || hasDeletedIcon(row)) return;
+      var chat = currentChat();
+      var outgoing = !!(row.closest && (row.closest('.message-out') || (row.matches && row.matches('.message-out'))));
+      var originalId = row.getAttribute('data-message-id') || row.getAttribute('data-id') || '';
+      var key = row.getAttribute('data-nexora-key') || originalId;
+      if (!key) key = 'k:' + chat.id + '|' + (outgoing ? 'out' : 'in') + '|' + hash(text) + '|' + hash(String(Date.now()));
+      row.setAttribute('data-nexora-key', key);
+      if (sent['cap:' + key]) return;
+      sent['cap:' + key] = Date.now();
+      var author = '';
+      var authorEl = row.querySelector('[data-testid="message-author"], .message-author');
+      if (authorEl) author = clean(authorEl.innerText || authorEl.textContent || '').slice(0, 120);
+      var stamp = '';
+      var stampEl = row.querySelector('[data-testid="message-timestamp"], time');
+      if (stampEl) stamp = clean(stampEl.getAttribute('title') || stampEl.innerText || '').slice(0, 40);
+      send('capture', {
+        key: key,
+        text: text,
+        conversationId: chat.id,
+        conversationName: chat.name,
+        senderName: author || (outgoing ? 'Você' : ''),
+        direction: outgoing ? 'outgoing' : 'incoming',
+        timestampText: stamp,
+        originalMessageId: originalId
+      });
+    } catch (e) {}
+  }
+  function checkDeletions() {
+    var marked = document.querySelectorAll('[data-nexora-key]');
+    for (var i = 0; i < marked.length; i++) {
+      var row = marked[i];
+      try {
+        if (!isDeleted(row.innerText || row.textContent || '') && !hasDeletedIcon(row)) continue;
+        var key = row.getAttribute('data-nexora-key');
+        if (!key || sent['del:' + key]) continue;
+        sent['del:' + key] = Date.now();
+        var chat = currentChat();
+        send('delete', {
+          key: key,
+          conversationId: chat.id,
+          conversationName: chat.name,
+          direction: '',
+          originalMessageId: row.getAttribute('data-message-id') || row.getAttribute('data-id') || ''
+        });
+      } catch (e) {}
+    }
+  }
+  function style() {
+    if (document.getElementById('nexora-recovery-style')) return;
+    var s = document.createElement('style');
+    s.id = 'nexora-recovery-style';
+    s.textContent = '.nexora-recovery-note{margin:4px 0;padding:7px 9px;border-radius:7px;' +
+      'border:1px solid #7c4dff;background:rgba(124,77,255,.13);color:inherit;' +
+      'font-size:.92em;line-height:1.35;white-space:pre-wrap;word-break:break-word}' +
+      '.nexora-recovery-note.unavailable{border-color:#8a8a8a;background:rgba(120,120,120,.12);opacity:.85}';
+    (document.head || document.documentElement).appendChild(s);
+  }
+  function findRow(key) {
+    var rows = document.querySelectorAll('[data-nexora-key]');
+    for (var i = 0; i < rows.length; i++) if (rows[i].getAttribute('data-nexora-key') === key) return rows[i];
+    return null;
+  }
+  function note(key, text, unavailable) {
+    var row = findRow(key);
+    if (!row || row.querySelector('.nexora-recovery-note')) return;
+    var el = document.createElement('div');
+    el.className = 'nexora-recovery-note' + (unavailable ? ' unavailable' : '');
+    el.textContent = text;
+    row.appendChild(el);
+  }
+  window.__nexoraRecoveryShow = function (p) {
+    if (!p || !p.key) return;
+    var who = p.senderName ? (p.senderName + ' — mensagem apagada') : 'Mensagem apagada';
+    note(p.key, who + '\nConteúdo recuperado: “' + (p.text || '') + '”\nCópia local preservada antes da exclusão.', false);
+  };
+  window.__nexoraRecoveryUnavailable = function (p) {
+    if (p && p.key) note(p.key, 'Mensagem apagada\nSem cópia local: não foi possível recuperar o conteúdo.', true);
+  };
+  function install() {
+    if (observer || !document.body) return;
+    style();
+    observer = new MutationObserver(function (records) {
+      if (!enabled) return;
+      try { checkDeletions(); } catch (e) {}
+      for (var i = 0; i < records.length; i++) {
+        var rec = records[i];
+        var targets = [];
+        if (rec.type === 'childList') {
+          Array.prototype.push.apply(targets, rec.addedNodes);
+        } else if (rec.target && rec.target.nodeType === 3) {
+          targets.push(rec.target.parentElement);
+        }
+        for (var j = 0; j < targets.length; j++) {
+          var rows = rowsIn(targets[j]);
+          for (var k = 0; k < rows.length; k++) captureRow(rows[k]);
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    Array.prototype.forEach.call(document.querySelectorAll(ROW_SELECTORS), captureRow);
+    checkDeletions();
+  }
+  function boot() {
+    booted = true;
+    if (!document.body) { setTimeout(boot, 150); return; }
+    if (enabled) install();
+  }
+  window.__nexoraRecoverySetEnabled = function (value) {
+    enabled = !!value;
+    if (!booted) { boot(); return; }
+    if (enabled) install();
+    else if (observer) { observer.disconnect(); observer = null; }
+  };
+  boot();
+})();
+"#;
+
+fn recovery_shim_js(enabled: bool) -> String {
+    RECOVERY_SHIM_TEMPLATE.replace(
+        "__NEXORA_RECOVERY_ENABLED__",
+        if enabled { "true" } else { "false" },
+    )
+}
+
 /// Injeta JS na conta para capturar a foto do próprio perfil do WhatsApp.
 /// O resultado volta como data URL pelo mesmo canal de título (marcador `WA`).
 const WA_AVATAR_CAPTURE_JS: &str = r#"
@@ -2495,6 +3375,8 @@ const LINK_MARK: &str = "\u{2063}WL\u{2063}";
 const AVATAR_MARK: &str = "\u{2063}WA\u{2063}";
 /// Canal da foto de perfil capturada da página do Telegram.
 const TG_AVATAR_MARK: &str = "\u{2063}TG\u{2063}";
+/// Canal do módulo Deleted Message Recovery (shim JS → Rust).
+const RECOVERY_MARK: &str = "\u{2063}WR\u{2063}";
 
 fn decode_marked(title: &str, mark: &str) -> Option<String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -2511,6 +3393,12 @@ fn parse_link_title(title: &str) -> Option<String> {
 /// Decodifica a foto capturada (data URL). Vazio = não encontrada na página.
 fn parse_avatar_title(title: &str) -> Option<String> {
     decode_marked(title, AVATAR_MARK)
+}
+
+/// Decodifica um evento do módulo de recuperação transportado no título.
+fn parse_recovery_title(title: &str) -> Option<RecoveryPageEvent> {
+    let text = decode_marked(title, RECOVERY_MARK)?;
+    serde_json::from_str(&text).ok()
 }
 
 /// Confere se o data URL contém mesmo uma imagem completa (evita salvar um JPEG
@@ -3507,10 +4395,55 @@ fn set_setting(
             };
             schedule_layout(&app);
         }
+        "deleted_recovery_enabled" => {
+            set_recovery_enabled_in_webviews(&app, snapshot.deleted_recovery_enabled);
+        }
         _ => {}
     }
     let _ = app.emit("settings-changed", &snapshot);
     Ok(snapshot)
+}
+
+/// Aplica várias configurações de uma vez, evitando corridas de `set_setting` em
+/// paralelo (o frontend usava Promise.all e podia sobrescrever snapshots).
+#[tauri::command]
+fn set_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    values: serde_json::Value,
+) -> Result<Settings, String> {
+    let mut s = state.settings.lock().unwrap().clone();
+    if let Some(map) = values.as_object() {
+        for (key, value) in map {
+            apply_setting(&mut s, key, value);
+        }
+    }
+    save_settings(&app, &s);
+    {
+        let mut current = state.settings.lock().unwrap();
+        *current = s.clone();
+    }
+    *state.sidebar_px.lock().unwrap() = if s.sidebar_collapsed {
+        SIDEBAR_COLLAPSED
+    } else {
+        SIDEBAR_EXPANDED
+    };
+    schedule_layout(&app);
+    set_recovery_enabled_in_webviews(&app, s.deleted_recovery_enabled);
+    apply_tray_visibility(&app, s.tray_enabled);
+    let _ = app.emit("settings-changed", &s);
+    Ok(s)
+}
+
+/// Liga/desliga o observador nos webviews já abertos, sem exigir recarregamento.
+fn set_recovery_enabled_in_webviews(app: &AppHandle, enabled: bool) {
+    let js = format!(
+        "if (window.__nexoraRecoverySetEnabled) {{ window.__nexoraRecoverySetEnabled({}); }}",
+        enabled
+    );
+    for (_label, view) in app.webviews() {
+        let _ = view.eval(js.clone());
+    }
 }
 
 fn apply_setting(s: &mut Settings, key: &str, value: &serde_json::Value) {
@@ -3554,6 +4487,31 @@ fn apply_setting(s: &mut Settings, key: &str, value: &serde_json::Value) {
         "links_whatsapp" => s.links_whatsapp = value.as_bool().unwrap_or(s.links_whatsapp),
         "links_telegram" => s.links_telegram = value.as_bool().unwrap_or(s.links_telegram),
         "sidebar_collapsed" => s.sidebar_collapsed = value.as_bool().unwrap_or(s.sidebar_collapsed),
+        "active_mods" => s.active_mods = value.as_str().unwrap_or(&s.active_mods).to_string(),
+        "theme_preset" => s.theme_preset = value.as_str().unwrap_or(&s.theme_preset).to_string(),
+        "deleted_recovery_enabled" => {
+            s.deleted_recovery_enabled = value.as_bool().unwrap_or(s.deleted_recovery_enabled)
+        }
+        "deleted_recovery_capture_text" => {
+            s.deleted_recovery_capture_text =
+                value.as_bool().unwrap_or(s.deleted_recovery_capture_text)
+        }
+        "deleted_recovery_show_inline" => {
+            s.deleted_recovery_show_inline =
+                value.as_bool().unwrap_or(s.deleted_recovery_show_inline)
+        }
+        "deleted_recovery_retention_days" => {
+            s.deleted_recovery_retention_days = value
+                .as_u64()
+                .unwrap_or(s.deleted_recovery_retention_days as u64)
+                .clamp(1, 365) as u32
+        }
+        "deleted_recovery_max_mb" => {
+            s.deleted_recovery_max_mb = value
+                .as_u64()
+                .unwrap_or(s.deleted_recovery_max_mb as u64)
+                .clamp(1, 1024) as u32
+        }
         _ => {}
     }
 }
@@ -4785,6 +5743,12 @@ pub fn run() {
             set_mute,
             get_settings,
             set_setting,
+            set_settings,
+            recovery_stats,
+            recovery_list,
+            recovery_export,
+            recovery_clear,
+            recovery_cleanup,
             set_autostart,
             is_autostart,
             open_data_folder,
