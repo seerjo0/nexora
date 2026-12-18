@@ -1324,7 +1324,12 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
         .initialization_script(USER_AGENT_SHIM_JS)
         // intercepta a Notification API ANTES dos scripts do serviço: assim os
         // toasts nativos do Windows usam o remetente/mensagem reais.
-        .initialization_script(notify_shim_js(service))
+        // O Discord usa seu próprio shim (marcador DI); WA/TG usam o shim WN.
+        .initialization_script(if service == Service::Discord {
+            discord_shim_js(service)
+        } else {
+            notify_shim_js(service)
+        })
         // Deleted Message Recovery: observa mensagens acessíveis ANTES dos scripts
         // do serviço. O estado inicial respeita a preferência salva.
         .initialization_script(recovery_shim_js(settings.deleted_recovery_enabled))
@@ -1541,6 +1546,11 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
         }
         // canal de notificação rica do shim JS (conta + contato + mensagem)
         if let Some(notification) = parse_notify_title(&title) {
+            notify_from_page(&app_title, &id_title, &notification);
+            return;
+        }
+        // canal de notificação do Discord (shim JS → Rust)
+        if let Some(notification) = parse_discord_title(&title) {
             notify_from_page(&app_title, &id_title, &notification);
             return;
         }
@@ -2901,6 +2911,12 @@ fn notify_shim_js(service: Service) -> String {
     NOTIFY_SHIM_TEMPLATE.replace("__NEXORA_INTERNAL_HOSTS__", &hosts)
 }
 
+/// Shim de notificação do Discord: não precisa de hosts internos (o Discord não
+/// usa o mesmo mecanismo de link do WhatsApp). Retorna o template pronto.
+fn discord_shim_js(_service: Service) -> String {
+    DISCORD_NOTIFY_SHIM_TEMPLATE.to_string()
+}
+
 /// Shim injetado ANTES dos scripts do serviço. Observa somente mensagens visíveis,
 /// preserva texto enquanto está acessível e detecta a substituição por aviso de
 /// exclusão. Seletores ficam isolados aqui para manutenção; falha isolada nunca
@@ -3397,6 +3413,146 @@ const USER_AGENT_SHIM_JS: &str = r#"
 })();
 "#;
 
+/// Shim de notificação do Discord: intercepta a Notification API da página antes
+/// dos scripts do Discord e envia o payload pelo título (marcador DI). Mesmo
+/// padrão do shim do WhatsApp/Telegram, sem depender de seletores DOM instáveis.
+const DISCORD_NOTIFY_SHIM_TEMPLATE: &str = r#"
+(function () {
+  if (window.__nexoraDiscordNotifyShim) return;
+  window.__nexoraDiscordNotifyShim = true;
+  var MARK = '\u2063DI\u2063';
+  var notifSeq = 0;
+  var notifMap = Object.create(null);
+  function b64(str) {
+    try {
+      var bytes = new TextEncoder().encode(str);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    } catch (e) { return ''; }
+  }
+  function chatRef(opts) {
+    try {
+      var cand = [];
+      if (opts) {
+        cand.push(String(opts.tag || ''));
+        if (typeof opts.data === 'string' || typeof opts.data === 'number') {
+          cand.push(String(opts.data));
+        } else if (opts.data && typeof opts.data === 'object') {
+          ['channelId', 'channelid', 'guildId', 'guildid', 'chatId', 'chatid', 'jid', 'peer', 'id', 'chat'].forEach(function (k) {
+            if (opts.data[k]) cand.push(String(opts.data[k]));
+          });
+        }
+      }
+      for (var i = 0; i < cand.length; i++) {
+        var v = cand[i];
+        if (v && v.length <= 160) return v;
+      }
+    } catch (e) {}
+    return '';
+  }
+  function send(title, opts, nid) {
+    try {
+      var body = String((opts && opts.body) || '');
+      var payload = MARK + b64(JSON.stringify({
+        t: String(title || ''), b: body, id: String(nid || ''), g: chatRef(opts), n: Date.now()
+      }));
+      var prev = document.title;
+      document.title = payload;
+      setTimeout(function () {
+        try { if (document.title === payload) document.title = prev; } catch (e) {}
+      }, 200);
+    } catch (e) {}
+  }
+  function NexoraNotification(title, opts) {
+    opts = opts || {};
+    var self = this;
+    var nid = String(++notifSeq) + '-' + String(Date.now());
+    this.__nexoraId = nid;
+    this.title = title;
+    this.body = String(opts.body || '');
+    this.tag = opts.tag || '';
+    this.data = opts.data;
+    this.icon = opts.icon || '';
+    this.dir = opts.dir || 'auto';
+    this.lang = opts.lang || '';
+    this.renotify = !!opts.renotify;
+    this.requireInteraction = !!opts.requireInteraction;
+    this.silent = !!opts.silent;
+    this.onclick = null;
+    this.onclose = null;
+    this.onerror = null;
+    this.onshow = null;
+    this.__listeners = Object.create(null);
+    this.close = function () {
+      try {
+        if (typeof self.onclose === 'function') self.onclose.call(self, { type: 'close' });
+      } catch (e) {}
+      try { delete notifMap[nid]; } catch (e) {}
+    };
+    this.addEventListener = function (type, fn) {
+      if (!type || typeof fn !== 'function') return;
+      var arr = self.__listeners[type] || (self.__listeners[type] = []);
+      if (arr.indexOf(fn) < 0) arr.push(fn);
+    };
+    this.removeEventListener = function (type, fn) {
+      var arr = self.__listeners[type];
+      if (!arr) return;
+      var i = arr.indexOf(fn);
+      if (i >= 0) arr.splice(i, 1);
+    };
+    notifMap[nid] = this;
+    var keys = Object.keys(notifMap);
+    while (keys.length > 50) { delete notifMap[keys.shift()]; }
+    send(title, opts, nid);
+    setTimeout(function () {
+      try {
+        if (typeof self.onshow === 'function') self.onshow.call(self, { type: 'show' });
+      } catch (e) {}
+    }, 0);
+  }
+  NexoraNotification.permission = 'granted';
+  NexoraNotification.maxActions = 2;
+  NexoraNotification.requestPermission = function (cb) {
+    if (typeof cb === 'function') { try { cb('granted'); } catch (e) {} }
+    return Promise.resolve('granted');
+  };
+  try {
+    Object.defineProperty(window, 'Notification', {
+      configurable: true, writable: true, value: NexoraNotification
+    });
+  } catch (e) {
+    try { window.Notification = NexoraNotification; } catch (e2) {}
+  }
+
+  // -------------------------------------------------------------------------
+  // Clique no toast do Windows → reabre a conversa que gerou a notificação.
+  // -------------------------------------------------------------------------
+  function openChatRef(ref) {
+    if (!ref) return false;
+    try {
+      if (window.__nexoraDiscordOpenChat && typeof window.__nexoraDiscordOpenChat === 'function') {
+        window.__nexoraDiscordOpenChat(ref);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  // Quando o Rust avisa que o toast foi clicado, reexecutamos o onclick da página.
+  window.__nexoraDiscordNotifyOnClick = function (nid, ref) {
+    try {
+      var inst = notifMap[nid];
+      if (inst && typeof inst.onclick === 'function') {
+        inst.onclick({ type: 'click' });
+        return true;
+      }
+      if (ref && openChatRef(ref)) return true;
+    } catch (e) {}
+    return false;
+  };
+})();
+"#;
+
 /// Prefixo/sufixo invisível usado pelo shim JS para transportar o payload no título.
 const NOTIFY_MARK: &str = "\u{2063}WN\u{2063}";
 /// Canal do clique esquerdo em link (shim JS → Rust).
@@ -3407,6 +3563,8 @@ const AVATAR_MARK: &str = "\u{2063}WA\u{2063}";
 const TG_AVATAR_MARK: &str = "\u{2063}TG\u{2063}";
 /// Canal do módulo Deleted Message Recovery (shim JS → Rust).
 const RECOVERY_MARK: &str = "\u{2063}WR\u{2063}";
+/// Canal de notificação nativa do Discord (shim JS → Rust).
+const DISCORD_NOTIFY_MARK: &str = "\u{2063}DI\u{2063}";
 
 fn decode_marked(title: &str, mark: &str) -> Option<String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -3515,6 +3673,28 @@ struct PageNotification {
 fn parse_notify_title(title: &str) -> Option<PageNotification> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     let rest = title.trim().strip_prefix(NOTIFY_MARK)?;
+    let bytes = STANDARD.decode(rest.trim()).ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let text = |key: &str| {
+        v.get(key)
+            .and_then(|x| x.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
+    Some(PageNotification {
+        id: text("id"),
+        contact: text("t")?,
+        message: text("b").unwrap_or_default(),
+        chat: text("g"),
+    })
+}
+
+/// Decodifica o título especial do shim do Discord → PageNotification.
+/// Mesmo formato do shim do WhatsApp/Telegram, com marcador DI.
+fn parse_discord_title(title: &str) -> Option<PageNotification> {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let rest = title.trim().strip_prefix(DISCORD_NOTIFY_MARK)?;
     let bytes = STANDARD.decode(rest.trim()).ok()?;
     let v: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
     let text = |key: &str| {
