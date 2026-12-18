@@ -224,7 +224,8 @@
                 <legend>Links e protocolos</legend>
                 <label class="row"><input type="checkbox" id="set-links-whatsapp" /> Abrir links whatsapp:// e wa.me em contas do WhatsApp</label>
                 <label class="row"><input type="checkbox" id="set-links-telegram" /> Abrir links tg:// e t.me em contas do Telegram</label>
-                <p class="note">O Nexora registra os protocolos <code>nexora://</code>, <code>whatsapp://</code> e <code>tg://</code> neste usuário do Windows. Desative a opção para entregar esses links ao navegador padrão.</p>
+                <label class="row"><input type="checkbox" id="set-links-discord" /> Abrir links discord:// em contas do Discord</label>
+                <p class="note">O Nexora registra os protocolos <code>nexora://</code>, <code>whatsapp://</code>, <code>tg://</code> e <code>discord://</code> neste usuário do Windows. Desative a opção para entregar esses links ao navegador padrão.</p>
               </fieldset>
               <fieldset class="group">
                 <legend>Dados do aplicativo</legend>
@@ -277,6 +278,7 @@
           <select id="account-service">
             <option value="whatsapp">WhatsApp</option>
             <option value="telegram">Telegram</option>
+            <option value="discord">Discord</option>
           </select>
         </label>
         <label class="row">Nome <input type="text" id="account-name" placeholder="Ex.: Trabalho" /></label>

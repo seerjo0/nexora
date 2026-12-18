@@ -9,6 +9,7 @@ const state = { accounts: [], settings: null, active: "", totalUnread: 0, avatar
 const SERVICES = {
   whatsapp: { name: "WhatsApp", short: "WA", color: "#21c063" },
   telegram: { name: "Telegram", short: "TG", color: "#229ED9" },
+  discord: { name: "Discord", short: "DC", color: "#5865F2" },
 };
 const serviceOf = (acc) => SERVICES[acc && acc.service] || SERVICES.whatsapp;
 
@@ -1203,6 +1204,7 @@ async function syncSettingsForm() {
   set("#set-devtools", s.devtools);
   set("#set-links-whatsapp", s.links_whatsapp !== false);
   set("#set-links-telegram", s.links_telegram !== false);
+  set("#set-links-discord", s.links_discord !== false);
 
   // recuperação de mensagens apagadas
   set("#set-recovery-enabled", s.deleted_recovery_enabled);
@@ -1358,7 +1360,14 @@ function wire() {
   if (serviceSelect) {
     serviceSelect.onchange = () => {
       const color = $("#account-color");
-      if (color) color.value = serviceSelect.value === "telegram" ? "#229ED9" : "#21c063";
+      if (color) {
+        color.value =
+          serviceSelect.value === "telegram"
+            ? "#229ED9"
+            : serviceSelect.value === "discord"
+              ? "#5865F2"
+              : "#21c063";
+      }
     };
   }
   $("#open-settings").onclick = openSettings;
@@ -1877,6 +1886,7 @@ function wire() {
   bindCheck("#set-devtools", (v) => setSetting("devtools", v));
   bindCheck("#set-links-whatsapp", (v) => setSetting("links_whatsapp", v));
   bindCheck("#set-links-telegram", (v) => setSetting("links_telegram", v));
+  bindCheck("#set-links-discord", (v) => setSetting("links_discord", v));
   $("#open-config").onclick = () => invoke("open_data_folder", { which: "config" });
   $("#open-local").onclick = () => invoke("open_data_folder", { which: "local" });
   $("#open-profiles").onclick = () => invoke("open_data_folder", { which: "profiles" });

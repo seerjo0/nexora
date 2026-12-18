@@ -66,6 +66,7 @@ pub const APP_ID: &str = "com.nexora.app";
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const WHATSAPP_URL: &str = "https://web.whatsapp.com/";
 pub const TELEGRAM_URL: &str = "https://web.telegram.org/a/";
+pub const DISCORD_URL: &str = "https://discord.com/channels/@me";
 pub const MAX_ACCOUNTS: usize = 16;
 
 pub const ACCOUNT_COLORS: [&str; 16] = [
@@ -83,6 +84,7 @@ pub const ACCOUNT_COLORS: [&str; 16] = [
 pub enum Service {
     Whatsapp,
     Telegram,
+    Discord,
 }
 
 impl Default for Service {
@@ -92,12 +94,13 @@ impl Default for Service {
 }
 
 impl Service {
-    pub const ALL: [Service; 2] = [Service::Whatsapp, Service::Telegram];
+    pub const ALL: [Service; 3] = [Service::Whatsapp, Service::Telegram, Service::Discord];
 
     pub fn id(self) -> &'static str {
         match self {
             Service::Whatsapp => "whatsapp",
             Service::Telegram => "telegram",
+            Service::Discord => "discord",
         }
     }
 
@@ -105,6 +108,7 @@ impl Service {
         match self {
             Service::Whatsapp => "WhatsApp",
             Service::Telegram => "Telegram",
+            Service::Discord => "Discord",
         }
     }
 
@@ -112,6 +116,7 @@ impl Service {
         match id.trim().to_ascii_lowercase().as_str() {
             "whatsapp" | "wa" => Some(Service::Whatsapp),
             "telegram" | "tg" => Some(Service::Telegram),
+            "discord" | "dc" => Some(Service::Discord),
             _ => None,
         }
     }
@@ -120,14 +125,16 @@ impl Service {
         match self {
             Service::Whatsapp => WHATSAPP_URL,
             Service::Telegram => TELEGRAM_URL,
+            Service::Discord => DISCORD_URL,
         }
     }
 
-    /// Prefixo dos labels dos webviews filhos (`wa-<id>` / `tg-<id>`).
+    /// Prefixo dos labels dos webviews filhos (`wa-<id>` / `tg-<id>` / `dc-<id>`).
     pub fn window_prefix(self) -> &'static str {
         match self {
             Service::Whatsapp => "wa",
             Service::Telegram => "tg",
+            Service::Discord => "dc",
         }
     }
 
@@ -135,11 +142,12 @@ impl Service {
         match self {
             Service::Whatsapp => "#21c063",
             Service::Telegram => "#229ED9",
+            Service::Discord => "#5865F2",
         }
     }
 
     /// Foto do próprio perfil capturada do DOM. O WhatsApp e o Telegram têm shims
-    /// dedicados; o layout de cada serviço é lido pelo próprio JS injetado.
+    /// dedicados; o Discord ainda não tem captura de avatar nesta fase.
     pub fn supports_avatar_capture(self) -> bool {
         matches!(self, Service::Whatsapp | Service::Telegram)
     }
@@ -172,6 +180,17 @@ impl Service {
                 "cdn-telegram.org",
                 "telegram-cdn.org",
             ],
+            Service::Discord => &[
+                "discord.com",
+                "canary.discord.com",
+                "ptb.discord.com",
+                "discord.gg",
+                "discordapp.com",
+                "cdn.discordapp.com",
+                "media.discordapp.net",
+                "images-ext-1.discordapp.net",
+                "images-ext-2.discordapp.net",
+            ],
         }
     }
 
@@ -187,6 +206,13 @@ impl Service {
                 "telesco.pe",
                 "cdn-telegram.org",
                 "telegram-cdn.org",
+            ],
+            Service::Discord => &[
+                "discord.com",
+                "canary.discord.com",
+                "ptb.discord.com",
+                "discord.gg",
+                "discordapp.com",
             ],
         }
     }
@@ -323,6 +349,8 @@ pub struct Settings {
     pub links_whatsapp: bool,
     #[serde(default = "default_true")]
     pub links_telegram: bool,
+    #[serde(default = "default_true")]
+    pub links_discord: bool,
     // UI
     #[serde(default)]
     pub sidebar_collapsed: bool,
@@ -396,6 +424,7 @@ impl Default for Settings {
             devtools: false,
             links_whatsapp: true,
             links_telegram: true,
+            links_discord: true,
             sidebar_collapsed: false,
             active_theme: String::new(),
             custom_html_app: String::new(),
@@ -2412,6 +2441,7 @@ fn route_service_link(app: &AppHandle, target: &str) -> bool {
         match service {
             Service::Whatsapp => s.links_whatsapp,
             Service::Telegram => s.links_telegram,
+            Service::Discord => s.links_discord,
         }
     };
     if allowed {
@@ -4229,6 +4259,7 @@ fn capture_account_avatar(
     let js = match service {
         Service::Telegram => TG_AVATAR_CAPTURE_JS,
         Service::Whatsapp => WA_AVATAR_CAPTURE_JS,
+        Service::Discord => "",
     };
     win.eval(js)
         .map_err(|e| format!("Não foi possível ler a página: {e}"))?;
@@ -4499,6 +4530,7 @@ fn apply_setting(s: &mut Settings, key: &str, value: &serde_json::Value) {
         "devtools" => s.devtools = value.as_bool().unwrap_or(s.devtools),
         "links_whatsapp" => s.links_whatsapp = value.as_bool().unwrap_or(s.links_whatsapp),
         "links_telegram" => s.links_telegram = value.as_bool().unwrap_or(s.links_telegram),
+        "links_discord" => s.links_discord = value.as_bool().unwrap_or(s.links_discord),
         "sidebar_collapsed" => s.sidebar_collapsed = value.as_bool().unwrap_or(s.sidebar_collapsed),
         "active_mods" => s.active_mods = value.as_str().unwrap_or(&s.active_mods).to_string(),
         "theme_preset" => s.theme_preset = value.as_str().unwrap_or(&s.theme_preset).to_string(),
