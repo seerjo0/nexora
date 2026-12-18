@@ -607,9 +607,17 @@ function applyMods(activeIds) {
     setSetting("global_js", nextJs),
     setSetting("custom_css_app", nextAppCss),
   ]);
-  p.then(() => {
-    const el = $("#mods-status");
-    if (el) { el.hidden = false; el.textContent = "Tema e mods aplicados. Eles valem nas próximas janelas de conta abertas."; setTimeout(()=>{el.hidden=true;}, 2500); }
+  p.then(async () => {
+    const agora = confirm(
+      "O tema será aplicado após o reinício do aplicativo.\n\n" +
+      "Reiniciar agora para aplicar imediatamente?"
+    );
+    if (agora) {
+      try { await invoke("restart_app"); } catch (e) { console.error("restart_app", e); }
+    } else {
+      const el = $("#mods-status");
+      if (el) { el.hidden = false; el.textContent = "Tema e mods aplicados. Eles valem após reiniciar o aplicativo."; setTimeout(()=>{el.hidden=true;}, 2500); }
+    }
   }).catch((e) => console.error("apply mods", e));
 }
 

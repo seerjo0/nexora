@@ -3906,6 +3906,19 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
     }
 }
 
+/// Reinicia o aplicativo (usado após aplicar tema/mods, a pedido do usuário).
+#[tauri::command]
+#[allow(unreachable_code)]
+fn restart_app(app: AppHandle) -> Result<(), String> {
+    log_line(
+        &app,
+        "reiniciando aplicacao por comando do usuario (aplicacao de tema)",
+    );
+    match app.restart() {
+        () => unreachable!("app.restart() never returns"),
+    }
+}
+
 /// Verifica uma vez por inicialização, sem travar o startup. O frontend recebe
 /// `update-available` e mostra o aviso na aba **Versão** e no ícone de ajustes.
 fn schedule_update_check(app: &AppHandle) {
@@ -5726,6 +5739,7 @@ pub fn run() {
             app_version,
             check_update,
             install_update,
+            restart_app,
             list_accounts,
             add_account,
             remove_account,
