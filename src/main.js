@@ -586,6 +586,10 @@ function stripAssetBlocks(text, keepTheme) {
 }
 
 function applyMods(activeIds) {
+  const agora = confirm(
+    "O tema será aplicado após o reinício do aplicativo.\n\n" +
+    "Reiniciar agora para aplicar imediatamente?"
+  );
   const s = state.settings || {};
   const curCss = s.global_css || "";
   const curJs = s.global_js || "";
@@ -601,9 +605,6 @@ function applyMods(activeIds) {
   const curAppCss = s.custom_css_app || "";
   const baseAppCss = stripAssetBlocks(curAppCss, false); // remove tema antigo do app também
   const nextAppCss = [baseAppCss, themeAppCss].filter(Boolean).join("\n\n");
-  // Aplica tudo de uma vez via Promise.all (set_setting individual já funciona).
-  // Fecha o modal de configs antes de aplicar para evitar piscadas.
-  closeSettings();
   const p = Promise.all([
     setSetting("active_mods", JSON.stringify(activeIds)),
     setSetting("global_css", nextCss),
@@ -611,10 +612,6 @@ function applyMods(activeIds) {
     setSetting("custom_css_app", nextAppCss),
   ]);
   p.then(async () => {
-    const agora = confirm(
-      "O tema será aplicado após o reinício do aplicativo.\n\n" +
-      "Reiniciar agora para aplicar imediatamente?"
-    );
     if (agora) {
       try { await invoke("restart_app"); } catch (e) { console.error("restart_app", e); }
     } else {
