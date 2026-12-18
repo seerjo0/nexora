@@ -49,6 +49,7 @@
             <button class="settings-tab" data-tab="aparencia">Aparência</button>
             <button class="settings-tab" data-tab="notificacoes">Notificações</button>
             <button class="settings-tab" data-tab="contas">Contas e perfis</button>
+            <button class="settings-tab" data-tab="backup">Backup</button>
             <button class="settings-tab" data-tab="downloads">Downloads</button>
             <button class="settings-tab" data-tab="personalizacao">Personalização</button>
             <button class="settings-tab" data-tab="mods">Mods</button>
@@ -97,6 +98,23 @@
               <p class="note" id="avatar-status" hidden></p>
             </section>
 
+            <!-- Backup / restauração -->
+            <section class="settings-panel" data-panel="backup">
+              <h2>Backup e restauração</h2>
+              <fieldset class="group">
+                <legend>Exportar configuração</legend>
+                <p class="note">Cria um arquivo <code>.zip</code> com suas configurações, nomes e cores das contas, fotos de perfis e todos os temas instalados.</p>
+                <button id="export-backup" class="btn primary" type="button">Exportar configuração</button>
+              </fieldset>
+              <fieldset class="group">
+                <legend>Importar backup</legend>
+                <p class="note">Restaura configurações, fotos e temas a partir de um backup do Nexora. As contas voltam com o mesmo nome e foto, mas <strong>sem sessão</strong>: você precisará fazer login novamente.</p>
+                <button id="import-backup" class="btn" type="button">Importar backup</button>
+              </fieldset>
+              <p id="backup-status" class="note" hidden></p>
+              <p class="note"><strong>Privacidade:</strong> cookies, sessões, tokens e dados de conversas dos webviews <strong>nunca</strong> entram no backup.</p>
+            </section>
+
             <!-- Downloads -->
             <section class="settings-panel" data-panel="downloads">
               <h2>Downloads</h2>
@@ -110,49 +128,46 @@
               <label class="row"><input type="checkbox" id="set-downloads-open" /> Abrir a pasta no Explorador após baixar</label>
             </section>
 
-            <!-- Personalização (Nexora 4.0) -->
+            <!-- Personalização -->
             <section class="settings-panel" data-panel="personalizacao">
               <h2>Personalização</h2>
+              <p class="note">Ajustes rápidos para o dia a dia. Para uma personalização completa, use um tema ZIP: ele controla a interface do Nexora e as páginas dos serviços.</p>
+
               <fieldset class="group">
-                <legend>Gerenciador de temas (ZIP)</legend>
-                <div class="row">
-                  <input type="file" id="set-theme-zip" accept=".zip" />
-                  <button id="install-theme-zip" class="btn" type="button">Instalar tema</button>
-                </div>
-                <p class="note">Envie um ZIP contendo app.css (interface do Nexora), services.css e/ou services.js (WhatsApp/Telegram Web).</p>
-                <div id="themes-list" class="themes-list"></div>
-                <p id="theme-status" class="note" hidden></p>
-                <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;">
-                  <button id="clear-custom-css" class="btn btn-danger" type="button">Limpar CSS/tema personalizado</button>
-                  <button id="reset-app-visual" class="btn" type="button">Restaurar visual padr?o</button>
+                <legend>Ajustes rápidos</legend>
+                <div class="settings-grid">
+                  <div class="setting-item">
+                    <span class="setting-label">Cor de destaque</span>
+                    <div class="row accent-row">
+                      <input type="color" id="set-accent" value="#21c063" aria-label="Cor de destaque" />
+                      <input type="text" id="set-accent-hex" value="#21c063" class="hex" aria-label="Cor de destaque em hexadecimal" />
+                      <button id="reset-accent" class="btn" type="button">Restaurar</button>
+                    </div>
+                  </div>
+                  <div class="setting-item">
+                    <span class="setting-label">Tamanho da fonte (pt)</span>
+                    <div class="row">
+                      <input type="number" id="set-font-size" min="8" max="24" value="9" aria-label="Tamanho da fonte" />
+                    </div>
+                  </div>
+                  <label class="row setting-item"><input type="checkbox" id="set-compact" /> Densidade compacta (menos espaçamento)</label>
+                  <label class="row setting-item"><input type="checkbox" id="set-sidebar-collapsed" /> Barra lateral recolhida por padrão</label>
                 </div>
               </fieldset>
 
-              <!-- HTML do tema (personaliza??o profunda da UI do app) -->
               <fieldset class="group">
-                <legend>HTML do tema (personaliza??o profunda)</legend>
-                <p class="note">Edite o HTML do bloco principal da interface para personalizar completamente o app. Esse HTML fica salvo no tema ativo e ? aplicado junto com o CSS/JS do tema. Use com cuidado: HTML inv?lido pode quebrar a UI.</p>
-                <textarea id="set-theme-html-app" rows="10" spellcheck="false" placeholder="<!-- Cole aqui um HTML personalizado para o painel principal do tema -->"></textarea>
-                <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;">
-                  <button id="apply-theme-html" class="btn primary" type="button">Aplicar HTML ao tema ativo</button>
-                  <button id="clear-theme-html" class="btn" type="button">Remover HTML do tema</button>
+                <legend>Temas (ZIP)</legend>
+                <p class="note">Um tema pode conter <code>app.css</code> (interface do Nexora), <code>services.css</code> e <code>services.js</code> (WhatsApp/Telegram Web) e <code>app.html</code> (interface do app). O HTML é gerenciado pelo tema importado.</p>
+                <div class="row theme-install-row">
+                  <input type="file" id="set-theme-zip" accept=".zip" />
+                  <button id="install-theme-zip" class="btn primary" type="button">Instalar tema</button>
                 </div>
-                <p id="theme-html-status" class="note" hidden></p>
-              </fieldset>
-              <fieldset class="group">
-                <legend>Cor de destaque (accent)</legend>
-                <div class="row">
-                  <input type="color" id="set-accent" value="#21c063" />
-                  <input type="text" id="set-accent-hex" value="#21c063" class="hex" />
-                  <button id="reset-accent" class="btn">Restaurar</button>
+                <div id="themes-list" class="themes-list"></div>
+                <p id="theme-status" class="note" hidden></p>
+                <div class="row theme-footer-actions">
+                  <button id="clear-custom-css" class="btn btn-danger" type="button">Limpar personalização</button>
+                  <button id="reset-app-visual" class="btn" type="button">Restaurar visual padrão</button>
                 </div>
-              </fieldset>
-              <label class="row"><input type="checkbox" id="set-compact" /> Densidade compacta (menos espaçamento)</label>
-              <label class="row"><input type="checkbox" id="set-sidebar-collapsed" /> Barra lateral recolhida por padrão</label>
-              <fieldset class="group">
-                <legend>Fonte da interface</legend>
-                <label class="row">Família <input type="text" id="set-font-family" placeholder="Segoe UI" /></label>
-                <label class="row">Tamanho (pt) <input type="number" id="set-font-size" min="8" max="24" value="9" /></label>
               </fieldset>
             </section>
 

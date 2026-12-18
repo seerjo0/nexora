@@ -8,6 +8,26 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - (vazio)
 
+## [6.1.0] — 2026-12-18
+
+Notas de lançamento: [docs/releases/v6.1.0.md](docs/releases/v6.1.0.md).
+
+### Adicionado
+
+- **Backup e restauração** em **Configurações > Backup**: exporta/importa um `.zip` com configurações, nomes/cores/fotos dos perfis e todos os temas instalados. Contas logadas, cookies, sessões e conversas nunca entram no backup.
+- **Renomear temas** na lista de temas instalados, além de aplicar e excluir.
+- **Aba Backup** no menu de configurações e manual em [docs/BACKUP.md](docs/BACKUP.md).
+
+### Alterado
+
+- **Personalização reorganizada**: ajustes rápidos (cor de destaque, densidade compacta, barra lateral recolhida e tamanho da fonte) separados do gerenciador de temas ZIP.
+- Personalização profunda passa a ser gerenciada **exclusivamente pelo `app.html` do tema importado**. Removidos o editor de HTML e o campo de família da fonte da interface.
+- A aplicação de um tema sem `app.html` e a limpeza de personalização agora restauram o HTML padrão do app.
+
+### Corrigido
+
+- Acentuação de textos da interface e mensagens do backend (mojibake).
+
 ## [6.0.7] — 2026-03-13
 
 Notas de lançamento: [docs/releases/v6.0.7.md](docs/releases/v6.0.7.md).
@@ -17,33 +37,33 @@ Notas de lançamento: [docs/releases/v6.0.7.md](docs/releases/v6.0.7.md).
 - **Exclusão completa de conta**: o botão "Excluir perfil" agora remove a conta da lateral e de Contas e perfis (dados + perfil), não apenas limpa a sessão.
 - **HTML do tema (personalização profunda)**: editor de HTML incorporado ao Gerenciador de temas; temas ZIP podem trazer `app.html` para substituir a UI do app.
 - **Transições suaves**: painéis, grupos, botões e itens de tema com animação.
-- **Menus das configurações centralizados**: abas da navega??o centralizadas na barra lateral.
+- **Menus das configurações centralizados**: abas da navegação centralizadas na barra lateral.
 
 ### Corrigido
 
 - Lista de temas e aplicação de tema ZIP recarregam o HTML do tema ao aplicar/remover.
-- Limpar CSS/restaurar visual tamb?m remove o HTML do tema.
+- Limpar CSS/restaurar visual também remove o HTML do tema.
 
 
-Notas de lan?amento: [docs/releases/v6.0.6.md](docs/releases/v6.0.6.md).
+Notas de lançamento: [docs/releases/v6.0.6.md](docs/releases/v6.0.6.md).
 
 ### Adicionado
 
-- **Bot?o "Limpar CSS/tema personalizado"** e **"Restaurar visual padr?o"** em **Configura??es > Personaliza??o** para voltar ao visual original do app.
-- **Editor avan?ado de HTML** da interface do app (Personaliza??o), com aplicar/remover e persist?ncia nas configura??es.
-- **Manual de temas** no README/tutorial (formato do ZIP, instala??o, aplica??o, reset).
+- **Botão "Limpar CSS/tema personalizado"** e **"Restaurar visual padrão"** em **Configurações > Personalização** para voltar ao visual original do app.
+- **Editor avançado de HTML** da interface do app (Personalização), com aplicar/remover e persistência nas configurações.
+- **Manual de temas** no README/tutorial (formato do ZIP, instalação, aplicação, reset).
 
 ### Corrigido
 
-- **Instala??o de tema ZIP**: erros no fluxo de leitura/instala??o agora s?o exibidos corretamente (tratamento de `FileReader`/erros async) e o bot?o n?o fica travado em "Instalando?".
-- **Compatibilidade de temas ZIP**: o instalador/aplicador aceita `app.css`/`services.css`/`services.js` e tamb?m nomes alternativos como `*-app.css`, `*-services.css`, `*-services.js` (inclusive dentro de uma subpasta do ZIP).
-- **Lista de temas**: estado vazio/erro, atualiza??o do tema ativo ap?s aplicar/limpar e recarregamento autom?tico das p?ginas dos perfis ao aplicar/limpar.
-- **Exclus?o de perfil**: fechamento do webview, espera para liberar arquivos, retries de remo??o, limpeza extra de caminhos WebKitGTK no Linux e mensagem de erro real na UI quando a remo??o n?o conclui.
-- **Apar?ncia das configura??es**: layout visual refinado (navega??o, pain?is, cards/grupos, estados de tema).
+- **Instalação de tema ZIP**: erros no fluxo de leitura/instalação agora são exibidos corretamente (tratamento de `FileReader`/erros async) e o botão não fica travado em "Instalando?".
+- **Compatibilidade de temas ZIP**: o instalador/aplicador aceita `app.css`/`services.css`/`services.js` e também nomes alternativos como `*-app.css`, `*-services.css`, `*-services.js` (inclusive dentro de uma subpasta do ZIP).
+- **Lista de temas**: estado vazio/erro, atualização do tema ativo após aplicar/limpar e recarregamento automático das páginas dos perfis ao aplicar/limpar.
+- **Exclusão de perfil**: fechamento do webview, espera para liberar arquivos, retries de remoção, limpeza extra de caminhos WebKitGTK no Linux e mensagem de erro real na UI quando a remoção não conclui.
+- **Aparência das configurações**: layout visual refinado (navegação, painéis, cards/grupos, estados de tema).
 
-### Observa??es
+### Observações
 
-- A exclus?o de perfil depende de o sistema liberar os arquivos do webview; se algum arquivo permanecer travado, a UI agora mostra o erro retornado pelo backend.
+- A exclusão de perfil depende de o sistema liberar os arquivos do webview; se algum arquivo permanecer travado, a UI agora mostra o erro retornado pelo backend.
 
 ## [5.2.1] — 2026-12-07
 

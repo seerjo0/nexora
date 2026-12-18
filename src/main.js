@@ -1,4 +1,4 @@
-// Nexora 6.0.7 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.1.0 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -953,19 +953,20 @@ function applyAppearance(s) {
   root.dataset.compact = String(!!s.compact);
   const preset = s.theme_preset || "";
   root.dataset.themePreset = preset;
-  // Tema pr?-definido: aplica vari?veis CSS diretamente na raiz (efeito imediato no app).
+  // Tema pré-definido: aplica variáveis CSS diretamente na raiz (efeito imediato no app).
   if (preset) {
     const vars = THEME_VARS[preset] || {};
     Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
     // desativa cor de destaque personalizada (o tema controla)
   } else {
-    // limpa vari?veis de preset que possam ter ficado
+    // limpa variáveis de preset que possam ter ficado
     ["--bg","--surface","--surface-2","--text","--muted","--border","--radius","--accent-text"].forEach(k=>root.style.removeProperty(k));
     root.style.setProperty("--accent", s.accent_color || "#21c063");
   }
   root.style.setProperty("--font-size", (s.font_size || 9) * 1.45 + "px");
-  root.style.setProperty("--font", (s.font_family ? `"${s.font_family}", ` : "") + `"Segoe UI", system-ui, sans-serif`);
-  // CSS extra da nossa UI (ex-QSS), aplicado por ?ltimo:
+  // A família da fonte é fixa; o tema ZIP controla o visual completo.
+  root.style.setProperty("--font", `"Segoe UI", system-ui, sans-serif`);
+  // CSS extra da nossa UI (ex-QSS), aplicado por último:
   document.getElementById("user-css").textContent = s.custom_css_app || "";
 }
 
@@ -985,7 +986,7 @@ async function applyCustomHtmlFromSettings() {
       try { setUnread(state.totalUnread || 0); } catch {}
       const acc = currentAccount();
       const title = $("#account-title");
-      if (title) title.textContent = acc ? `${acc.name} ? ${serviceOf(acc).name}` : "Nexora";
+      if (title) title.textContent = acc ? `${acc.name} — ${serviceOf(acc).name}` : "Nexora";
     }
     // rebind handlers for elements inside main (innerHTML replacement drops listeners)
     const reloadBtn = $("#reload");
@@ -1033,7 +1034,6 @@ async function syncSettingsForm() {
   renderMods();
   set("#set-sidebar-collapsed", s.sidebar_collapsed);
   applyCollapsed(!!s.sidebar_collapsed);
-  text("#set-font-family", s.font_family);
   $("#set-font-size").value = s.font_size || 9;
   text("#set-custom-css-app", s.custom_css_app);
   text("#set-global-css", s.global_css);
@@ -1404,16 +1404,62 @@ function wire() {
   $("#reset-accent").onclick = () => accent("#21c063");
   bindCheck("#set-compact", (v) => setSetting("compact", v));
   bindCheck("#set-sidebar-collapsed", (v) => { applyCollapsed(v); setSetting("sidebar_collapsed", v); invoke("set_sidebar_collapsed", { collapsed: v }).catch(()=>{}); });
-  $("#set-font-family").onchange = (e) => setSetting("font_family", e.target.value);
   $("#set-font-size").onchange = (e) => setSetting("font_size", parseInt(e.target.value || "9", 10));
 
   // ------- gerenciador de temas (ZIP) -------
   const themeStatus = $("#theme-status");
-  function setThemeStatus(msg, ms = 2500) {
+  function setThemeStatus(msg, isError = false, ms = 2500) {
     if (!themeStatus) return;
     themeStatus.hidden = false;
     themeStatus.textContent = msg;
+    themeStatus.style.color = isError ? "#e5484d" : "";
     setTimeout(() => { themeStatus.hidden = true; }, ms);
+  }
+
+  async function applyTheme(name) {
+    try {
+      await invoke("apply_theme_zip", { name });
+      await invoke("reload_all_accounts");
+      state.settings = await invoke("get_settings");
+      applyAppearance(state.settings);
+      await applyCustomHtmlFromSettings();
+      setThemeStatus("Tema aplicado: " + name);
+      await listThemes();
+    } catch (err) {
+      setThemeStatus("Erro ao aplicar tema: " + (err?.message || err), true);
+    }
+  }
+
+  async function renameTheme(name) {
+    const newName = prompt("Novo nome do tema:", name);
+    if (!newName || newName === name) return;
+    try {
+      await invoke("rename_theme", { oldName: name, newName: newName.trim() });
+      state.settings = await invoke("get_settings");
+      applyAppearance(state.settings);
+      setThemeStatus("Tema renomeado para: " + newName.trim());
+      await listThemes();
+    } catch (err) {
+      setThemeStatus("Erro ao renomear tema: " + (err?.message || err), true);
+    }
+  }
+
+  async function removeTheme(name, isActive) {
+    if (!confirm('Excluir o tema "' + name + '"? Isso não poderá ser desfeito.')) return;
+    try {
+      await invoke("remove_theme", { name });
+      if (isActive) {
+        await invoke("clear_custom_css");
+        state.settings = await invoke("get_settings");
+        applyAppearance(state.settings);
+        await applyCustomHtmlFromSettings();
+        await invoke("reload_all_accounts");
+      }
+      setThemeStatus("Tema excluído: " + name);
+      await listThemes();
+    } catch (err) {
+      setThemeStatus("Erro ao excluir tema: " + (err?.message || err), true);
+    }
   }
 
   async function listThemes() {
@@ -1422,7 +1468,7 @@ function wire() {
       const list = $("#themes-list");
       if (!list) return;
       list.innerHTML = "";
-      // refresh local settings so active_theme is current
+      // atualiza as configurações locais para active_theme ficar atualizado
       try { state.settings = await invoke("get_settings"); } catch {}
       const s = state.settings || {};
       const active = s.active_theme || "";
@@ -1434,74 +1480,35 @@ function wire() {
         return;
       }
       for (const name of names) {
+        const isActive = name === active;
         const item = document.createElement("div");
-        item.className = "theme-item" + (name === active ? " active" : "");
+        item.className = "theme-item" + (isActive ? " active" : "");
         const radio = document.createElement("input");
         radio.type = "radio";
         radio.name = "theme-zip";
         radio.value = name;
-        radio.checked = name === active;
-        radio.onchange = async () => {
-          if (radio.checked) {
-            try {
-              await invoke("apply_theme_zip", { name });
-              await invoke("reload_all_accounts");
-              state.settings = await invoke("get_settings");
-              applyAppearance(state.settings);
-              await loadThemeHtmlIntoEditor();
-              setThemeStatus("Tema aplicado: " + name);
-              await listThemes();
-            } catch (err) {
-              setThemeStatus("Erro ao aplicar tema: " + (err?.message || err), true);
-            }
-          }
-        };
+        radio.checked = isActive;
+        radio.onchange = () => { if (radio.checked) applyTheme(name); };
         const info = document.createElement("div"); info.className = "theme-info";
         const nameEl = document.createElement("div"); nameEl.className = "theme-name"; nameEl.textContent = name;
         const desc = document.createElement("div"); desc.className = "theme-desc";
-        desc.textContent = name === active ? "Aplicado atualmente" : "Tema instalado";
+        desc.textContent = isActive ? "Aplicado atualmente" : "Tema instalado";
         info.append(nameEl, desc);
         const actions = document.createElement("div"); actions.className = "theme-actions";
         const btnApply = document.createElement("button");
         btnApply.type = "button"; btnApply.className = "btn";
-        btnApply.textContent = name === active ? "Aplicado" : "Aplicar";
-        btnApply.disabled = name === active;
-        btnApply.onclick = async () => {
-          try {
-            await invoke("apply_theme_zip", { name });
-            await invoke("reload_all_accounts");
-            state.settings = await invoke("get_settings");
-            applyAppearance(state.settings);
-            await loadThemeHtmlIntoEditor();
-            setThemeStatus("Tema aplicado: " + name);
-            await listThemes();
-          } catch (err) {
-            setThemeStatus("Erro ao aplicar tema: " + (err?.message || err), true);
-          }
-        };
+        btnApply.textContent = isActive ? "Aplicado" : "Aplicar";
+        btnApply.disabled = isActive;
+        btnApply.onclick = () => applyTheme(name);
+        const btnRename = document.createElement("button");
+        btnRename.type = "button"; btnRename.className = "btn";
+        btnRename.textContent = "Renomear";
+        btnRename.onclick = () => renameTheme(name);
         const btnRemove = document.createElement("button");
         btnRemove.type = "button"; btnRemove.className = "btn btn-danger";
         btnRemove.textContent = "Excluir";
-        btnRemove.onclick = async () => {
-          if (confirm('Excluir o tema "' + name + '"? Isso n?o poder? ser desfeito.')) {
-            try {
-              await invoke("remove_theme", { name });
-              if (name === active) {
-                // if active theme removed, also clear settings to avoid stale reference
-                await invoke("clear_custom_css");
-                state.settings = await invoke("get_settings");
-                applyAppearance(state.settings);
-                await loadThemeHtmlIntoEditor();
-                await invoke("reload_all_accounts");
-              }
-              setThemeStatus("Tema exclu?do: " + name);
-              await listThemes();
-            } catch (err) {
-              setThemeStatus("Erro ao excluir tema: " + (err?.message || err), true);
-            }
-          }
-        };
-        actions.append(btnApply, btnRemove);
+        btnRemove.onclick = () => removeTheme(name, isActive);
+        actions.append(btnApply, btnRename, btnRemove);
         item.append(radio, info, actions);
         list.append(item);
       }
@@ -1550,18 +1557,17 @@ function wire() {
   const clearCssBtn = $("#clear-custom-css");
   if (clearCssBtn) {
     clearCssBtn.onclick = async () => {
-      if (!confirm("Isso remover? todo CSS/tema/HTML personalizado e voltar? ao visual padr?o do app. Deseja continuar?")) return;
+      if (!confirm("Isso removerá todo o CSS/JS/HTML personalizado e voltará ao visual padrão do app. Deseja continuar?")) return;
       try {
         await invoke("clear_custom_css");
         await invoke("reload_all_accounts");
         state.settings = await invoke("get_settings");
         applyAppearance(state.settings);
         await applyCustomHtmlFromSettings();
-        await loadThemeHtmlIntoEditor();
         setThemeStatus("Personalização limpa. Visual padrão restaurado.");
         await listThemes();
       } catch (err) {
-        setThemeStatus("Erro ao limpar personaliza??o: " + (err?.message || err), true);
+        setThemeStatus("Erro ao limpar personalização: " + (err?.message || err), true);
       }
     };
   }
@@ -1574,7 +1580,6 @@ function wire() {
         state.settings = await invoke("get_settings");
         applyAppearance(state.settings);
         await applyCustomHtmlFromSettings();
-        await loadThemeHtmlIntoEditor();
         setThemeStatus("Visual padrão restaurado.");
         await listThemes();
       } catch (err) {
@@ -1583,48 +1588,81 @@ function wire() {
     };
   }
 
-  // HTML do tema (personalização profunda) - incorporado ao gerenciador de temas
-  const themeHtmlBox = $("#set-theme-html-app");
-  const themeHtmlStatus = $("#theme-html-status");
-  const setThemeHtmlStatus = (msg, isError=false) => { if (!themeHtmlStatus) return; themeHtmlStatus.hidden = false; themeHtmlStatus.textContent = msg; themeHtmlStatus.style.color = isError ? '#e01b24' : ''; setTimeout(()=>{ if(themeHtmlStatus.textContent===msg) themeHtmlStatus.hidden=true; }, 3000); };
-  let currentThemeHtmlName = null;
-
-  async function loadThemeHtmlIntoEditor() {
-    if (!themeHtmlBox) return;
-    try {
-      const s = await invoke("get_settings");
-      const html = s && s.custom_html_app ? s.custom_html_app : "";
-      themeHtmlBox.value = html;
-      themeHtmlBox.placeholder = html ? "" : "<!-- Cole aqui um HTML personalizado para o painel principal do tema -->";
-    } catch (e) { /* ignore */ }
+  // ------- backup / restauração -------
+  const backupStatus = $("#backup-status");
+  function setBackupStatus(msg, isError = false) {
+    if (!backupStatus) return;
+    backupStatus.hidden = false;
+    backupStatus.textContent = msg;
+    backupStatus.style.color = isError ? "#e5484d" : "";
   }
+  const backupStamp = () => new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
+  const backupFilters = [{ name: "Backup Nexora", extensions: ["zip"] }];
 
-  if (themeHtmlBox) {
-    loadThemeHtmlIntoEditor();
-  }
-  const applyThemeHtmlBtn = $("#apply-theme-html");
-  if (applyThemeHtmlBtn) {
-    applyThemeHtmlBtn.onclick = async () => {
+  const exportBtn = $("#export-backup");
+  if (exportBtn) {
+    exportBtn.onclick = async () => {
+      exportBtn.disabled = true;
+      exportBtn.textContent = "Exportando…";
       try {
-        const html = themeHtmlBox ? themeHtmlBox.value : "";
-        await invoke("set_custom_html", { html });
-        await applyCustomHtmlFromSettings();
-        setThemeHtmlStatus("HTML aplicado ao tema ativo.");
+        const path = await invoke("plugin:dialog|save", {
+          options: {
+            title: "Salvar backup do Nexora",
+            defaultPath: `nexora-backup-${backupStamp()}.zip`,
+            filters: backupFilters,
+          },
+        });
+        if (typeof path !== "string" || !path) {
+          setBackupStatus("Exportação cancelada.");
+          return;
+        }
+        const info = await invoke("export_backup", { path });
+        const parts = [];
+        parts.push("configurações");
+        parts.push(`${info.accounts} conta(s)`);
+        parts.push(`${info.avatars} foto(s) de perfil`);
+        parts.push(`${info.themes} tema(s)`);
+        setBackupStatus("Backup criado: " + info.path + " — " + parts.join(", ") + ".");
       } catch (err) {
-        setThemeHtmlStatus("Erro ao aplicar HTML: " + (err?.message || err), true);
+        setBackupStatus("Erro ao exportar backup: " + (err?.message || err), true);
+      } finally {
+        exportBtn.disabled = false;
+        exportBtn.textContent = "Exportar configuração";
       }
     };
   }
-  const clearThemeHtmlBtn = $("#clear-theme-html");
-  if (clearThemeHtmlBtn) {
-    clearThemeHtmlBtn.onclick = async () => {
+
+  const importBtn = $("#import-backup");
+  if (importBtn) {
+    importBtn.onclick = async () => {
+      importBtn.disabled = true;
+      importBtn.textContent = "Importando…";
       try {
-        await invoke("set_custom_html", { html: "" });
-        if (themeHtmlBox) themeHtmlBox.value = "";
+        const path = await invoke("plugin:dialog|open", {
+          options: {
+            title: "Selecionar backup do Nexora",
+            multiple: false,
+            filters: backupFilters,
+          },
+        });
+        if (typeof path !== "string" || !path) {
+          setBackupStatus("Importação cancelada.");
+          return;
+        }
+        if (!confirm("Importar este backup? Suas configurações atuais, fotos e temas serão substituídos. As contas voltarão sem sessão e precisarão de login novamente.")) return;
+        const info = await invoke("import_backup", { path });
+        state.settings = await invoke("get_settings");
+        applyAppearance(state.settings);
         await applyCustomHtmlFromSettings();
-        setThemeHtmlStatus("HTML do tema removido.");
+        await invoke("reload_all_accounts");
+        await refreshAccounts();
+        await listThemes();
+        setBackupStatus(`Backup restaurado: ${info.accounts} conta(s), ${info.avatars} foto(s), ${info.themes} tema(s). Faça login novamente em cada conta.`);
       } catch (err) {
-        setThemeHtmlStatus("Erro ao remover HTML: " + (err?.message || err), true);
+        setBackupStatus("Erro ao importar backup: " + (err?.message || err), true);
+      } finally {
+        importBtn.disabled = false;
+        importBtn.textContent = "Importar backup";
       }
     };
   }

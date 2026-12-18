@@ -1,4 +1,4 @@
-/* Nexora 6.0.7 - UI "mais bonita" + customizável (Rust + Tauri 2). */
+/* Nexora 6.1.0 - UI "mais bonita" + customizável (Rust + Tauri 2). */
 :root {
   --accent: #21c063;
   --accent-text: #ffffff;
@@ -163,7 +163,7 @@ body {
   width: 210px; flex: 0 0 210px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, var(--surface-2)), var(--surface-2));
   border-right: 1px solid var(--border);
   padding: 14px 10px; display: flex; flex-direction: column; gap: 6px;
-  align-items: center;
+  align-items: center; overflow-y: auto;
 }
 .settings-tab {
   text-align: center; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer;
@@ -252,29 +252,40 @@ body {
 }
 #drop-zone[hidden] { display: none !important; }
 
-/* ---------------- personalização: layout em colunas ===================== */
+/* ---------------- personalização: grupos organizados ===================== */
 [data-panel="personalizacao"].active {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
+  display: block;
 }
 [data-panel="personalizacao"] .group {
-  flex: 1 1 260px;
-  min-width: 240px;
-  max-width: 420px;
+  width: 100%;
+  max-width: none;
 }
-[data-panel="personalizacao"] .group > .row {
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+.setting-item {
+  display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 6px;
+  min-width: 0;
 }
-[data-panel="personalizacao"] .group .row > * {
-  width: 100%;
-  max-width: 100%;
+.setting-item.row {
+  flex-direction: row;
+  align-items: center;
 }
-[data-panel="personalizacao"] select#set-theme-preset {
-  width: 100%;
-  max-width: 420px;
+.setting-label {
+  font-weight: 600;
+  color: var(--text);
+}
+.accent-row { flex-wrap: wrap; }
+.accent-row .hex { width: 100px; }
+.theme-install-row { flex-wrap: wrap; align-items: center; }
+.theme-install-row input[type="file"] { flex: 1 1 240px; min-width: 0; }
+.theme-footer-actions { flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+@media (max-width: 720px) {
+  .settings-grid { grid-template-columns: 1fr; }
 }
 
 /* ===================== Mods (lista) ===================== */
@@ -299,7 +310,7 @@ body {
 .theme-info { flex: 1; min-width: 0; }
 .theme-name { font-weight: 600; color: var(--text); }
 .theme-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.theme-actions { flex: 0 0 auto; display: flex; gap: 6px; }
+.theme-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 260px; }
 .theme-actions .btn { font-size: 11px; padding: 4px 10px; }
 
 /* ===================== Temas pré-definidos (Personalização) =====================

@@ -329,7 +329,7 @@ pub struct Settings {
     // tema instalado via ZIP (gerenciador de temas)
     #[serde(default)]
     pub active_theme: String,
-    // HTML personalizado do app (inje??o avan?ada)
+    // HTML personalizado do app (injeção avançada)
     #[serde(default)]
     pub custom_html_app: String,
 }
@@ -3146,7 +3146,7 @@ fn delete_account_profile(
     if let Err(e) = &r1 {
         log_line(
             &app,
-            &format!("aviso: n?o foi poss?vel remover perfil da conta={id}: {e}"),
+            &format!("aviso: não foi possível remover perfil da conta={id}: {e}"),
         );
     }
 
@@ -3161,7 +3161,7 @@ fn delete_account_profile(
         if let Err(e) = &r2 {
             log_line(
                 &app,
-                &format!("aviso: n?o foi poss?vel remover WV2Profile {hex}: {e}"),
+                &format!("aviso: não foi possível remover WV2Profile {hex}: {e}"),
             );
         }
     }
@@ -3191,7 +3191,7 @@ fn delete_account_profile(
             for p in extra {
                 let r3 = remove_dir_all_retry(&p, 4);
                 if let Err(e) = &r3 {
-                    log_line(&app, &format!("aviso: n?o foi poss?vel remover {p:?}: {e}"));
+                    log_line(&app, &format!("aviso: não foi possível remover {p:?}: {e}"));
                 }
             }
         }
@@ -3200,12 +3200,12 @@ fn delete_account_profile(
     // se o diret?rio principal ainda existe, reporta erro (para a UI mostrar)
     if profile.exists() {
         return Err(format!(
-            "N?o foi poss?vel remover completamente o perfil em {}. Feche o app e tente novamente.",
+            "Não foi possível remover completamente o perfil em {}. Feche o app e tente novamente.",
             profile.display()
         ));
     }
 
-    log_line(&app, &format!("perfil exclu?do conta={id}"));
+    log_line(&app, &format!("perfil excluído conta={id}"));
     let _ = app.emit("accounts-changed", ());
     Ok(())
 }
@@ -3465,7 +3465,7 @@ fn get_settings(state: State<'_, AppState>) -> Settings {
     state.settings.lock().unwrap().clone()
 }
 
-/// Retorna o HTML personalizado do app (para inje??o no frontend).
+/// Retorna o HTML personalizado do app (para injeção no frontend).
 #[tauri::command]
 fn get_custom_html(app: AppHandle) -> Result<String, String> {
     let s = load_settings(&app);
@@ -3692,6 +3692,7 @@ fn clear_custom_css(app: AppHandle) -> Result<(), String> {
     s.custom_css_app = String::new();
     s.global_css = String::new();
     s.global_js = String::new();
+    s.custom_html_app = String::new();
     s.active_theme = String::new();
     save_settings(&app, &s);
     log_line(&app, "css/tema personalizado limpo");
@@ -3708,7 +3709,7 @@ fn read_theme_file(app: &AppHandle, name: &str, file: &str) -> Result<String, St
             return Ok(v);
         }
     }
-    // 2) procura por nome correspondente (raiz e 1 n?vel abaixo)
+    // 2) procura por nome correspondente (raiz e 1 nível abaixo)
     let want = file.to_lowercase();
     let mut candidates: Vec<PathBuf> = Vec::new();
     let mut stack: Vec<PathBuf> = vec![dir.clone()];
@@ -3755,7 +3756,7 @@ fn read_theme_file(app: &AppHandle, name: &str, file: &str) -> Result<String, St
             }
         }
     }
-    Err(format!("arquivo {file} n?o encontrado no tema {name}"))
+    Err(format!("arquivo {file} não encontrado no tema {name}"))
 }
 
 /// Aplica um tema instalado: carrega app.css → custom_css_app, services.css → global_css,
@@ -3777,13 +3778,354 @@ fn apply_theme_zip(app: AppHandle, name: String) -> Result<(), String> {
     s.custom_css_app = app_css;
     s.global_css = svc_css;
     s.global_js = svc_js;
-    if !app_html.trim().is_empty() {
-        s.custom_html_app = app_html;
-    }
+    // O HTML da interface vem somente do tema importado; trocar para um tema
+    // sem app.html volta ao HTML padrão do app.
+    s.custom_html_app = app_html;
     save_settings(&app, &s);
 
     log_line(&app, &format!("tema aplicado: {name}"));
     Ok(())
+}
+
+/// Renomeia um tema instalado (pasta em themes/) e atualiza `active_theme` se necessário.
+#[tauri::command]
+fn rename_theme(app: AppHandle, old_name: String, new_name: String) -> Result<(), String> {
+    let new_name = new_name.trim().to_string();
+    if new_name.is_empty()
+        || new_name.contains(|c: char| matches!(c, '/' | '\\' | '\0'))
+        || new_name == "."
+        || new_name == ".."
+    {
+        return Err("Nome de tema inválido.".into());
+    }
+    if old_name == new_name {
+        return Ok(());
+    }
+    let from = theme_dir(&app, &old_name);
+    let to = theme_dir(&app, &new_name);
+    if !from.is_dir() {
+        return Err(format!("tema '{old_name}' não encontrado"));
+    }
+    if to.exists() {
+        return Err(format!("já existe um tema chamado '{new_name}'"));
+    }
+    fs::rename(&from, &to).map_err(|e| format!("não foi possível renomear o tema: {e}"))?;
+    let mut s = load_settings(&app);
+    if s.active_theme == old_name {
+        s.active_theme = new_name.clone();
+        save_settings(&app, &s);
+    }
+    log_line(&app, &format!("tema renomeado: {old_name} -> {new_name}"));
+    Ok(())
+}
+
+/// Resumo retornado ao frontend após exportar/importar um backup.
+#[derive(Debug, Clone, Serialize)]
+pub struct BackupInfo {
+    pub path: String,
+    pub accounts: usize,
+    pub avatars: usize,
+    pub themes: usize,
+}
+
+fn count_themes(app: &AppHandle) -> usize {
+    fs::read_dir(themes_dir(app))
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
+                .count()
+        })
+        .unwrap_or(0)
+}
+
+/// Adiciona recursivamente todos os arquivos de `dir` ao ZIP, sob `prefix/`.
+fn add_dir_to_zip(
+    dir: &Path,
+    prefix: &str,
+    zip: &mut zip::ZipWriter<fs::File>,
+    options: zip::write::SimpleFileOptions,
+) -> Result<usize, String> {
+    let mut count = 0usize;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(cur) = stack.pop() {
+        for entry in fs::read_dir(&cur).map_err(|e| e.to_string())? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let rel = path.strip_prefix(dir).map_err(|e| e.to_string())?;
+            let name = format!("{}/{}", prefix, rel.to_string_lossy().replace('\\', "/"));
+            zip.start_file(name.as_str(), options)
+                .map_err(|e| e.to_string())?;
+            let bytes = fs::read(&path).map_err(|e| e.to_string())?;
+            zip.write_all(&bytes).map_err(|e| e.to_string())?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+/// Exporta um backup `.zip` com configurações, metadados das contas (nome, cor,
+/// foto de perfil, CSS/JS) e temas instalados. NUNCA inclui perfis WebView2,
+/// cookies, sessões, tokens nem dados de conversas.
+#[tauri::command]
+fn export_backup(app: AppHandle, path: String) -> Result<BackupInfo, String> {
+    let mut out = PathBuf::from(path.trim());
+    if out.as_os_str().is_empty() {
+        return Err("Caminho de backup inválido.".into());
+    }
+    if out.extension().and_then(|e| e.to_str()) != Some("zip") {
+        out.set_extension("zip");
+    }
+    if let Some(parent) = out.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+
+    let accounts = load_accounts(&app);
+    let account_count = accounts.len();
+    let avatars = accounts
+        .iter()
+        .filter(|a| !a.avatar.trim().is_empty())
+        .count();
+    let themes = count_themes(&app);
+    let mut safe_accounts = accounts;
+    for acc in &mut safe_accounts {
+        acc.unread = 0; // contador não faz parte da configuração
+    }
+
+    let file =
+        fs::File::create(&out).map_err(|e| format!("não foi possível criar o backup: {e}"))?;
+    let mut zip = zip::ZipWriter::new(file);
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+
+    let manifest = serde_json::json!({
+        "format": "nexora-backup",
+        "version": 1,
+        "app_version": app_version(),
+        "exported_at_ms": now_ms() as u64,
+        "includes": ["settings", "accounts-meta", "avatars", "themes"],
+        "note": "Contas logadas, cookies, sessões e dados de conversas não são incluídos."
+    });
+    zip.start_file("manifest.json", options)
+        .map_err(|e| e.to_string())?;
+    zip.write_all(
+        serde_json::to_string_pretty(&manifest)
+            .map_err(|e| e.to_string())?
+            .as_bytes(),
+    )
+    .map_err(|e| e.to_string())?;
+
+    let settings = load_settings(&app);
+    zip.start_file("settings.json", options)
+        .map_err(|e| e.to_string())?;
+    zip.write_all(
+        serde_json::to_string_pretty(&settings)
+            .map_err(|e| e.to_string())?
+            .as_bytes(),
+    )
+    .map_err(|e| e.to_string())?;
+
+    let accounts_file = AccountsFile {
+        version: 1,
+        accounts: safe_accounts,
+    };
+    zip.start_file("accounts-meta.json", options)
+        .map_err(|e| e.to_string())?;
+    zip.write_all(
+        serde_json::to_string_pretty(&accounts_file)
+            .map_err(|e| e.to_string())?
+            .as_bytes(),
+    )
+    .map_err(|e| e.to_string())?;
+
+    let themes_root = themes_dir(&app);
+    if themes_root.is_dir() {
+        add_dir_to_zip(&themes_root, "themes", &mut zip, options)?;
+    }
+    zip.finish().map_err(|e| e.to_string())?;
+
+    log_line(&app, &format!("backup exportado: {}", out.display()));
+    Ok(BackupInfo {
+        path: out.to_string_lossy().to_string(),
+        accounts: account_count,
+        avatars,
+        themes,
+    })
+}
+
+/// Lê um arquivo de texto do ZIP pelo nome (raiz ou 1 subpasta).
+fn read_backup_entry<R: std::io::Read + std::io::Seek>(
+    archive: &mut zip::ZipArchive<R>,
+    wanted: &str,
+) -> Option<String> {
+    use std::io::Read as _;
+    for i in 0..archive.len() {
+        let mut file = match archive.by_index(i) {
+            Ok(f) => f,
+            Err(_) => continue,
+        };
+        let name = file.name().to_string();
+        let base = name.rsplit('/').next().unwrap_or(&name).to_lowercase();
+        if base == wanted && name.matches('/').count() <= 1 {
+            let mut text = String::new();
+            if file.read_to_string(&mut text).is_ok() {
+                return Some(text);
+            }
+        }
+    }
+    None
+}
+
+/// Importa um backup `.zip`: restaura configurações, fotos/metadados das contas
+/// e temas. Contas voltam sem sessão — o usuário precisa fazer login novamente.
+#[tauri::command]
+fn import_backup(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<BackupInfo, String> {
+    use std::io::Read as _;
+    let path = PathBuf::from(path.trim());
+    let bytes = fs::read(&path).map_err(|e| format!("não foi possível ler o backup: {e}"))?;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
+        .map_err(|e| format!("backup inválido: {e}"))?;
+
+    // Valida o manifesto quando presente (backups manuais mais antigos são aceitos).
+    if let Some(text) = read_backup_entry(&mut archive, "manifest.json") {
+        if let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&text) {
+            let format = manifest
+                .get("format")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            if !format.is_empty() && format != "nexora-backup" {
+                return Err("Este arquivo não é um backup do Nexora.".into());
+            }
+            let version = manifest
+                .get("version")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
+            if version > 1 {
+                return Err("Versão de backup não suportada.".into());
+            }
+        }
+    }
+
+    let settings_text = read_backup_entry(&mut archive, "settings.json")
+        .or_else(|| read_backup_entry(&mut archive, "nexora-settings.json"))
+        .ok_or_else(|| "Backup sem configurações (settings.json).".to_string())?;
+    let settings: Settings = serde_json::from_str(&settings_text)
+        .map_err(|e| format!("configurações inválidas no backup: {e}"))?;
+
+    let accounts_text = read_backup_entry(&mut archive, "accounts-meta.json")
+        .or_else(|| read_backup_entry(&mut archive, "accounts.json"))
+        .ok_or_else(|| "Backup sem metadados de contas (accounts-meta.json).".to_string())?;
+    let accounts_file: AccountsFile = serde_json::from_str(&accounts_text)
+        .map_err(|e| format!("contas inválidas no backup: {e}"))?;
+
+    // Nunca restaura contadores de não-lidas nem IDs inválidos/duplicados.
+    let mut accounts: Vec<Account> = accounts_file
+        .accounts
+        .into_iter()
+        .map(|mut acc| {
+            acc.unread = 0;
+            acc
+        })
+        .collect();
+    let mut seen = std::collections::HashSet::new();
+    accounts.retain(|acc| !acc.id.trim().is_empty() && seen.insert(acc.id.clone()));
+    let account_count = accounts.len();
+    let avatars = accounts
+        .iter()
+        .filter(|a| !a.avatar.trim().is_empty())
+        .count();
+
+    // Coleta os arquivos de tema antes de modificar qualquer estado.
+    let mut theme_files: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut total_bytes: usize = 0;
+    for i in 0..archive.len() {
+        let mut file = match archive.by_index(i) {
+            Ok(f) => f,
+            Err(_) => continue,
+        };
+        let safe = match file.enclosed_name() {
+            Some(p) => p,
+            None => continue,
+        };
+        let comps: Vec<String> = safe
+            .components()
+            .filter_map(|c| match c {
+                std::path::Component::Normal(s) => Some(s.to_string_lossy().to_string()),
+                _ => None,
+            })
+            .collect();
+        let pos = match comps.iter().position(|c| c.eq_ignore_ascii_case("themes")) {
+            Some(p) => p,
+            None => continue,
+        };
+        if comps.len() < pos + 3 {
+            continue; // precisa de themes/<nome>/<arquivo>
+        }
+        let rel = comps[pos + 1..].join("/");
+        let mut buf = Vec::new();
+        if file.read_to_end(&mut buf).is_ok() {
+            total_bytes = total_bytes.saturating_add(buf.len());
+            if total_bytes > 200 * 1024 * 1024 {
+                return Err("Backup muito grande (limite de 200 MB para temas).".into());
+            }
+            theme_files.push((rel, buf));
+        }
+    }
+    let mut theme_names = std::collections::HashSet::new();
+    for (rel, _) in &theme_files {
+        if let Some(name) = rel.split('/').next() {
+            theme_names.insert(name.to_string());
+        }
+    }
+    let themes = theme_names.len();
+
+    // Tudo validado: aplica configurações, contas e temas.
+    save_settings(&app, &settings);
+    {
+        let mut current = state.settings.lock().map_err(|e| e.to_string())?;
+        *current = settings.clone();
+    }
+    save_accounts(&app, &accounts);
+    {
+        let mut current = state.accounts.lock().map_err(|e| e.to_string())?;
+        *current = accounts.clone();
+    }
+    let themes_root = themes_dir(&app);
+    fs::create_dir_all(&themes_root).map_err(|e| e.to_string())?;
+    for (rel, buf) in &theme_files {
+        let out = themes_root.join(rel);
+        if let Some(parent) = out.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::write(&out, buf).map_err(|e| e.to_string())?;
+    }
+
+    *state.sidebar_px.lock().unwrap() = if settings.sidebar_collapsed {
+        SIDEBAR_COLLAPSED
+    } else {
+        SIDEBAR_EXPANDED
+    };
+    schedule_layout(&app);
+    apply_tray_visibility(&app, settings.tray_enabled);
+    apply_autostart(&app, settings.autostart);
+    let _ = app.emit("settings-changed", &settings);
+    let _ = app.emit("accounts-changed", ());
+    let _ = app.emit("theme-changed", ());
+
+    log_line(&app, &format!("backup importado: {}", path.display()));
+    Ok(BackupInfo {
+        path: path.to_string_lossy().to_string(),
+        accounts: account_count,
+        avatars,
+        themes,
+    })
 }
 
 /// Recarrega todos os webviews de conta para aplicar o tema nos serviços.
@@ -4454,7 +4796,10 @@ pub fn run() {
             install_theme,
             apply_theme_zip,
             remove_theme,
+            rename_theme,
             clear_custom_css,
+            export_backup,
+            import_backup,
             get_custom_html,
             set_custom_html,
             reload_all_accounts,

@@ -2,7 +2,7 @@
 
 Este manual explica como criar, empacotar e distribuir **temas ZIP** para o Nexora. Você pode usar esse guia para montar um repositório público de temas (ex.: `seu-usuario/nexora-temas`) e compartilhá-los com outros usuários.
 
-> **Compatibilidade:** exige Nexora **6.0.6+** (recomendado **6.0.7+**). Antes disso, o arquivo `app.html` e a integração do editor de HTML ao gerenciador de temas não estão disponíveis.
+> **Compatibilidade:** exige Nexora **6.0.7+** (recomendado **6.1.0+**). O arquivo `app.html` está disponível desde a 6.0.7; a partir da 6.1.0 o HTML é gerenciado somente pelo tema importado, sem editor na interface.
 
 ---
 
@@ -243,7 +243,7 @@ Quando um tema com `app.html` é aplicado:
 
 - Se você remover elementos que o app depende (ex.: `#accounts`, `#reload`, `#account-title`), partes da UI podem parar de funcionar.
 - O app tenta reatribuir o handler de `#reload`, mas listeners de outros elementos são perdidos ao substituir `innerHTML`. Use `addEventListener` diretamente no seu HTML ou chame funções globais do app.
-- Para voltar ao padrão, use **Limpar CSS/tema personalizado** ou **Restaurar visual padrão** na aba Personalização.
+- Para voltar ao padrão, use **Limpar personalização** ou **Restaurar visual padrão** na aba Personalização (o HTML do tema também é removido).
 
 ---
 
@@ -275,7 +275,8 @@ zip -r meu-tema.zip caminho/da/pasta/do/tema/
 3. Clique em **Instalar tema** e informe um nome curto (ex.: `hyrule`).
 4. O tema aparece na lista. Clique em **Aplicar** (ou selecione o rádio).
 5. O app aplica CSS/JS/HTML e **recarrega automaticamente** as páginas das contas.
-6. Se o tema tiver `app.html`, edite-o no campo **HTML do tema** que aparece na mesma seção.
+6. Se o tema tiver `app.html`, a interface do app é substituída automaticamente — não existe campo de edição de HTML na UI.
+7. Use **Renomear** para mudar o nome de um tema instalado ou **Excluir** para removê-lo.
 
 Para voltar ao padrão:
 
@@ -358,4 +359,4 @@ Não. Contas, sessões e perfis continuam intactos. Apenas a aparência da janel
 
 ---
 
-*Este manual faz parte da documentação do Nexora 6.0.7. Para dúvidas, abra uma issue no repositório do Nexora ou no seu repositório de temas.*
+*Este manual faz parte da documentação do Nexora 6.1.0. Para dúvidas, abra uma issue no repositório do Nexora ou no seu repositório de temas.*
