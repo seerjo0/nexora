@@ -872,6 +872,10 @@ fn handle_recovery_event(
     service: Service,
     event: RecoveryPageEvent,
 ) {
+    // Recuperacao de mensagens apagadas eh exclusiva para WhatsApp.
+    if service != Service::Whatsapp {
+        return;
+    }
     if event.v != 1 {
         return;
     }
@@ -1331,8 +1335,13 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
             notify_shim_js(service)
         })
         // Deleted Message Recovery: observa mensagens acessíveis ANTES dos scripts
-        // do serviço. O estado inicial respeita a preferência salva.
-        .initialization_script(recovery_shim_js(settings.deleted_recovery_enabled))
+        // do serviço. Exclusivo para WhatsApp nesta fase; Discord e Telegram não
+        // recebem o shim de recuperacao.
+        .initialization_script(if service == Service::Whatsapp {
+            recovery_shim_js(settings.deleted_recovery_enabled)
+        } else {
+            String::new()
+        })
         // **arrastar-e-soltar arquivos no WhatsApp**: o Tauri por padrão instala um handler
         // OLE que CONSOME o drag-drop e impede o HTML5 nativo do WebView2. Desativar →
         // soltar arquivo em web.whatsapp.com funciona (anexos, imagens, docs).
