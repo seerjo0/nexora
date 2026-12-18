@@ -306,6 +306,7 @@ Instruções detalhadas, solução de erros de compilação e como regenerar o �
 | [FAQ](docs/FAQ.md) | Perguntas frequentes |
 | [Changelog](CHANGELOG.md) | Histórico de versões |
 | [Publicação de releases](docs/RELEASING.md) | Versionamento, tag, GitHub Actions e checklist |
+| [Temas](docs/TEMAS.md) | Manual de desenvolvimento de temas ZIP (app.css, services.css, services.js, app.html) |
 | [Contribuição](CONTRIBUTING.md) | Como contribuir, padrões e testes |
 | [Segurança](SECURITY.md) | Como relatar vulnerabilidades |
 | [Atribuição](NOTICE.md) | Créditos, licença e marcas |
