@@ -1007,11 +1007,13 @@ function renderAccountSettings() {
     upload.className = "btn profile-upload";
     upload.textContent = "Enviar imagem…";
     actions.append(upload);
-    if (acc.service === "whatsapp" || acc.service === "telegram") {
+    if (acc.service === "whatsapp" || acc.service === "telegram" || acc.service === "discord") {
       const cap = document.createElement("button");
       cap.type = "button";
       cap.className = "btn profile-avatar";
-      cap.textContent = acc.service === "whatsapp" ? "Usar foto do WhatsApp" : "Usar foto do Telegram";
+      if (acc.service === "whatsapp") cap.textContent = "Usar foto do WhatsApp";
+      else if (acc.service === "telegram") cap.textContent = "Usar foto do Telegram";
+      else cap.textContent = "Usar foto do Discord";
       actions.append(cap);
     }
     if (acc.avatar) {
