@@ -1,6 +1,6 @@
 [package]
 name = "nexora"
-version = "6.1.8"
+version = "6.1.9"
 description = "Nexora - hub multichat modular para Windows e Linux (WhatsApp + Telegram), fork do ZapZap, reescrito em Rust + Tauri 2"
 authors = ["Nexora contributors"]
 edition = "2021"
