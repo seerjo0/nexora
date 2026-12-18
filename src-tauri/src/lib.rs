@@ -146,10 +146,13 @@ impl Service {
         }
     }
 
-    /// Foto do próprio perfil capturada do DOM. O WhatsApp e o Telegram têm shims
-    /// dedicados; o Discord ainda não tem captura de avatar nesta fase.
+    /// Foto do próprio perfil capturada do DOM. WhatsApp, Telegram e Discord
+    /// têm shims dedicados.
     pub fn supports_avatar_capture(self) -> bool {
-        matches!(self, Service::Whatsapp | Service::Telegram)
+        matches!(
+            self,
+            Service::Whatsapp | Service::Telegram | Service::Discord
+        )
     }
 
     /// Domínios que devem continuar DENTRO do webview da conta (navegação,
@@ -1550,6 +1553,11 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
         }
         // foto de perfil capturada da página do Telegram (canvas → data URL)
         if let Some(data) = decode_marked(&title, TG_AVATAR_MARK) {
+            handle_captured_avatar(&app_title, &id_title, &data, service);
+            return;
+        }
+        // foto de perfil capturada da página do Discord (canvas → data URL)
+        if let Some(data) = decode_marked(&title, DISCORD_AVATAR_MARK) {
             handle_captured_avatar(&app_title, &id_title, &data, service);
             return;
         }
@@ -3408,6 +3416,145 @@ const TG_AVATAR_CAPTURE_JS: &str = r#"
 })();
 "#;
 
+/// Injeta JS na conta para capturar a foto do próprio perfil do Discord.
+/// O resultado volta como data URL pelo mesmo canal de título (marcador `DC`).
+/// O Discord usa classes CSS dinâmicas (CSS modules), então os seletores
+/// focam em imagens com src contendo caminhos de avatar do Discord
+/// (cdn.discordapp.com/avatars/*, discordapp.com/api/avatars/*, etc.).
+const DISCORD_AVATAR_CAPTURE_JS: &str = r#"
+(function () {
+  var MARK = '\u2063DC\u2063';
+  function b64(str) {
+    try {
+      var bytes = new TextEncoder().encode(str);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    } catch (e) { return ''; }
+  }
+  function send(data) {
+    try {
+      var payload = MARK + b64(data || '');
+      var prev = document.title;
+      document.title = payload;
+      setTimeout(function () {
+        try { if (document.title === payload) document.title = prev; } catch (e) {}
+      }, 300);
+    } catch (e) {}
+  }
+  function toDataUrl(img) {
+    try {
+      var w = img.naturalWidth || img.width || 0;
+      var h = img.naturalHeight || img.height || 0;
+      if (!w || !h) return '';
+      var s = Math.min(w, h);
+      var sizes = [128, 112, 96, 80];
+      var quals = [0.8, 0.66, 0.52, 0.4];
+      var last = '';
+      var c = document.createElement('canvas');
+      var ctx = c.getContext('2d');
+      for (var si = 0; si < sizes.length; si++) {
+        var size = sizes[si];
+        c.width = size; c.height = size;
+        try {
+          ctx.clearRect(0, 0, size, size);
+          ctx.drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+        } catch (e) { return ''; }
+        for (var qi = 0; qi < quals.length; qi++) {
+          var d = '';
+          try { d = c.toDataURL('image/webp', quals[qi]); } catch (e) {}
+          if (!d || d.indexOf('data:image/webp') !== 0) {
+            try { d = c.toDataURL('image/jpeg', quals[qi]); } catch (e) { d = ''; }
+          }
+          if (!d) return '';
+          last = d;
+          if (d.length <= 2900) return d;
+        }
+      }
+      return last.length <= 2900 ? last : '';
+    } catch (e) { return ''; }
+  }
+  function viaBlob(src, done) {
+    try {
+      fetch(src, { credentials: 'include', cache: 'force-cache' })
+        .then(function (r) { return r.blob(); })
+        .then(function (blob) {
+          var u = URL.createObjectURL(blob);
+          var im = new Image();
+          im.onload = function () { var d = toDataUrl(im); URL.revokeObjectURL(u); done(d); };
+          im.onerror = function () { URL.revokeObjectURL(u); done(''); };
+          im.src = u;
+        })
+        .catch(function () { done(''); });
+    } catch (e) { done(''); }
+  }
+  function viaCors(src, done) {
+    try {
+      var im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = function () { done(toDataUrl(im)); };
+      im.onerror = function () { done(''); };
+      im.src = src;
+    } catch (e) { done(''); }
+  }
+  function attempt(list, i) {
+    if (i >= list.length) { send(''); return; }
+    var im = list[i];
+    var src = im.currentSrc || im.src || '';
+    var direct = toDataUrl(im);
+    if (direct) { send(direct); return; }
+    viaCors(src, function (d) {
+      if (d) { send(d); return; }
+      viaBlob(src, function (d2) {
+        if (d2) send(d2); else attempt(list, i + 1);
+      });
+    });
+  }
+  // O Discord usa classes CSS dinamicas (CSS modules), entao os seletores
+  // focam em imagens com src contendo caminhos de avatar do Discord.
+  var groups = [
+    ['img[src*="/avatars/"]', 'img[src*="/api/avatars/"]'],
+    ['img[src*="discordapp.com/api/users/*/avatars/*"]'],
+    ['[class*="avatar"] img', '[class*="Avatar"] img'],
+    ['img[alt*="avatar" i]', 'img[alt*="perfil" i]', 'img[alt*="profile" i]'],
+    ['sidebar img', 'header img', 'img']
+  ];
+  for (var g = 0; g < groups.length; g++) {
+    var list = [];
+    for (var k = 0; k < groups[g].length; k++) {
+      try {
+        document.querySelectorAll(groups[g][k]).forEach(function (im) {
+          if (list.indexOf(im) < 0) list.push(im);
+        });
+      } catch (e) {}
+    }
+    list = list.filter(function (im) {
+      var src = im.currentSrc || im.src || '';
+      var isDiscordAvatar = /discordapp\.com|discord\.com|discordapp\.net|discordapp\.net/.test(src) &&
+        (/avatars\/|api\/avatars\/|users\/.*\/avatars\//.test(src));
+      var w = im.naturalWidth || im.width || 0;
+      var h = im.naturalHeight || im.height || 0;
+      // Prioriza imagens de avatar do Discord; fallback para qualquer imagem >= 24px
+      return (isDiscordAvatar && w >= 24 && h >= 24) || (!isDiscordAvatar && w >= 48 && h >= 48);
+    });
+    // Ordena: avatars do Discord primeiro, depois por tamanho
+    list.sort(function (a, b) {
+      var aIsDisc = /discordapp\.com|discord\.com|discordapp\.net|discordapp\.net/.test(a.currentSrc || a.src || '');
+      var bIsDisc = /discordapp\.com|discord\.com|discordapp\.net|discordapp\.net/.test(b.currentSrc || b.src || '');
+      if (aIsDisc && !bIsDisc) return -1;
+      if (!aIsDisc && bIsDisc) return 1;
+      return ((b.naturalWidth || 0) * (b.naturalHeight || 0)) -
+             ((a.naturalWidth || 0) * (a.naturalHeight || 0));
+    });
+    if (list.length) {
+      attempt(list, 0);
+      return;
+    }
+  }
+  send('');
+})();
+"#;
+
 // Shim que força o User-Agent a ser interpretado como Chrome no Linux, para que
 // serviços web (ex.: WhatsApp Web) exibam a opção "Continuar conectado / Manter sessão".
 // O WebKitGTK padrão expõe um UA que o WhatsApp não reconhece como navegador capaz
@@ -3574,6 +3721,8 @@ const TG_AVATAR_MARK: &str = "\u{2063}TG\u{2063}";
 const RECOVERY_MARK: &str = "\u{2063}WR\u{2063}";
 /// Canal de notificação nativa do Discord (shim JS → Rust).
 const DISCORD_NOTIFY_MARK: &str = "\u{2063}DI\u{2063}";
+/// Canal da foto de perfil capturada da página do Discord.
+const DISCORD_AVATAR_MARK: &str = "\u{2063}DC\u{2063}";
 
 fn decode_marked(title: &str, mark: &str) -> Option<String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -4420,8 +4569,9 @@ fn set_account_avatar(
 }
 
 /// Lê a foto do próprio perfil na página do serviço da conta. O resultado chega de forma
-/// assíncrona pelo título da página (shim JS `WA_AVATAR_CAPTURE_JS` ou `TG_AVATAR_CAPTURE_JS`)
-/// e é persistido em `Account.avatar`; a UI é avisada por `accounts-changed`/`avatar-updated`.
+/// assíncrona pelo título da página (shim JS `WA_AVATAR_CAPTURE_JS`, `TG_AVATAR_CAPTURE_JS`
+/// ou `DISCORD_AVATAR_CAPTURE_JS`) e é persistido em `Account.avatar`; a UI é avisada por
+/// `accounts-changed`/`avatar-updated`.
 #[tauri::command]
 fn capture_account_avatar(
     app: AppHandle,
@@ -4453,7 +4603,7 @@ fn capture_account_avatar(
     let js = match service {
         Service::Telegram => TG_AVATAR_CAPTURE_JS,
         Service::Whatsapp => WA_AVATAR_CAPTURE_JS,
-        Service::Discord => "",
+        Service::Discord => DISCORD_AVATAR_CAPTURE_JS,
     };
     win.eval(js)
         .map_err(|e| format!("Não foi possível ler a página: {e}"))?;
