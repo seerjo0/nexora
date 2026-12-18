@@ -1,6 +1,6 @@
 # Tutorial do Nexora
 
-Guia completo de uso do **Nexora 6.1.0** no Windows e no Linux. Se você só quer instalar e
+Guia completo de uso do **Nexora 6.1.1** no Windows e no Linux. Se você só quer instalar e
 começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 > [!NOTE]
@@ -33,7 +33,7 @@ começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 1. Baixe o instalador mais recente em
    **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
-   `Nexora_6.1.0_x64-setup.exe`.
+   `Nexora_6.1.1_x64-setup.exe`.
 2. Execute o arquivo. Como o Nexora **não é assinado digitalmente**, o Windows pode exibir
    o aviso do SmartScreen. Clique em **Mais informações → Executar assim mesmo**.
 3. Conclua o assistente. A instalação é **por usuário** (não pede administrador) e cria
@@ -48,13 +48,13 @@ começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 1. Baixe o pacote da sua distro em
    **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
-   `Nexora_6.1.0_amd64.deb` (Debian/Ubuntu/Mint) ou `Nexora-6.1.0-1.x86_64.rpm`
+   `Nexora_6.1.1_amd64.deb` (Debian/Ubuntu/Mint) ou `Nexora-6.1.1-1.x86_64.rpm`
    (Fedora/RHEL/openSUSE).
 2. Instale:
 
    ```bash
-   sudo apt install ./Nexora_6.1.0_amd64.deb
-   # ou: sudo dnf install ./Nexora-6.1.0-1.x86_64.rpm
+   sudo apt install ./Nexora_6.1.1_amd64.deb
+   # ou: sudo dnf install ./Nexora-6.1.1-1.x86_64.rpm
    ```
 
 3. Abra **Nexora** pelo menu de aplicativos ou execute `nexora`.

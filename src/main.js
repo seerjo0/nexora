@@ -1,4 +1,4 @@
-// Nexora 6.1.0 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.1.1 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -1533,7 +1533,7 @@ function wire() {
       reader.onload = async (e) => {
         try {
           const base64 = e.target.result.split(",")[1]; // remove data:URL prefix se houver
-          await invoke("install_theme", { name, zip_base64: base64 });
+          await invoke("install_theme", { name, zipBase64: base64 });
           zipInput.value = "";
           installBtn.disabled = false;
           installBtn.textContent = "Instalar tema";

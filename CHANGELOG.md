@@ -8,6 +8,14 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - (vazio)
 
+## [6.1.1] — 2026-12-18
+
+Notas de lançamento: [docs/releases/v6.1.1.md](docs/releases/v6.1.1.md).
+
+### Corrigido
+
+- **Instalação de temas ZIP**: o frontend agora envia `zipBase64` (camelCase) ao comando `install_theme`. Antes, o Tauri rejeitava a chamada com `missing required key zipBase64`, impedindo a instalação de temas.
+
 ## [6.1.0] — 2026-12-18
 
 Notas de lançamento: [docs/releases/v6.1.0.md](docs/releases/v6.1.0.md).

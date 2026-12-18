@@ -2,7 +2,7 @@
 
 Este manual explica como criar, empacotar e distribuir **temas ZIP** para o Nexora. Você pode usar esse guia para montar um repositório público de temas (ex.: `seu-usuario/nexora-temas`) e compartilhá-los com outros usuários.
 
-> **Compatibilidade:** exige Nexora **6.0.7+** (recomendado **6.1.0+**). O arquivo `app.html` está disponível desde a 6.0.7; a partir da 6.1.0 o HTML é gerenciado somente pelo tema importado, sem editor na interface.
+> **Compatibilidade:** exige Nexora **6.0.7+** (recomendado **6.1.1+**). O arquivo `app.html` está disponível desde a 6.0.7; a partir da 6.1.0 o HTML é gerenciado somente pelo tema importado, sem editor na interface.
 
 ---
 
@@ -359,4 +359,4 @@ Não. Contas, sessões e perfis continuam intactos. Apenas a aparência da janel
 
 ---
 
-*Este manual faz parte da documentação do Nexora 6.1.0. Para dúvidas, abra uma issue no repositório do Nexora ou no seu repositório de temas.*
+*Este manual faz parte da documentação do Nexora 6.1.1. Para dúvidas, abra uma issue no repositório do Nexora ou no seu repositório de temas.*
