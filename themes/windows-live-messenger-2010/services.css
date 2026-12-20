@@ -1,54 +1,36 @@
 /* ============================================================
-   Windows Live Messenger 2010 — tema injetado no WhatsApp Web
-   Funciona via services.css do Nexora (win.eval → <style>).
-   Usa preferencialmente [data-testid], [aria-label], [role],
-   que são mais estáveis que classes dinâmicas do WhatsApp.
+   Windows Live Messenger 2010 — services.css
+   Estiliza o WhatsApp Web SEM adicionar elementos que empurram
+   o layout. Tudo é aplicado sobre a estrutura existente.
    ============================================================ */
 
-/* -----------------------------------------------------------
-   1. FUNDO DA CONVERSA — papel de parede azul claro do WLM
-   ----------------------------------------------------------- */
+/* --- Fundo da conversa: papel de parede azul claro WLM --- */
 [data-testid="conversation-pane"],
-#main,
-div[class*="chat-pane"] {
+#main {
   background: linear-gradient(180deg, #eaf3fb 0%, #dbeaf7 100%) !important;
-  background-image:
-    radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.5) 0%, transparent 45%),
-    linear-gradient(180deg, #eaf3fb 0%, #dbeaf7 100%) !important;
 }
 
-/* -----------------------------------------------------------
-   2. LISTA DE CONVERSAS — contact list do Messenger
-   ----------------------------------------------------------- */
-[data-testid="chat-list"],
-div[class*="chat-list"] {
+/* --- Lista de conversas: contact list do Messenger --- */
+[data-testid="chat-list"] {
   background: linear-gradient(180deg, #f7fbff 0%, #e7f0f9 100%) !important;
   border-right: 1px solid #a9c3da !important;
 }
 
-/* Cada contato da lista = linha de contato WLM */
 [data-testid="cell-frame-container"] {
   border-bottom: 1px solid #cddfef !important;
-  padding: 9px 12px !important;
-  transition: background 0.12s ease !important;
+  padding: 8px 12px !important;
 }
 
 [data-testid="cell-frame-container"]:hover {
   background: #dcecfa !important;
 }
 
-[data-testid="cell-frame-container"][aria-selected="true"],
-[data-testid="cell-frame-container"].selected {
+[data-testid="cell-frame-container"][aria-selected="true"] {
   background: linear-gradient(180deg, #c9e4fa 0%, #a9d2f2 100%) !important;
-  border-left: 3px solid #2794d8 !important;
+  box-shadow: inset 3px 0 0 #2794d8 !important;
 }
 
-/* Bolinha verde de "online" antes do nome — igualzinho ao WLM */
-[data-testid="cell-frame-container"] [data-testid="default-user-avatar"] {
-  border-radius: 4px !important;
-  border: 1px solid #8fb2d2 !important;
-}
-
+/* Bolinha verde de online antes do nome (via ::before) */
 [data-testid="cell-frame-container"]::before {
   content: "";
   display: inline-block;
@@ -59,73 +41,48 @@ div[class*="chat-list"] {
   border: 1px solid rgba(0, 0, 0, 0.15);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
   margin-right: 8px;
-  vertical-align: middle;
   flex-shrink: 0;
 }
 
-/* Nome do contato em azul escuro, estilo WLM */
-[data-testid="cell-frame-container"] [class*="name"],
-[data-testid="cell-frame-container"] span[dir] {
-  color: #164e82 !important;
-  font-family: "Segoe UI", Tahoma, sans-serif !important;
-  font-size: 13px !important;
+[data-testid="cell-frame-container"] [data-testid="default-user-avatar"] {
+  border-radius: 4px !important;
+  border: 1px solid #8fb2d2 !important;
 }
 
-/* Prévia da mensagem em cinza */
-[data-testid="cell-frame-container"] [class*="preview"],
-[data-testid="cell-frame-container"] [class*="last-msg"] {
-  color: #6b7f94 !important;
-  font-size: 11px !important;
-}
-
-/* -----------------------------------------------------------
-   3. CABEÇALHO DO CHAT — título azul da janela de conversa
-   ----------------------------------------------------------- */
+/* --- Header do chat: barra azul da janela de conversa --- */
 header,
-[role="banner"],
-div[class*="chat-header"] {
+[role="banner"] {
   background: linear-gradient(180deg, #f7fbff 0%, #e2eef9 100%) !important;
   border-bottom: 1px solid #a9c3da !important;
 }
 
-[role="banner"] [class*="name"],
-header [class*="name"] {
+header [class*="name"],
+[role="banner"] [class*="name"] {
   color: #164e82 !important;
-  font-family: "Segoe UI", sans-serif !important;
+  font-family: "Segoe UI", Tahoma, sans-serif !important;
   font-weight: 600 !important;
 }
 
-/* -----------------------------------------------------------
-   4. BALÕES DE MENSAGEM — estilo WLM (azul claro / branco)
-   ----------------------------------------------------------- */
-/* Mensagens recebidas: balão branco com borda azul */
-[data-testid="msg-container"] [class*="bubble"],
-.message-in {
-  background: #ffffff !important;
+/* --- Balões de mensagem --- */
+[data-testid="msg-container"] [class*="bubble"] {
+  background: #fff !important;
   border: 1px solid #a9c9e6 !important;
   border-radius: 8px !important;
-  box-shadow: 0 1px 2px rgba(22, 78, 130, 0.1) !important;
   color: #1b2838 !important;
   font-family: "Segoe UI", Tahoma, sans-serif !important;
   font-size: 13px !important;
+  box-shadow: 0 1px 2px rgba(22, 78, 130, 0.1) !important;
 }
 
-/* Mensagens enviadas: balão azul claro */
-[data-testid="msg-container"] [class*="out"],
-.message-out {
+[data-testid="msg-container"].message-out [class*="bubble"] {
   background: linear-gradient(180deg, #d9ecfb 0%, #bcd8f0 100%) !important;
-  border: 1px solid #7fa8cf !important;
-  border-radius: 8px !important;
+  border-color: #7fa8cf !important;
   color: #164e82 !important;
-  font-family: "Segoe UI", Tahoma, sans-serif !important;
 }
 
-/* -----------------------------------------------------------
-   5. CAMPO DE DIGITAÇÃO — caixa de texto do Messenger
-   ----------------------------------------------------------- */
-[contenteditable="true"],
-[role="textbox"] {
-  background: #ffffff !important;
+/* --- Campo de digitação --- */
+[contenteditable="true"][role="textbox"] {
+  background: #fff !important;
   border: 1px solid #9dbbd6 !important;
   border-radius: 4px !important;
   font-family: "Segoe UI", Tahoma, sans-serif !important;
@@ -133,81 +90,111 @@ header [class*="name"] {
   box-shadow: inset 0 1px 3px rgba(22, 78, 130, 0.08) !important;
 }
 
-[contenteditable="true"]:focus,
-[role="textbox"]:focus {
-  border-color: #2794d8 !important;
-  box-shadow: 0 0 0 2px rgba(39, 148, 216, 0.2) !important;
-  outline: none !important;
+/* --- Bloco do perfil WLM injetado dentro do header --- */
+#wlm-profile-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: "Segoe UI", Tahoma, sans-serif;
 }
 
-/* -----------------------------------------------------------
-   6. BOTÕES — estilo Windows Live
-   ----------------------------------------------------------- */
-button,
-[role="button"] {
-  font-family: "Segoe UI", sans-serif !important;
+#wlm-profile-chip .wlm-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  border: 1px solid #8fb2d2;
+  object-fit: cover;
+  flex-shrink: 0;
 }
 
-/* Botão de emoji = caixa de emoticons do WLM */
-[aria-label*="Emoji"],
-[aria-label*="emoji"],
-[title*="Emoji"] {
-  border-radius: 4px !important;
-  border: 1px solid #9dbbd6 !important;
-  background: linear-gradient(180deg, #fff 0%, #e8f0f8 100%) !important;
+#wlm-profile-chip .wlm-avatar-placeholder {
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  border: 1px solid #8fb2d2;
+  background: linear-gradient(135deg, #c9e4fa, #a9d2f2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  flex-shrink: 0;
 }
 
-/* -----------------------------------------------------------
-   7. BARRA DE NAVEGAÇÃO VERTICAL (conversas, status, ligações)
-   ----------------------------------------------------------- */
-[aria-label*="Chats"],
-[aria-label*="Conversas"],
-[aria-label*="Calls"],
-[aria-label*="Ligações"],
-[aria-label*="Status"],
-[aria-label*="Channels"],
-[aria-label*="Canais"] {
-  color: #164e82 !important;
+#wlm-profile-chip .wlm-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
 }
 
-/* -----------------------------------------------------------
-   8. SCROLLBAR estilo Windows 7
-   ----------------------------------------------------------- */
-::-webkit-scrollbar {
-  width: 10px !important;
-  height: 10px !important;
+#wlm-profile-chip .wlm-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #164e82;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-::-webkit-scrollbar-track {
-  background: rgba(220, 235, 248, 0.5) !important;
+#wlm-profile-chip .wlm-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #55708a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 
+#wlm-profile-chip .wlm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3ac05b;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
+  flex-shrink: 0;
+}
+
+#wlm-profile-chip .wlm-sync {
+  background: linear-gradient(180deg, #fff 0%, #e8f0f8 100%);
+  border: 1px solid #9dbbd6;
+  border-radius: 4px;
+  padding: 3px 7px;
+  font: 10px "Segoe UI", sans-serif;
+  color: #164e82;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#wlm-profile-chip .wlm-sync:hover {
+  background: linear-gradient(180deg, #dcecf9 0%, #bcd8f0 100%);
+}
+
+/* --- Scrollbar Windows 7 --- */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: rgba(220, 235, 248, 0.5); }
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #a9c9e6, #7fa8cf) !important;
-  border: 2px solid rgba(255, 255, 255, 0.4) !important;
-  border-radius: 6px !important;
+  background: linear-gradient(180deg, #a9c9e6, #7fa8cf);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-radius: 6px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #8fb8dd, #6a97c2) !important;
+  background: linear-gradient(180deg, #8fb8dd, #6a97c2);
 }
 
-/* -----------------------------------------------------------
-   9. MODIFICADORES de tema escuro forçado (se ativo no app)
-   ----------------------------------------------------------- */
-body.wlm-dark [data-testid="conversation-pane"],
-body.wlm-dark #main {
-  background: linear-gradient(180deg, #101a26 0%, #0d1420 100%) !important;
+/* --- Animação nudge (sem transform no #app, só no header) --- */
+@keyframes wlm-nudge {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-7px) rotate(-0.4deg); }
+  30% { transform: translateX(7px) rotate(0.4deg); }
+  45% { transform: translateX(-5px); }
+  60% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
 }
-
-body.wlm-dark [data-testid="chat-list"] {
-  background: linear-gradient(180deg, #17263a 0%, #101b2b 100%) !important;
-}
-
-body.wlm-dark [data-testid="cell-frame-container"] {
-  border-bottom-color: #2c4763 !important;
-}
-
-body.wlm-dark [data-testid="cell-frame-container"]:hover {
-  background: #223a55 !important;
+.wlm-nudging header,
+.wlm-nudging [role="banner"] {
+  animation: wlm-nudge 0.5s ease-in-out;
 }

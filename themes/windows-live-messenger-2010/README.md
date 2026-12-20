@@ -1,46 +1,67 @@
 # Windows Live Messenger 2010 — tema para Nexora
 
-Tema inspirado no **Windows Live Messenger 14.0** (lançado em 2010): aquele visual prateado/azul claro, tipografia Segoe UI, bolinhas verdes de status e a janela de conversa característica.
+Tema inspirado no **Windows Live Messenger 14.0** (2010): visual azul/prateado, Segoe UI, bolinhas verdes de status e janela de conversa clássica.
 
 ## Como instalar
 
-1. No Nexora, abra **Configurações → Personalização**.
-2. Clique em **Importar tema** e selecione `windows-live-messenger-2010.zip`.
-3. Depois clique no tema na lista e em **Aplicar**.
-4. Reinicie o Nexora quando perguntado.
+1. No Nexora: **Configurações → Personalização → Importar tema**.
+2. Selecione `windows-live-messenger-2010.zip`.
+3. Clique no tema na lista e em **Aplicar**.
+4. Reinicie quando perguntado.
 
-## O que o tema muda
+## Como usar o perfil (nome e mood)
 
-### Na interface do Nexora (`app.css`)
-- Sidebar em gradiente prateado/azul, igual à lista de contatos do Messenger
-- Brand com gradiente azul (simulando a barra do Windows Live Messenger)
-- Contas com bolinha de status e destaque azul no item ativo
-- Botões, modal de configurações e barras de rolagem no estilo Windows 7
-- Funciona nos temas claro e escuro do Nexora
+No topo da conversa do WhatsApp aparece um **chip de perfil** com:
 
-### No WhatsApp Web (`services.css` + `services.js`)
-- Barra de título fixa "Windows Live Messenger" com indicador Online
-- Painel do usuário no topo com foto, nome, status e **mensagem pessoal editável** (clique para mudar)
-- Botão **Nudge** que faz a janela balançar ( igual ao efeito clássico do MSN)
-- Lista de conversas com bolinhas verdes de status e separadores entre contatos
-- Balões de mensagem em azul claro/branco
-- Campo de digitação e botões no estilo Windows Live
+- **Foto** do seu perfil do WhatsApp
+- **Nome real** do seu perfil do WhatsApp
+- **Status / "Sobre" (mood)** configurado no seu perfil do WhatsApp
+- Botão **Sincronizar**
 
-> **Nota:** o `document.title` do WhatsApp **não é alterado** de propósito — o Nexora lê esse título para contar mensagens não-lidas. Trocar o título quebraria a contagem. O nome "Windows Live Messenger" aparece na barra injetada no topo da página.
+### Para buscar nome e mood do WhatsApp
+
+1. Clique em **Sincronizar** no chip.
+2. O tema abre rapidamente o modal **Meu perfil** do WhatsApp, lê o nome e o texto "Sobre"/"About" e fecha o modal.
+3. O chip passa a mostrar seus dados reais.
+
+Você também pode abrir **Meu perfil** manualmente — o tema detecta e atualiza o chip automaticamente.
+
+Os dados ficam salvos no `localStorage` do webview da conta, então persistem entre recarregamentos.
+
+## O que muda
+
+### Interface do Nexora (`app.css`)
+- Sidebar em gradiente prateado/azul estilo lista de contatos
+- Brand azul com gradiente, botões Windows Live, scrollbar Windows 7
+- Funciona nos temas claro e escuro
+
+### WhatsApp Web (`services.css` + `services.js`)
+- Lista de conversas com bolinhas verdes e separadores
+- Balões de mensagem azul claro/branco e campo de digitação estilo Windows Live
+- **Chip de perfil dentro do header** — sem adicionar barras fixas, sem empurrar o layout
+- Botão **Nudge** que balança o header (efeito clássico do MSN)
+- Nome e mood lidos do próprio perfil do WhatsApp
+
+## Correções em relação à versão anterior
+
+- Removidas as barras `position: fixed` e o `padding-top: 88px` que **quebravam o layout** do WhatsApp
+- O perfil agora usa o **nome real** e o **mood/About reais** do WhatsApp (antes era "Eu" e um campo editável manual)
+- `MutationObserver` com **debounce** e guardas — não entra em loop nem trava o webview
 
 ## Limitações
 
-- O WhatsApp usa classes dinâmicas (CSS modules). O tema prefere `[data-testid]`, `[aria-label]` e `[role]`, mas ainda pode precisar de ajustes após atualizações do WhatsApp Web.
-- A transformação é visual (DOM em tempo real). Não altera o HTML servido pelo WhatsApp nem adiciona funcionalidades de protocolo MSN.
-- A foto no painel do usuário é obtida do DOM do WhatsApp quando disponível; senão mostra um placeholder.
+- O nome e o About dependem do modal **Meu perfil** do WhatsApp. Se o WhatsApp mudar os seletores, clique em Sincronizar novamente após atualizar o tema.
+- A transformação é visual (DOM em tempo real). Não muda o HTML servido pelo WhatsApp nem adiciona recursos de protocolo MSN.
+- O `document.title` do WhatsApp **não é alterado** para não quebrar a contagem de não-lidas do Nexora.
 
 ## Arquivos
 
 - `app.css` — estilo da interface do Nexora
 - `services.css` — estilo injetado no WhatsApp/Telegram/Discord
-- `services.js` — injeção profunda (barra de título, painel, nudge)
+- `services.js` — chip de perfil, captura de nome/mood e nudge
+- `preview.html` — página de teste com modal de perfil simulado
 - `README.md` — este arquivo
 
 ---
 
-*Tema não oficial. Sem vínculo com Microsoft, WhatsApp, Meta ou Nexora. Uso pessoal.*
+*Tema não oficial. Sem vínculo com Microsoft, WhatsApp, Meta ou Nexora.*
