@@ -5803,6 +5803,7 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 // NÃO salvar/restaurar visibilidade: fechar para a bandeja deixa a janela
@@ -5984,6 +5985,51 @@ pub fn run() {
                 accs.push(acc.clone());
                 save_accounts(&app_handle, &accs);
                 *st.active_account.lock().unwrap() = acc.id.clone();
+            }
+
+            // ── Atalhos globais Ctrl+1..Ctrl+9 (trocar de perfil) ──
+            // Atalhos somente no frontend só funcionavam quando o foco estava na
+            // UI do Nexora. Dentro dos webviews filhos (WhatsApp/Telegram/Discord)
+            // o teclado vai para a página, então registramos no sistema operacional.
+            // Só agimos quando a janela do Nexora está em primeiro plano para não
+            // roubar Ctrl+Número de outros aplicativos (ex.: abas do navegador).
+            #[cfg(desktop)]
+            {
+                use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+                for n in 1..=9usize {
+                    let combo = format!("Ctrl+{n}");
+                    let index = n - 1;
+                    match app_handle.global_shortcut().on_shortcut(
+                        combo.as_str(),
+                        move |app, _shortcut, event| {
+                            if event.state != ShortcutState::Pressed {
+                                return;
+                            }
+                            let focused = app
+                                .get_webview_window("main")
+                                .and_then(|w| w.is_focused().ok())
+                                .unwrap_or(false);
+                            if !focused {
+                                return;
+                            }
+                            let id = {
+                                let st = app.state::<AppState>();
+                                let accounts = st.accounts.lock().unwrap();
+                                accounts.get(index).map(|a| a.id.clone())
+                            };
+                            if let Some(id) = id {
+                                activate_account(app, &id);
+                                log_line(app, &format!("atalho Ctrl+{n} → conta {id}"));
+                            }
+                        },
+                    ) {
+                        Ok(()) => log_line(&app_handle, &format!("atalho registrado: {combo}")),
+                        Err(e) => log_line(
+                            &app_handle,
+                            &format!("falha ao registrar atalho {combo}: {e}"),
+                        ),
+                    }
+                }
             }
 
             // bandeja (criada sempre; a visibilidade segue a preferência)

@@ -213,7 +213,7 @@ Nexora uses **OTA updates** based on the official GitHub releases:
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl+1` … `Ctrl+9` | Switch to account 1–9 (10–16 by click or `Ctrl+PgUp`/`Ctrl+PgDn`) |
+| `Ctrl+1` … `Ctrl+9` | Switch to account 1–9, even while a conversation has focus (10–16 by click or `Ctrl+PgUp`/`Ctrl+PgDn`) |
 | `Ctrl+PgUp` / `Ctrl+PgDn` | Previous / next account |
 | `Ctrl+N` | New account |
 | `Ctrl+,` | Settings |

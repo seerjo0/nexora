@@ -104,7 +104,7 @@ indicador com a cor do serviço de cada conta (verde para WhatsApp, azul para Te
 ### Alternar entre contas
 
 - Clique no avatar/nome da conta na barra lateral.
-- Ou use **`Ctrl+1`** … **`Ctrl+9`** (as contas 10–16 ficam no clique ou em `Ctrl+PgUp`/`Ctrl+PgDn`).
+- Ou use **`Ctrl+1`** … **`Ctrl+9`** (as contas 10–16 ficam no clique ou em `Ctrl+PgUp`/`Ctrl+PgDn`). O atalho é global: funciona mesmo quando o foco está dentro da conversa.
 - Ou **`Ctrl+PgUp`** / **`Ctrl+PgDn`** para anterior/próxima.
 
 A conta ativa fica destacada com a cor de destaque. Cada conta mantém sua própria sessão,
@@ -142,7 +142,7 @@ do serviço ocupa o espaço liberado. A preferência é salva.
 
 | Atalho | Ação |
 |---|---|
-| `Ctrl+1` … `Ctrl+9` | Ir para a conta 1–9 |
+| `Ctrl+1` … `Ctrl+9` | Ir para a conta 1–9 (mesmo com o foco na conversa) |
 | `Ctrl+PgUp` / `Ctrl+PgDn` | Conta anterior / próxima |
 | `Ctrl+N` | Nova conta |
 | `Ctrl+,` | Abrir configurações |

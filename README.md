@@ -87,7 +87,7 @@ mesma licença GPL-3.0.
   cor e capacidades vêm de um registro de serviços — fácil de estender.
 - Conta “Pessoal” (WhatsApp) criada no primeiro acesso; criação de contas com serviço, nome e
   cor, renomeação e troca de cor em **Contas e perfis**.
-- Alternância por clique, `Ctrl+1..9` ou `Ctrl+PgUp/PgDn`; não-lidas por conta e total.
+- Alternância por clique, `Ctrl+1..9` (atalho global, funciona dentro da conversa) ou `Ctrl+PgUp/PgDn`; não-lidas por conta e total.
 
 ### Interface
 - Barra lateral **colapsável** (56 px) com `Ctrl+B`; o webview ocupa o espaço liberado.
@@ -243,7 +243,7 @@ O Nexora tem **atualização OTA** baseada nos releases oficiais do GitHub:
 
 | Atalho | Ação |
 |---|---|
-| `Ctrl+1` … `Ctrl+9` | Ir para a conta 1–9 (10–16 por clique ou `Ctrl+PgUp`/`Ctrl+PgDn`) |
+| `Ctrl+1` … `Ctrl+9` | Ir para a conta 1–9, mesmo com o foco na conversa (10–16 por clique ou `Ctrl+PgUp`/`Ctrl+PgDn`) |
 | `Ctrl+PgUp` / `Ctrl+PgDn` | Conta anterior / próxima |
 | `Ctrl+N` | Nova conta |
 | `Ctrl+,` | Configurações |

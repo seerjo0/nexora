@@ -15,6 +15,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 
+- **Atalhos `Ctrl+1` … `Ctrl+9`**: passaram a ser registrados como atalhos globais no Rust. Antes, o handler do frontend só funcionava quando o foco estava na interface do Nexora; dentro do webview da conversa (WhatsApp/Telegram/Discord) o teclado ia para a página e nada acontecia. O atalho agora funciona com a janela do Nexora em primeiro plano, e a barra lateral mostra `Ctrl+N` no tooltip das nove primeiras contas.
 - **Mod "Recuperação: mensagens apagadas"**: substitui o coletor genérico de texto (que nunca chamava `save()` nem detectava exclusões) por um shim de inicialização por conta + backend local com deduplicação, retenção e limpeza automática.
 - **Configurações de recuperação**: campos `deleted_recovery_*` agora são aceitos por `set_setting`/`apply_setting` e aplicados aos webviews abertos sem recarregar.
 

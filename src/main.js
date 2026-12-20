@@ -878,11 +878,11 @@ async function refreshAccounts() {
 function renderAccounts() {
   const nav = $("#accounts");
   nav.innerHTML = "";
-  for (const acc of state.accounts) {
+  for (const [i, acc] of state.accounts.entries()) {
     const btn = document.createElement("button");
     const svc = serviceOf(acc);
     btn.className = "account" + (acc.id === state.active ? " active" : "");
-    btn.title = `${acc.name} · ${svc.name}`;
+    btn.title = `${acc.name} · ${svc.name}${i < 9 ? ` · Ctrl+${i + 1}` : ""}`;
     btn.onclick = () => switchAccount(acc.id);
 
     const avatar = document.createElement(acc.avatar ? "img" : "span");
@@ -1921,8 +1921,8 @@ function onKey(e) {
     if (e.key === "r" || e.key === "R") { e.preventDefault(); invoke("reload_account", { id: currentAccount()?.id }); }
     if (e.key === ",") { e.preventDefault(); openSettings(); }
     if (e.key === "b" || e.key === "B") { e.preventDefault(); toggleSidebar(); }
-    const num = parseInt(e.key, 10);
-    if (num >= 1 && num <= 9 && state.accounts[num - 1]) { e.preventDefault(); switchAccount(state.accounts[num - 1].id); }
+    // Ctrl+1..9 é registrado como atalho global no Rust (lib.rs): funciona também
+    // quando o foco está dentro do webview da conversa, não apenas nesta UI.
   }
   if (e.ctrlKey && (e.key === "PgUp" || e.key === "PgDn")) {
     e.preventDefault();
