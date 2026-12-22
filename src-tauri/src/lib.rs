@@ -4343,7 +4343,7 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
         let _ = app.shell().open(
-            "https://github.com/seerjo0/nexura/releases/latest".to_string(),
+            "https://github.com/seerjo0/nexora/releases/latest".to_string(),
             None,
         );
         return Err(

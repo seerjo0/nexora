@@ -60,7 +60,7 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: "Nexora ${{ github.ref_name }}"
           releaseBody: "Consulte o CHANGELOG.md e as notas da versão neste repositório."
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
