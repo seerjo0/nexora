@@ -8,7 +8,17 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
-## [6.3.0] — 2026-12-22
+## [6.3.1] — 2026-12-22
+
+Notas de lançamento: [docs/releases/v6.3.1.md](docs/releases/v6.3.1.md).
+
+### Corrigido
+
+- **Recuperação de mensagens curtas**: mensagens de 1-2 caracteres (ex.: "o") agora são capturadas e podem ser recuperadas (antes o shim ignorava textos com menos de 3 caracteres).
+- **Texto correto ao recuperar**: o shim procura a chave de captura original no ancestral do DOM antes de gerar uma chave nova, evitando que o lookup devolva uma mensagem antiga da mesma conversa (ex.: "tail-in" em vez de "o").
+- **Botão não duplicado**: o botão「Recuperar mensagem」não é recriado quando o WhatsApp recria o nó da mensagem apagada.
+- **Botão centralizado**: a setinha fica centralizada horizontalmente abaixo do balão de mensagem apagada.
+
 
 Notas de lançamento: [docs/releases/v6.3.0.md](docs/releases/v6.3.0.md).
 
