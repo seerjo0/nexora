@@ -894,6 +894,81 @@ fn recovery_render_js(
     let _ = view.eval(format!("if ({function}) {{ {function}({json}); }}"));
 }
 
+/// Consulta sob demanda o arquivo local quando o usuário clica na setinha
+/// "Recuperar mensagem" ao lado de um aviso de mensagem apagada. Só devolve
+/// texto preservado para a mesma conversa; nunca inventa conteúdo.
+fn handle_recovery_lookup(
+    app: &AppHandle,
+    account_id: &str,
+    service: Service,
+    event: &RecoveryPageEvent,
+) {
+    let archive = load_recovery_archive(app, account_id);
+    let key = event.key.trim();
+    let conv_id = event.conversation_id.trim();
+    let conv_name = event.conversation_name.trim();
+    let direction = event.direction.trim();
+    let stamp = event.timestamp_text.trim();
+    let sender = event.sender_name.trim();
+
+    let mut best: Option<(u32, i64, &RecoveredMessage)> = None;
+    for m in archive
+        .messages
+        .iter()
+        .filter(|m| m.state == "recovered" && !m.text.trim().is_empty())
+    {
+        let same_conv = (!conv_id.is_empty() && m.conversation_id == conv_id)
+            || (!conv_name.is_empty() && m.conversation_name == conv_name);
+        if !same_conv && key.is_empty() {
+            continue;
+        }
+        let mut score = 0u32;
+        if !key.is_empty() && m.dom_key == key {
+            score += 1000;
+        }
+        if same_conv {
+            score += 400;
+        } else {
+            continue;
+        }
+        if !direction.is_empty() && m.direction == direction {
+            score += 80;
+        }
+        if !stamp.is_empty() && !m.timestamp_text.is_empty() && m.timestamp_text == stamp {
+            score += 120;
+        }
+        if !sender.is_empty() && !m.sender_name.is_empty() && m.sender_name == sender {
+            score += 60;
+        }
+        if m.deletion_detected {
+            score += 20;
+        }
+        let candidate = (score, m.captured_at, m);
+        if best.map_or(true, |(bs, bt, _)| {
+            score > bs || (score == bs && m.captured_at > bt)
+        }) {
+            best = Some(candidate);
+        }
+    }
+
+    let payload = match best {
+        Some((_, _, m)) => serde_json::json!({
+            "key": if key.is_empty() { m.dom_key.clone() } else { key.to_string() },
+            "text": m.text,
+            "senderName": m.sender_name,
+            "timestampText": m.timestamp_text,
+            "conversationName": m.conversation_name,
+            "unavailable": false
+        }),
+        None => serde_json::json!({ "key": key, "unavailable": true }),
+    };
+    recovery_render_js(app, service, account_id, payload);
+    log_line(
+        app,
+        &format!("recovery: consulta inline na conta {account_id}"),
+    );
+}
+
 fn handle_recovery_event(
     app: &AppHandle,
     account_id: &str,
@@ -913,6 +988,10 @@ fn handle_recovery_event(
         snapshot
     };
     if !settings.deleted_recovery_enabled {
+        return;
+    }
+    if event.kind == "lookup" {
+        handle_recovery_lookup(app, account_id, service, &event);
         return;
     }
     if event.kind == "capture" && !settings.deleted_recovery_capture_text {
@@ -1366,7 +1445,10 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
         // do serviço. Exclusivo para WhatsApp nesta fase; Discord e Telegram não
         // recebem o shim de recuperacao.
         .initialization_script(if service == Service::Whatsapp {
-            recovery_shim_js(settings.deleted_recovery_enabled)
+            recovery_shim_js(
+                settings.deleted_recovery_enabled,
+                settings.deleted_recovery_show_inline,
+            )
         } else {
             String::new()
         })
@@ -3058,11 +3140,15 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
 
   var MARK = '\u2063WR\u2063';
   var enabled = __NEXORA_RECOVERY_ENABLED__;
+  var showInline = __NEXORA_RECOVERY_INLINE__;
   var observer = null;
   var booted = false;
   var sent = Object.create(null);
   var queue = [];
   var pumping = false;
+  var targetSeq = 0;
+  var pending = Object.create(null);
+  var pendingKeys = [];
 
   var ROW_SELECTORS = [
     '[data-testid="msg-container"]',
@@ -3077,6 +3163,44 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
     '.copyable-text',
     'span'
   ].join(',');
+  var DELETED_RE = /(esta mensagem foi apagada|mensagem apagada|voc\u00ea apagou esta mensagem|this message was deleted|you deleted this message|message deleted)/i;
+
+  function isDeleted(text) {
+    return DELETED_RE.test(clean(text));
+  }
+  function hasDeletedIcon(row) {
+    try {
+      if (row.querySelector('[data-testid="deleted-message-icon"], [data-icon="msg-deleted"], .message-deleted')) return true;
+      var icons = row.querySelectorAll('svg[data-icon], [aria-label]');
+      for (var i = 0; i < icons.length; i++) {
+        var label = icons[i].getAttribute('aria-label') || icons[i].getAttribute('data-icon') || '';
+        if (/(apagad|delet)/i.test(label)) return true;
+      }
+    } catch (e) {}
+    return isDeleted(row.innerText || row.textContent || '');
+  }
+  function deletedTextElement(row) {
+    try {
+      var texts = row.querySelectorAll('[data-testid="conversation-text"], .selectable-text, .copyable-text, [data-testid="message-text"]');
+      var best = null;
+      for (var i = 0; i < texts.length; i++) {
+        if (isDeleted(texts[i].innerText || texts[i].textContent || '')) {
+          if (!best || best.contains(texts[i])) best = texts[i];
+        }
+      }
+      if (best) return best;
+    } catch (e) {}
+    return null;
+  }
+  function deletedBubble(row) {
+    var textEl = deletedTextElement(row);
+    if (textEl) {
+      var bubble = textEl.closest ? textEl.closest('.bubble, [data-testid="conversation-text"]') : null;
+      if (bubble && bubble !== textEl) return bubble;
+      return textEl.parentElement || textEl;
+    }
+    return row.querySelector('[data-testid="conversation-text"], .bubble, .message-text') || row;
+  }
 
   function b64(str) {
     try {
@@ -3198,32 +3322,136 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
     if (document.getElementById('nexora-recovery-style')) return;
     var s = document.createElement('style');
     s.id = 'nexora-recovery-style';
-    s.textContent = '.nexora-recovery-note{margin:4px 0;padding:7px 9px;border-radius:7px;' +
-      'border:1px solid #7c4dff;background:rgba(124,77,255,.13);color:inherit;' +
-      'font-size:.92em;line-height:1.35;white-space:pre-wrap;word-break:break-word}' +
-      '.nexora-recovery-note.unavailable{border-color:#8a8a8a;background:rgba(120,120,120,.12);opacity:.85}';
+    s.textContent = '.nexora-recover-btn{display:inline-flex;align-items:center;gap:4px;' +
+      'margin:4px 0 0 6px;padding:2px 7px;border:1px solid rgba(124,77,255,.35);' +
+      'border-radius:10px;background:rgba(124,77,255,.12);color:inherit;' +
+      'font:inherit;font-size:.82em;line-height:1.25;white-space:nowrap;cursor:pointer;' +
+      'vertical-align:middle;user-select:none;opacity:.92}' +
+      '.nexora-recover-btn:hover{background:rgba(124,77,255,.24)}' +
+      '.nexora-recover-btn:disabled{opacity:.6;cursor:default}' +
+      '.nexora-recovery-panel{display:block;width:100%;flex:0 0 100%;box-sizing:border-box;' +
+      'margin:8px 0 2px;padding:8px 10px;border-radius:8px;' +
+      'background:rgba(124,77,255,.08);color:inherit;font-size:.93em;line-height:1.4;' +
+      'word-break:break-word}' +
+      '.nexora-recovery-divider{display:flex;align-items:center;gap:8px;margin-bottom:7px;' +
+      'color:#8a94a6;font-size:.78em;letter-spacing:.05em}' +
+      '.nexora-recovery-divider:before,.nexora-recovery-divider:after{content:"";' +
+      'flex:1;height:1px;background:rgba(134,150,160,.4)}' +
+      '.nexora-recovery-meta{margin-bottom:4px;font-size:.82em;opacity:.7}' +
+      '.nexora-recovery-content{white-space:pre-wrap;user-select:text}' +
+      '.nexora-recovery-panel.unavailable .nexora-recovery-content{opacity:.75;font-style:italic}';
     (document.head || document.documentElement).appendChild(s);
   }
   function findRow(key) {
-    var rows = document.querySelectorAll('[data-nexora-key]');
-    for (var i = 0; i < rows.length; i++) if (rows[i].getAttribute('data-nexora-key') === key) return rows[i];
+    if (!key) return null;
+    var rows = document.querySelectorAll('[data-nexora-key], [data-nexora-rec-target]');
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute('data-nexora-key') === key ||
+          rows[i].getAttribute('data-nexora-rec-target') === key) return rows[i];
+    }
     return null;
   }
-  function note(key, text, unavailable) {
-    var row = findRow(key);
-    if (!row || row.querySelector('.nexora-recovery-note')) return;
+  function labelFor(btn, open) {
+    btn.innerHTML = open
+      ? '<span aria-hidden="true">\u21b4</span> Ocultar mensagem'
+      : '<span aria-hidden="true">\u21b3</span> Recuperar mensagem';
+  }
+  function renderPanel(row, bubble, p) {
+    if (!row || row.querySelector('.nexora-recovery-panel')) return;
+    var host = bubble || deletedBubble(row);
     var el = document.createElement('div');
-    el.className = 'nexora-recovery-note' + (unavailable ? ' unavailable' : '');
-    el.textContent = text;
-    row.appendChild(el);
+    el.className = 'nexora-recovery-panel' + (p.unavailable ? ' unavailable' : '');
+    var div = document.createElement('div');
+    div.className = 'nexora-recovery-divider';
+    div.textContent = 'Mensagem Apagada';
+    el.appendChild(div);
+    var content = document.createElement('div');
+    content.className = 'nexora-recovery-content';
+    if (p.unavailable) {
+      content.textContent = 'Sem cópia local desta mensagem.';
+    } else {
+      var meta = [];
+      if (p.senderName) meta.push(p.senderName);
+      if (p.timestampText) meta.push(p.timestampText);
+      if (meta.length) {
+        var m = document.createElement('div');
+        m.className = 'nexora-recovery-meta';
+        m.textContent = meta.join(' \u00b7 ');
+        el.appendChild(m);
+      }
+      content.textContent = p.text || '';
+    }
+    el.appendChild(content);
+    host.appendChild(el);
+    var btn = row.querySelector('.nexora-recover-btn');
+    if (btn) { btn.disabled = false; labelFor(btn, true); }
+  }
+  function onRecoverClick(row, key, bubble, btn) {
+    var panel = row.querySelector('.nexora-recovery-panel');
+    if (panel) {
+      panel.hidden = !panel.hidden;
+      labelFor(btn, !panel.hidden);
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Buscando\u2026';
+    var chat = currentChat();
+    var outgoing = !!(row.closest && (row.closest('.message-out') || (row.matches && row.matches('.message-out'))));
+    var stamp = '';
+    var stampEl = row.querySelector('[data-testid="message-timestamp"], time');
+    if (stampEl) stamp = clean(stampEl.getAttribute('title') || stampEl.innerText || '').slice(0, 40);
+    var author = '';
+    var authorEl = row.querySelector('[data-testid="message-author"], .message-author');
+    if (authorEl) author = clean(authorEl.innerText || authorEl.textContent || '').slice(0, 120);
+    send('lookup', {
+      key: key,
+      conversationId: chat.id,
+      conversationName: chat.name,
+      direction: outgoing ? 'outgoing' : 'incoming',
+      timestampText: stamp,
+      senderName: author
+    });
+  }
+  function decorateDeleted(row) {
+    try {
+      if (!enabled || !showInline) return;
+      if (!row || row.nodeType !== 1 || row.getAttribute('data-nexora-rec-done')) return;
+      if (!isDeleted(row.innerText || row.textContent || '') && !hasDeletedIcon(row)) return;
+      row.setAttribute('data-nexora-rec-done', '1');
+      var key = row.getAttribute('data-nexora-rec-target');
+      if (!key) {
+        key = 'rec:' + (++targetSeq) + ':' + Date.now();
+        row.setAttribute('data-nexora-rec-target', key);
+      }
+      var textEl = deletedTextElement(row);
+      var btnHost = (textEl && textEl.parentElement) || deletedBubble(row);
+      var bubble = deletedBubble(row);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'nexora-recover-btn';
+      labelFor(btn, false);
+      btn.addEventListener('click', function (e) {
+        try { e.stopPropagation(); onRecoverClick(row, key, bubble, btn); } catch (err) {}
+      });
+      btnHost.appendChild(btn);
+      if (pending[key]) renderPanel(row, bubble, pending[key]);
+    } catch (e) {}
+  }
+  function note(key, p) {
+    if (!key) return;
+    pending[key] = p;
+    pendingKeys.push(key);
+    if (pendingKeys.length > 200) delete pending[pendingKeys.shift()];
+    var row = findRow(key);
+    if (!row) return;
+    decorateDeleted(row);
+    renderPanel(row, null, p);
   }
   window.__nexoraRecoveryShow = function (p) {
-    if (!p || !p.key) return;
-    var who = p.senderName ? (p.senderName + ' — mensagem apagada') : 'Mensagem apagada';
-    note(p.key, who + '\nConteúdo recuperado: “' + (p.text || '') + '”\nCópia local preservada antes da exclusão.', false);
+    if (p && p.key) note(p.key, p);
   };
   window.__nexoraRecoveryUnavailable = function (p) {
-    if (p && p.key) note(p.key, 'Mensagem apagada\nSem cópia local: não foi possível recuperar o conteúdo.', true);
+    if (p && p.key) note(p.key, { key: p.key, unavailable: true });
   };
   function install() {
     if (observer || !document.body) return;
@@ -3241,12 +3469,18 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
         }
         for (var j = 0; j < targets.length; j++) {
           var rows = rowsIn(targets[j]);
-          for (var k = 0; k < rows.length; k++) captureRow(rows[k]);
+          for (var k = 0; k < rows.length; k++) {
+            captureRow(rows[k]);
+            decorateDeleted(rows[k]);
+          }
         }
       }
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-    Array.prototype.forEach.call(document.querySelectorAll(ROW_SELECTORS), captureRow);
+    Array.prototype.forEach.call(document.querySelectorAll(ROW_SELECTORS), function (row) {
+      captureRow(row);
+      decorateDeleted(row);
+    });
     checkDeletions();
   }
   function boot() {
@@ -3254,21 +3488,30 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
     if (!document.body) { setTimeout(boot, 150); return; }
     if (enabled) install();
   }
-  window.__nexoraRecoverySetEnabled = function (value) {
+  window.__nexoraRecoverySetOptions = function (value, inline) {
     enabled = !!value;
+    showInline = inline !== false;
     if (!booted) { boot(); return; }
     if (enabled) install();
     else if (observer) { observer.disconnect(); observer = null; }
+  };
+  window.__nexoraRecoverySetEnabled = function (value) {
+    window.__nexoraRecoverySetOptions(value, showInline);
   };
   boot();
 })();
 "#;
 
-fn recovery_shim_js(enabled: bool) -> String {
-    RECOVERY_SHIM_TEMPLATE.replace(
-        "__NEXORA_RECOVERY_ENABLED__",
-        if enabled { "true" } else { "false" },
-    )
+fn recovery_shim_js(enabled: bool, show_inline: bool) -> String {
+    RECOVERY_SHIM_TEMPLATE
+        .replace(
+            "__NEXORA_RECOVERY_ENABLED__",
+            if enabled { "true" } else { "false" },
+        )
+        .replace(
+            "__NEXORA_RECOVERY_INLINE__",
+            if show_inline { "true" } else { "false" },
+        )
 }
 
 /// Injeta JS na conta para capturar a foto do próprio perfil do WhatsApp.
@@ -4928,8 +5171,12 @@ fn set_setting(
             };
             schedule_layout(&app);
         }
-        "deleted_recovery_enabled" => {
-            set_recovery_enabled_in_webviews(&app, snapshot.deleted_recovery_enabled);
+        "deleted_recovery_enabled" | "deleted_recovery_show_inline" => {
+            set_recovery_enabled_in_webviews(
+                &app,
+                snapshot.deleted_recovery_enabled,
+                snapshot.deleted_recovery_show_inline,
+            );
         }
         "per_profile_tint" | "global_css" | "force_wa_dark" | "theme_preset" => {
             let _ = refresh_account_styles(app.clone());
@@ -4965,18 +5212,23 @@ fn set_settings(
         SIDEBAR_EXPANDED
     };
     schedule_layout(&app);
-    set_recovery_enabled_in_webviews(&app, s.deleted_recovery_enabled);
+    set_recovery_enabled_in_webviews(
+        &app,
+        s.deleted_recovery_enabled,
+        s.deleted_recovery_show_inline,
+    );
     apply_tray_visibility(&app, s.tray_enabled);
     let _ = refresh_account_styles(app.clone());
     let _ = app.emit("settings-changed", &s);
     Ok(s)
 }
 
-/// Liga/desliga o observador nos webviews já abertos, sem exigir recarregamento.
-fn set_recovery_enabled_in_webviews(app: &AppHandle, enabled: bool) {
+/// Liga/desliga o observador e a setinha de recuperação nos webviews já abertos,
+/// sem exigir recarregamento.
+fn set_recovery_enabled_in_webviews(app: &AppHandle, enabled: bool, show_inline: bool) {
     let js = format!(
-        "if (window.__nexoraRecoverySetEnabled) {{ window.__nexoraRecoverySetEnabled({}); }}",
-        enabled
+        "if (window.__nexoraRecoverySetOptions) {{ window.__nexoraRecoverySetOptions({}, {}); }}",
+        enabled, show_inline
     );
     for (_label, view) in app.webviews() {
         let _ = view.eval(js.clone());

@@ -8,6 +8,14 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
+## [6.3.0] — 2026-12-22
+
+Notas de lançamento: [docs/releases/v6.3.0.md](docs/releases/v6.3.0.md).
+
+### Adicionado
+
+- **Recuperação com setinha「Recuperar mensagem」** no WhatsApp Web: ao lado de cada aviso de mensagem apagada aparece uma setinha; ao clicar, o texto preservado localmente abre no mesmo balão, embaixo, separado por uma divisória「Mensagem Apagada」(com remetente/horário quando disponíveis) e pode ser ocultado. Consulta sob demanda ao histórico local (`handle_recovery_lookup`) via canal `document.title`, sem dependências novas.
+
 ## [6.2.0] — 2026-12-22
 
 Notas de lançamento: [docs/releases/v6.2.0.md](docs/releases/v6.2.0.md).
