@@ -8,7 +8,16 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
-## [6.3.3] — 2026-12-22
+## [6.3.4] — 2026-12-22
+
+Notas de lançamento: [docs/releases/v6.3.4.md](docs/releases/v6.3.4.md).
+
+### Corrigido
+
+- **Botão só na conversa aberta**: a setinha「Recuperar mensagem」aparece apenas dentro da conversa do WhatsApp Web, nunca na lista de conversas. Antes ela era mostrada em qualquer linha com "mensagem apagada", incluindo o preview da lista.
+- **Texto correto ao recuperar**: o clique envia o `originalMessageId` (ID real do WhatsApp) e o backend busca primeiro por ele, evitando devolver "tail-in" ou outra mensagem antiga da conversa.
+- **"Ocultar mensagem" funciona**: o painel é buscado no balão da mensagem, alternando corretamente entre "Recuperar mensagem" e "Ocultar mensagem".
+
 
 Notas de lançamento: [docs/releases/v6.3.3.md](docs/releases/v6.3.3.md).
 

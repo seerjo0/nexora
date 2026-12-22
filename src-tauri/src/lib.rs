@@ -896,8 +896,9 @@ fn recovery_render_js(
 
 /// Consulta sob demanda o arquivo local quando o usuário clica na setinha
 /// "Recuperar mensagem" ao lado de um aviso de mensagem apagada.
-/// Busca exata por `dom_key` — sem fallback de mesma conversa, para nunca
-/// devolver o texto de outra mensagem antiga (ex.: "tail-in" em vez de "o").
+/// Busca exata primeiro pelo `original_message_id` (ID real do WhatsApp) e,
+/// só se não houver, pela `dom_key` da captura. Sem fallback de mesma
+/// conversa, para nunca devolver o texto de outra mensagem antiga.
 fn handle_recovery_lookup(
     app: &AppHandle,
     account_id: &str,
@@ -906,24 +907,29 @@ fn handle_recovery_lookup(
 ) {
     let archive = load_recovery_archive(app, account_id);
     let key = event.key.trim();
-
-    // O frontend envia a `data-nexora-key` da linha, que é o `dom_key`
-    // salvo na captura (`id:<account>:<originalMessageId>` ou
-    // `key:<account>:<chave>`). Tenta as variantes para a busca exata.
-    let key_variants: Vec<String> = if key.is_empty() {
-        Vec::new()
-    } else {
-        vec![
-            key.to_string(),
-            format!("id:{}:{}", account_id, key),
-            format!("key:{}:{}", account_id, key),
-        ]
-    };
+    let original_message_id = event.original_message_id.trim();
 
     let found = archive.messages.iter().find(|m| {
-        m.state == "recovered"
-            && !m.text.trim().is_empty()
-            && key_variants.iter().any(|v| m.dom_key == *v)
+        if m.state != "recovered" || m.text.trim().is_empty() {
+            return false;
+        }
+        // 1) Tenta corresponder pelo ID real da mensagem do WhatsApp.
+        if !original_message_id.is_empty()
+            && !m.original_message_id.is_empty()
+            && m.original_message_id == original_message_id
+        {
+            return true;
+        }
+        // 2) Senão, tenta pela chave de captura (`dom_key`).
+        if !key.is_empty() {
+            let variants = [
+                key.to_string(),
+                format!("id:{}:{}", account_id, key),
+                format!("key:{}:{}", account_id, key),
+            ];
+            return variants.iter().any(|v| m.dom_key == *v);
+        }
+        false
     });
 
     let payload = match found {
@@ -3332,14 +3338,13 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
       : '<span aria-hidden="true">\u21b3</span> Recuperar mensagem';
   }
   function findPanel(row, bubble) {
-    if (row && row.querySelector('.nexora-recovery-panel')) return row.querySelector('.nexora-recovery-panel');
-    if (bubble && bubble.querySelector('.nexora-recovery-panel')) return bubble.querySelector('.nexora-recovery-panel');
-    return null;
+    var host = bubble || row;
+    if (!host) return null;
+    return host.querySelector('.nexora-recovery-panel');
   }
   function renderPanel(row, bubble, p) {
-    if (!row) return;
+    if (!row || !bubble) return;
     if (findPanel(row, bubble)) return;
-    var host = bubble || deletedBubble(row);
     var el = document.createElement('div');
     el.className = 'nexora-recovery-panel' + (p.unavailable ? ' unavailable' : '');
     var div = document.createElement('div');
@@ -3363,9 +3368,14 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
       content.textContent = p.text || '';
     }
     el.appendChild(content);
-    host.appendChild(el);
-    var btn = (bubble || row).querySelector('.nexora-recover-btn');
+    bubble.appendChild(el);
+    var btn = bubble.querySelector('.nexora-recover-btn');
     if (btn) { btn.disabled = false; labelFor(btn, true); }
+  }
+  function inActiveConversation(row) {
+    try {
+      return !!row.closest('[data-testid="conversation-panel-messages"], #main, [data-testid="conversation"]');
+    } catch (e) { return false; }
   }
   function onRecoverClick(row, key, bubble, btn) {
     var panel = findPanel(row, bubble);
@@ -3384,8 +3394,10 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
     var author = '';
     var authorEl = row.querySelector('[data-testid="message-author"], .message-author');
     if (authorEl) author = clean(authorEl.innerText || authorEl.textContent || '').slice(0, 120);
+    var originalMessageId = row.getAttribute('data-message-id') || row.getAttribute('data-id') || '';
     send('lookup', {
       key: key,
+      originalMessageId: originalMessageId,
       conversationId: chat.id,
       conversationName: chat.name,
       direction: outgoing ? 'outgoing' : 'incoming',
@@ -3397,6 +3409,8 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
     try {
       if (!enabled || !showInline) return;
       if (!row || row.nodeType !== 1) return;
+      // Só dentro da conversa aberta: nunca na lista de conversas.
+      if (!inActiveConversation(row)) return;
       if (!isDeleted(row.innerText || row.textContent || '') && !hasDeletedIcon(row)) return;
       // Só mostra o botão se houver uma captura original (chave preservada no DOM).
       // Sem chave, não há como consultar a cópia local — não exibe botão falso.
