@@ -8,7 +8,15 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
-## [6.3.1] — 2026-12-22
+## [6.3.2] — 2026-12-22
+
+Notas de lançamento: [docs/releases/v6.3.2.md](docs/releases/v6.3.2.md).
+
+### Corrigido
+
+- **Recuperação de mensagens apagadas**: o botão「Recuperar mensagem」só aparece quando há uma cópia local preservada (não exibe botão falso sem conteúdo). A consulta ao histórico usa a chave exata da captura (`id:` ou `key:`), então devolve o texto correto da mesma mensagem (não puxa outra mensagem antiga da conversa).
+- **Botão único**: apenas um botão「Recuperar mensagem」por mensagem apagada, adicionado abaixo do balão e centralizado; não duplica quando o WhatsApp recria o nó da mensagem.
+
 
 Notas de lançamento: [docs/releases/v6.3.1.md](docs/releases/v6.3.1.md).
 

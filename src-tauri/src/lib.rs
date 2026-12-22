@@ -911,8 +911,21 @@ fn handle_recovery_lookup(
     let stamp = event.timestamp_text.trim();
     let sender = event.sender_name.trim();
 
+    // O frontend envia a `data-nexora-key` da linha, que pode ser o
+    // `originalMessageId` ou uma chave gerada. O backend armazena `dom_key`
+    // como `id:<account>:<originalMessageId>` ou `key:<account>:<chave>`.
+    // Tenta todas as formas para a busca exata não falhar.
+    let key_variants: Vec<String> = if key.is_empty() {
+        Vec::new()
+    } else {
+        vec![
+            key.to_string(),
+            format!("id:{}:{}", account_id, key),
+            format!("key:{}:{}", account_id, key),
+        ]
+    };
+
     let mut best: Option<(u32, i64, &RecoveredMessage)> = None;
-    let mut exact_key_match = false;
     for m in archive
         .messages
         .iter()
@@ -924,10 +937,9 @@ fn handle_recovery_lookup(
             continue;
         }
         let mut score = 0u32;
-        let key_match = !key.is_empty() && m.dom_key == key;
+        let key_match = !key.is_empty() && key_variants.iter().any(|v| m.dom_key == *v);
         if key_match {
             score += 1000;
-            exact_key_match = true;
         }
         if same_conv {
             score += 400;
@@ -948,7 +960,7 @@ fn handle_recovery_lookup(
         }
         // Sem correspondência exata de chave: não arriscamos correlação fraca
         // (ex.: pegar outra mensagem antiga da mesma conversa).
-        if !exact_key_match && score < 600 {
+        if !key_match && score < 600 {
             continue;
         }
         let candidate = (score, m.captured_at, m);
@@ -3323,6 +3335,7 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
           direction: '',
           originalMessageId: row.getAttribute('data-message-id') || row.getAttribute('data-id') || ''
         });
+        decorateDeleted(row);
       } catch (e) {}
     }
   }
@@ -3352,10 +3365,9 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
   }
   function findRow(key) {
     if (!key) return null;
-    var rows = document.querySelectorAll('[data-nexora-key], [data-nexora-rec-target]');
+    var rows = document.querySelectorAll('[data-nexora-key]');
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].getAttribute('data-nexora-key') === key ||
-          rows[i].getAttribute('data-nexora-rec-target') === key) return rows[i];
+      if (rows[i].getAttribute('data-nexora-key') === key) return rows[i];
     }
     return null;
   }
@@ -3423,36 +3435,17 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
   function decorateDeleted(row) {
     try {
       if (!enabled || !showInline) return;
-      if (!row || row.nodeType !== 1 || row.getAttribute('data-nexora-rec-done')) return;
+      if (!row || row.nodeType !== 1) return;
       if (!isDeleted(row.innerText || row.textContent || '') && !hasDeletedIcon(row)) return;
+      // Só mostra o botão se houver uma captura original (chave preservada no DOM).
+      // Sem chave, não há como consultar a cópia local — não exibe botão falso.
+      var key = row.getAttribute('data-nexora-key');
+      if (!key) return;
+      if (row.getAttribute('data-nexora-rec-done')) return;
       row.setAttribute('data-nexora-rec-done', '1');
-      var key = row.getAttribute('data-nexora-rec-target');
-      if (!key) {
-        // Antes de criar uma chave nova, procura uma captura original preservada
-        // em um ancestral do DOM (o WhatsApp costuma substituir o nó da mensagem
-        // ao apagar, mas o nó pai costuma manter a chave da captura).
-        var ancestorKey = null;
-        var node = row;
-        while (node && node.parentElement) {
-          node = node.parentElement;
-          var ak = node.getAttribute ? node.getAttribute('data-nexora-key') : null;
-          if (ak) { ancestorKey = ak; break; }
-        }
-        if (ancestorKey) {
-          key = ancestorKey;
-        } else {
-          key = 'rec:' + (++targetSeq) + ':' + Date.now();
-        }
-        row.setAttribute('data-nexora-rec-target', key);
-      }
-      var textEl = deletedTextElement(row);
-      var btnHost = (textEl && textEl.parentElement) || deletedBubble(row);
       var bubble = deletedBubble(row);
-      // Evita botão duplicado quando o WhatsApp recria o nó da mensagem apagada.
-      if (btnHost.querySelector('.nexora-recover-btn')) {
-        if (pending[key]) renderPanel(row, bubble, pending[key]);
-        return;
-      }
+      // Um único botão por mensagem: evita duplicar quando o WhatsApp recria o nó.
+      if (bubble.querySelector('.nexora-recover-btn')) return;
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'nexora-recover-btn';
@@ -3460,7 +3453,7 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
       btn.addEventListener('click', function (e) {
         try { e.stopPropagation(); onRecoverClick(row, key, bubble, btn); } catch (err) {}
       });
-      btnHost.appendChild(btn);
+      bubble.appendChild(btn);
       if (pending[key]) renderPanel(row, bubble, pending[key]);
     } catch (e) {}
   }
