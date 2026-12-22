@@ -895,8 +895,9 @@ fn recovery_render_js(
 }
 
 /// Consulta sob demanda o arquivo local quando o usuário clica na setinha
-/// "Recuperar mensagem" ao lado de um aviso de mensagem apagada. Só devolve
-/// texto preservado para a mesma conversa; nunca inventa conteúdo.
+/// "Recuperar mensagem" ao lado de um aviso de mensagem apagada.
+/// Busca exata por `dom_key` — sem fallback de mesma conversa, para nunca
+/// devolver o texto de outra mensagem antiga (ex.: "tail-in" em vez de "o").
 fn handle_recovery_lookup(
     app: &AppHandle,
     account_id: &str,
@@ -905,16 +906,10 @@ fn handle_recovery_lookup(
 ) {
     let archive = load_recovery_archive(app, account_id);
     let key = event.key.trim();
-    let conv_id = event.conversation_id.trim();
-    let conv_name = event.conversation_name.trim();
-    let direction = event.direction.trim();
-    let stamp = event.timestamp_text.trim();
-    let sender = event.sender_name.trim();
 
-    // O frontend envia a `data-nexora-key` da linha, que pode ser o
-    // `originalMessageId` ou uma chave gerada. O backend armazena `dom_key`
-    // como `id:<account>:<originalMessageId>` ou `key:<account>:<chave>`.
-    // Tenta todas as formas para a busca exata não falhar.
+    // O frontend envia a `data-nexora-key` da linha, que é o `dom_key`
+    // salvo na captura (`id:<account>:<originalMessageId>` ou
+    // `key:<account>:<chave>`). Tenta as variantes para a busca exata.
     let key_variants: Vec<String> = if key.is_empty() {
         Vec::new()
     } else {
@@ -925,55 +920,15 @@ fn handle_recovery_lookup(
         ]
     };
 
-    let mut best: Option<(u32, i64, &RecoveredMessage)> = None;
-    for m in archive
-        .messages
-        .iter()
-        .filter(|m| m.state == "recovered" && !m.text.trim().is_empty())
-    {
-        let same_conv = (!conv_id.is_empty() && m.conversation_id == conv_id)
-            || (!conv_name.is_empty() && m.conversation_name == conv_name);
-        if !same_conv && key.is_empty() {
-            continue;
-        }
-        let mut score = 0u32;
-        let key_match = !key.is_empty() && key_variants.iter().any(|v| m.dom_key == *v);
-        if key_match {
-            score += 1000;
-        }
-        if same_conv {
-            score += 400;
-        } else {
-            continue;
-        }
-        if !direction.is_empty() && m.direction == direction {
-            score += 80;
-        }
-        if !stamp.is_empty() && !m.timestamp_text.is_empty() && m.timestamp_text == stamp {
-            score += 120;
-        }
-        if !sender.is_empty() && !m.sender_name.is_empty() && m.sender_name == sender {
-            score += 60;
-        }
-        if m.deletion_detected {
-            score += 20;
-        }
-        // Sem correspondência exata de chave: não arriscamos correlação fraca
-        // (ex.: pegar outra mensagem antiga da mesma conversa).
-        if !key_match && score < 600 {
-            continue;
-        }
-        let candidate = (score, m.captured_at, m);
-        if best.map_or(true, |(bs, bt, _)| {
-            score > bs || (score == bs && m.captured_at > bt)
-        }) {
-            best = Some(candidate);
-        }
-    }
+    let found = archive.messages.iter().find(|m| {
+        m.state == "recovered"
+            && !m.text.trim().is_empty()
+            && key_variants.iter().any(|v| m.dom_key == *v)
+    });
 
-    let payload = match best {
-        Some((_, _, m)) => serde_json::json!({
-            "key": if key.is_empty() { m.dom_key.clone() } else { key.to_string() },
+    let payload = match found {
+        Some(m) => serde_json::json!({
+            "key": key,
             "text": m.text,
             "senderName": m.sender_name,
             "timestampText": m.timestamp_text,
@@ -3376,8 +3331,14 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
       ? '<span aria-hidden="true">\u21b4</span> Ocultar mensagem'
       : '<span aria-hidden="true">\u21b3</span> Recuperar mensagem';
   }
+  function findPanel(row, bubble) {
+    if (row && row.querySelector('.nexora-recovery-panel')) return row.querySelector('.nexora-recovery-panel');
+    if (bubble && bubble.querySelector('.nexora-recovery-panel')) return bubble.querySelector('.nexora-recovery-panel');
+    return null;
+  }
   function renderPanel(row, bubble, p) {
-    if (!row || row.querySelector('.nexora-recovery-panel')) return;
+    if (!row) return;
+    if (findPanel(row, bubble)) return;
     var host = bubble || deletedBubble(row);
     var el = document.createElement('div');
     el.className = 'nexora-recovery-panel' + (p.unavailable ? ' unavailable' : '');
@@ -3403,11 +3364,11 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
     }
     el.appendChild(content);
     host.appendChild(el);
-    var btn = row.querySelector('.nexora-recover-btn');
+    var btn = (bubble || row).querySelector('.nexora-recover-btn');
     if (btn) { btn.disabled = false; labelFor(btn, true); }
   }
   function onRecoverClick(row, key, bubble, btn) {
-    var panel = row.querySelector('.nexora-recovery-panel');
+    var panel = findPanel(row, bubble);
     if (panel) {
       panel.hidden = !panel.hidden;
       labelFor(btn, !panel.hidden);

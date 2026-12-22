@@ -8,7 +8,15 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
-## [6.3.2] — 2026-12-22
+## [6.3.3] — 2026-12-22
+
+Notas de lançamento: [docs/releases/v6.3.3.md](docs/releases/v6.3.3.md).
+
+### Corrigido
+
+- **Recuperação de mensagens apagadas**: o botão「Recuperar mensagem」apenas aparece quando há uma cópia local preservada (não exibe botão falso). A consulta usa a chave exata da captura (`dom_key`), sem fallback de mesma conversa, então devolve o texto correto da mensagem certa (não puxa "tail-in" ou outra mensagem antiga).
+- **"Ocultar mensagem"**: o botão agora alterna corretamente entre "Recuperar mensagem" e "Ocultar mensagem", e o painel esconde/mostra ao clicar. O painel é procurado tanto na linha quanto no balão da mensagem apagada.
+
 
 Notas de lançamento: [docs/releases/v6.3.2.md](docs/releases/v6.3.2.md).
 
