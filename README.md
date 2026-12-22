@@ -116,14 +116,15 @@ mesma licença GPL-3.0.
 
 
 ### Personalização e temas
-- **Personalização simples** em **Configurações > Personalização**: cor de destaque, densidade compacta, barra lateral recolhida por padrão e tamanho da fonte.
+- **Personalização simples** em **Configurações > Personalização**: cor de destaque, tamanho da fonte, densidade compacta, barra lateral recolhida por padrão e **personalidade leve** (preset de cores, fonte do sistema, sliders de arredondamento/espacamento/intensidade da cor e tinta discreta por perfil) — tudo em CSS puro, aplicado na hora, sem imagens, fontes baixadas nem efeitos de vidro.
 - **Base da personalização: temas ZIP.** Instale, aplique, **renomeie** e exclua temas na lista de temas instalados.
+- **Ordem dos perfis** em **Configurações > Contas e perfis** (botões `↑`/`↓`): a sidebar e os atalhos `Ctrl+1..9` seguem a mesma ordem salva.
 - Formato do ZIP (raiz ou 1 subpasta): `app.css` (ou `*-app.css`) para a UI do Nexora, `services.css` (ou `*-services.css`) e `services.js` (ou `*-services.js`) para WhatsApp/Telegram Web e `app.html` (ou `*-app.html`) para a interface do app.
 - O HTML profundo é gerenciado **somente pelo tema importado** — não há mais campo de edição de HTML na interface.
 - Ao aplicar um tema, o Nexora salva a personalização e **recarrega automaticamente** as páginas dos perfis.
 - **Limpar personalização** / **Restaurar visual padrão** remove CSS/JS/HTML do tema e volta ao visual original.
 - **Backup** em **Configurações > Backup**: exporta/importa configurações, fotos de perfis e temas. Contas logadas, cookies e sessões nunca entram no backup.
-- Mods visuais/privacidade (injeção CSS/JS) continuam disponíveis em **Configurações > Mods**.
+- **Mods 2.0** em **Configurações > Mods**: regras visuais são CSS puro e todas as regras de texto compartilham **um único** `MutationObserver` leve; mudanças apenas de CSS aplicam sem reiniciar.
 
 ### Sistema
 - **Notificações nativas** (Windows e Linux): título = nome da conta; corpo =

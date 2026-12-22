@@ -369,6 +369,17 @@ pub struct Settings {
     // tema pré-definido herdado das versões 6.0.x (mantido por compatibilidade)
     #[serde(default)]
     pub theme_preset: String,
+    // Personalidade leve (6.2.0): apenas variáveis CSS, sem assets pesados
+    #[serde(default = "default_ui_radius")]
+    pub ui_radius: i32,
+    #[serde(default = "default_ui_density")]
+    pub ui_density: i32,
+    #[serde(default = "default_ui_glow")]
+    pub ui_glow: i32,
+    #[serde(default)]
+    pub ui_font_preset: String,
+    #[serde(default = "default_true")]
+    pub per_profile_tint: bool,
     // Deleted Message Recovery — preservação local de mensagens de texto
     #[serde(default)]
     pub deleted_recovery_enabled: bool,
@@ -393,6 +404,15 @@ fn default_font_size() -> u32 {
 }
 fn default_active_mods() -> String {
     "[]".into()
+}
+fn default_ui_radius() -> i32 {
+    10
+}
+fn default_ui_density() -> i32 {
+    8
+}
+fn default_ui_glow() -> i32 {
+    30
 }
 fn default_recovery_retention_days() -> u32 {
     30
@@ -433,6 +453,11 @@ impl Default for Settings {
             custom_html_app: String::new(),
             active_mods: default_active_mods(),
             theme_preset: String::new(),
+            ui_radius: default_ui_radius(),
+            ui_density: default_ui_density(),
+            ui_glow: default_ui_glow(),
+            ui_font_preset: String::new(),
+            per_profile_tint: true,
             deleted_recovery_enabled: false,
             deleted_recovery_capture_text: true,
             deleted_recovery_show_inline: true,
@@ -2510,6 +2535,94 @@ fn handle_external_message(app: &AppHandle, message: &str) {
 }
 
 // ------------------------------------------------------------------- injeção WA
+/// Converte `#RRGGBB` em `rgba(r,g,b,alpha)` sem dependências extras.
+fn hex_to_rgba(hex: &str, alpha: f32) -> Option<String> {
+    let h = hex.trim().trim_start_matches('#');
+    if h.len() != 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&h[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&h[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&h[4..6], 16).ok()?;
+    Some(format!("rgba({r},{g},{b},{alpha:.2})"))
+}
+
+/// CSS de identidade por perfil: reusa a cor da conta (já persistida) para
+/// tintar discretamente o cabeçalho do serviço. Apenas 2 variáveis + 1 regra,
+/// sem imagens, sem filtros e sem bloquear o layout do WhatsApp/Telegram/Discord.
+fn profile_tint_css(app: &AppHandle, account_id: &str) -> String {
+    let st = app.state::<AppState>();
+    let enabled = st.settings.lock().unwrap().per_profile_tint;
+    let acc = st
+        .accounts
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|a| a.id == account_id)
+        .cloned();
+    let Some(acc) = acc else { return String::new() };
+    let color = if acc.color.trim().is_empty() {
+        "#21c063".to_string()
+    } else {
+        acc.color.clone()
+    };
+    let tint = hex_to_rgba(&color, 0.10).unwrap_or("rgba(33,192,99,0.10)".into());
+    let mut css =
+        format!(":root {{ --nexora-account-color: {color}; --nexora-account-tint: {tint}; }}\n");
+    if enabled {
+        css.push_str(
+            "/* identidade discreta do perfil: uma linha de 2px, sem mudar fundos */\n\
+             [data-testid=\"cell-frame-header\"], #side header, .tgmes_header, .tgmes_col_header \
+             {{ box-shadow: inset 0 -2px 0 var(--nexora-account-color) !important; }}\n",
+        );
+    }
+    css
+}
+
+/// Reaplica o CSS de identidade sem recarregar a página (chamado ao trocar a cor
+/// ou o interruptor de tintagem).
+fn apply_profile_tint(app: &AppHandle, account_id: &str) {
+    let label = window_label_for_id(app, account_id);
+    if let Some(view) = app.get_webview(&label) {
+        let css = profile_tint_css(app, account_id);
+        if let Ok(json) = serde_json::to_string(&css) {
+            let _ = view.eval(format!(
+                "(function(){{var s=document.getElementById('nexora-profile-tint');\
+                 if(!s){{s=document.createElement('style');s.id='nexora-profile-tint';document.head.appendChild(s);}}\
+                 s.textContent={json};}})();"
+            ));
+        }
+    }
+}
+
+/// Reaplica `global_css` (temas e mods CSS) em todos os webviews já abertos,
+/// sem recarregar os serviços. JS injetado continua exigindo reinício/recarga.
+#[tauri::command]
+fn refresh_account_styles(app: AppHandle) -> Result<(), String> {
+    let ids: Vec<String> = app
+        .state::<AppState>()
+        .accounts
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|a| a.id.clone())
+        .collect();
+    for id in ids {
+        let label = window_label_for_id(&app, &id);
+        if let Some(view) = app.get_webview(&label) {
+            let css = wa_customizations_css(&app, &id);
+            if let Ok(json) = serde_json::to_string(&css) {
+                let _ = view.eval(format!(
+                    "(function(){{var s=document.getElementById('nexora-custom-css');\
+                     if(!s){{s=document.createElement('style');s.id='nexora-custom-css';document.head.appendChild(s);}}\
+                     s.textContent={json};}})();"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn wa_customizations_css(app: &AppHandle, account_id: &str) -> String {
     let st = app.state::<AppState>();
     let s = st.settings.lock().unwrap().clone();
@@ -2521,7 +2634,7 @@ fn wa_customizations_css(app: &AppHandle, account_id: &str) -> String {
         .find(|a| a.id == account_id)
         .map(|a| a.custom_css.clone())
         .unwrap_or_default();
-    let mut css = String::new();
+    let mut css = profile_tint_css(app, account_id);
     if s.force_wa_dark {
         css.push_str(WA_DARK_CSS);
     }
@@ -4531,8 +4644,40 @@ fn set_account_color(
         acc.color = color;
         save_accounts(&app, &accounts);
     }
+    drop(accounts);
+    apply_profile_tint(&app, &id);
     let _ = app.emit("accounts-changed", ());
     Ok(())
+}
+
+/// Reordena os perfis na ordem informada pelo frontend. A ordem é a mesma usada
+/// pela sidebar, por `Ctrl+1..9` e por `Ctrl+PgUp/PgDn` (todos leem `AppState.accounts`).
+#[tauri::command]
+fn reorder_accounts(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    ids: Vec<String>,
+) -> Result<Vec<Account>, String> {
+    let mut accounts = state.accounts.lock().unwrap();
+    let mut by_id = std::collections::HashMap::new();
+    for acc in accounts.drain(..) {
+        by_id.insert(acc.id.clone(), acc);
+    }
+    let mut ordered = Vec::with_capacity(by_id.len());
+    for id in &ids {
+        if let Some(acc) = by_id.remove(id) {
+            ordered.push(acc);
+        }
+    }
+    // contas não listadas (ex.: criadas entre a leitura e o drop) ficam no fim
+    let mut rest: Vec<_> = by_id.into_values().collect();
+    rest.sort_by(|a, b| a.name.cmp(&b.name));
+    ordered.extend(rest);
+    save_accounts(&app, &ordered);
+    let snapshot = ordered.clone();
+    drop(ordered);
+    let _ = app.emit("accounts-changed", ());
+    Ok(snapshot)
 }
 
 #[tauri::command]
@@ -4786,6 +4931,9 @@ fn set_setting(
         "deleted_recovery_enabled" => {
             set_recovery_enabled_in_webviews(&app, snapshot.deleted_recovery_enabled);
         }
+        "per_profile_tint" | "global_css" | "force_wa_dark" | "theme_preset" => {
+            let _ = refresh_account_styles(app.clone());
+        }
         _ => {}
     }
     let _ = app.emit("settings-changed", &snapshot);
@@ -4819,6 +4967,7 @@ fn set_settings(
     schedule_layout(&app);
     set_recovery_enabled_in_webviews(&app, s.deleted_recovery_enabled);
     apply_tray_visibility(&app, s.tray_enabled);
+    let _ = refresh_account_styles(app.clone());
     let _ = app.emit("settings-changed", &s);
     Ok(s)
 }
@@ -4878,6 +5027,17 @@ fn apply_setting(s: &mut Settings, key: &str, value: &serde_json::Value) {
         "sidebar_collapsed" => s.sidebar_collapsed = value.as_bool().unwrap_or(s.sidebar_collapsed),
         "active_mods" => s.active_mods = value.as_str().unwrap_or(&s.active_mods).to_string(),
         "theme_preset" => s.theme_preset = value.as_str().unwrap_or(&s.theme_preset).to_string(),
+        "ui_radius" => {
+            s.ui_radius = value.as_i64().unwrap_or(s.ui_radius as i64).clamp(0, 24) as i32
+        }
+        "ui_density" => {
+            s.ui_density = value.as_i64().unwrap_or(s.ui_density as i64).clamp(3, 14) as i32
+        }
+        "ui_glow" => s.ui_glow = value.as_i64().unwrap_or(s.ui_glow as i64).clamp(0, 100) as i32,
+        "ui_font_preset" => {
+            s.ui_font_preset = value.as_str().unwrap_or(&s.ui_font_preset).to_string()
+        }
+        "per_profile_tint" => s.per_profile_tint = value.as_bool().unwrap_or(s.per_profile_tint),
         "deleted_recovery_enabled" => {
             s.deleted_recovery_enabled = value.as_bool().unwrap_or(s.deleted_recovery_enabled)
         }
@@ -5034,14 +5194,27 @@ fn remove_theme(app: AppHandle, name: String) -> Result<(), String> {
 /// Limpa todo CSS/JS/tema personalizado, voltando ao visual padrão do app.
 /// Também remove o active_theme para que nenhum tema ZIP fique aplicado.
 #[tauri::command]
-fn clear_custom_css(app: AppHandle) -> Result<(), String> {
-    let mut s = load_settings(&app);
-    s.custom_css_app = String::new();
-    s.global_css = String::new();
-    s.global_js = String::new();
-    s.custom_html_app = String::new();
-    s.active_theme = String::new();
-    save_settings(&app, &s);
+fn clear_custom_css(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let s = {
+        let mut s = state.settings.lock().unwrap();
+        s.custom_css_app = String::new();
+        s.global_css = String::new();
+        s.global_js = String::new();
+        s.custom_html_app = String::new();
+        s.active_theme = String::new();
+        s.active_mods = default_active_mods();
+        s.theme_preset = String::new();
+        s.ui_radius = default_ui_radius();
+        s.ui_density = default_ui_density();
+        s.ui_glow = default_ui_glow();
+        s.ui_font_preset = String::new();
+        s.per_profile_tint = true;
+        let snapshot = s.clone();
+        save_settings(&app, &s);
+        snapshot
+    };
+    let _ = refresh_account_styles(app.clone());
+    let _ = app.emit("settings-changed", &s);
     log_line(&app, "css/tema personalizado limpo");
     Ok(())
 }
@@ -5110,7 +5283,7 @@ fn read_theme_file(app: &AppHandle, name: &str, file: &str) -> Result<String, St
 /// services.js → global_js e app.html → custom_html_app (personalização profunda da UI),
 /// e grava active_theme nas settings.
 #[tauri::command]
-fn apply_theme_zip(app: AppHandle, name: String) -> Result<(), String> {
+fn apply_theme_zip(app: AppHandle, state: State<'_, AppState>, name: String) -> Result<(), String> {
     let dir = theme_dir(&app, &name);
     if !dir.is_dir() {
         return Err(format!("tema '{name}' não encontrado"));
@@ -5120,15 +5293,24 @@ fn apply_theme_zip(app: AppHandle, name: String) -> Result<(), String> {
     let svc_js = read_theme_file(&app, &name, "services.js").unwrap_or_default();
     let app_html = read_theme_file(&app, &name, "app.html").unwrap_or_default();
 
-    let mut s = load_settings(&app);
-    s.active_theme = name.clone();
-    s.custom_css_app = app_css;
-    s.global_css = svc_css;
-    s.global_js = svc_js;
-    // O HTML da interface vem somente do tema importado; trocar para um tema
-    // sem app.html volta ao HTML padrão do app.
-    s.custom_html_app = app_html;
-    save_settings(&app, &s);
+    let s = {
+        let mut s = state.settings.lock().unwrap();
+        s.active_theme = name.clone();
+        s.custom_css_app = app_css;
+        s.global_css = svc_css;
+        s.global_js = svc_js;
+        // O HTML da interface vem somente do tema importado; trocar para um tema
+        // sem app.html volta ao HTML padrão do app.
+        s.custom_html_app = app_html;
+        // Um tema ZIP assume o controle do visual; presets e mods não competem com ele.
+        s.theme_preset = String::new();
+        s.active_mods = default_active_mods();
+        let snapshot = s.clone();
+        save_settings(&app, &s);
+        snapshot
+    };
+    let _ = refresh_account_styles(app.clone());
+    let _ = app.emit("settings-changed", &s);
 
     log_line(&app, &format!("tema aplicado: {name}"));
     Ok(())
@@ -6005,8 +6187,10 @@ pub fn run() {
                             if event.state != ShortcutState::Pressed {
                                 return;
                             }
-                            let focused = app
-                                .get_webview_window("main")
+                            // ATENÇÃO: usar `main_window` (get_window), NÃO
+                            // `get_webview_window("main")` — este passa a retornar None
+                            // assim que a primeira conta abre como webview filho.
+                            let focused = main_window(app)
                                 .and_then(|w| w.is_focused().ok())
                                 .unwrap_or(false);
                             if !focused {
@@ -6167,6 +6351,7 @@ pub fn run() {
             remove_account,
             delete_account_profile,
             rename_account,
+            reorder_accounts,
             set_account_color,
             set_account_avatar,
             capture_account_avatar,
@@ -6203,6 +6388,7 @@ pub fn run() {
             get_custom_html,
             set_custom_html,
             reload_all_accounts,
+            refresh_account_styles,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Nexora");

@@ -1,4 +1,4 @@
-// Nexora 6.1.1 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.2.0 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -13,95 +13,107 @@ const SERVICES = {
 };
 const serviceOf = (acc) => SERVICES[acc && acc.service] || SERVICES.whatsapp;
 
-// ------------------------------------------------------------------- mods
-// Mods tipo WawPlus: injeções de CSS/JS nos webviews dos serviços.
-// Cada mod contribui com CSS e/ou JS que é concatenado em `global_css` / `global_js`
-// e injetado pelo backend Rust em cada janela de conta (lib.rs apply_account_customizations).
+// ------------------------------------------------------------------- mods 2.0
+// CSS-first: regras visuais são CSS puro. Regras de texto compartilham UM único
+// MutationObserver (em vez de um observer + querySelectorAll por mod), tornando
+// o custo proporcional apenas ao que mudou no DOM e não ao tamanho da conversa.
+const MODS_TEXT_ENGINE_JS = `(function(){
+  if (window.__nexoraModsV2) return;
+  window.__nexoraModsV2 = true;
+  var rules = (window.__nexoraModsRules || []).map(function(r){
+    try { return new RegExp(r.src, r.flags || 'i'); } catch (e) { return null; }
+  }).filter(Boolean);
+  if (!rules.length) return;
+  function checkText(node) {
+    if (!node || node.nodeType !== 3) return;
+    var txt = (node.nodeValue || '').trim();
+    if (!txt || txt.length > 80) return;
+    var el = node.parentElement;
+    if (!el || el.hasAttribute('data-nexora-mod-hidden')) return;
+    for (var i = 0; i < rules.length; i++) {
+      if (rules[i].test(txt)) {
+        el.setAttribute('data-nexora-mod-hidden', '1');
+        el.style.setProperty('display', 'none', 'important');
+        return;
+      }
+    }
+  }
+  function walk(root) {
+    if (!root || root.nodeType !== 1) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var t;
+    while ((t = w.nextNode())) checkText(t);
+  }
+  function scan() { walk(document.body); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scan);
+  else scan();
+  new MutationObserver(function(list){
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (m.type === 'characterData') { checkText(m.target); continue; }
+      for (var j = 0; j < m.addedNodes.length; j++) {
+        var n = m.addedNodes[j];
+        if (n.nodeType === 1) walk(n);
+        else if (n.nodeType === 3) checkText(n);
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+})();`;
+
 const MODS = [
   {
     id: "priv-acesso",
     name: "Privacidade: ocultar 'online'",
     desc: "Esconde o status 'online' do contato no cabeçalho da conversa.",
-    type: "js",
-    js: `(function(){
-      const hide = () => document.querySelectorAll('span,div').forEach(el=>{
-        const t=(el.textContent||'').trim();
-        if(t==='online'||t==='Online') el.style.display='none';
-      });
-      hide(); new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});
-    })()`,
+    textRule: "^(online|online\\s+hoje)$",
   },
   {
     id: "priv-digitando",
     name: "Privacidade: ocultar 'digitando...'",
     desc: "Esconde o indicador de digitação do contato.",
-    type: "js",
-    js: `(function(){
-      const hide = () => document.querySelectorAll('span,div').forEach(el=>{
-        const t=(el.textContent||'').trim();
-        if(/digitando|escrevendo|typing|recording|gravando/i.test(t)) el.style.display='none';
-      });
-      hide(); new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});
-    })()`,
+    textRule: "(digitando|escrevendo|typing|recording|gravando)",
   },
   {
     id: "priv-leitura",
     name: "Privacidade: ocultar confirmações de leitura",
     desc: "Esconde os checks/confirmações de mensagem lida (apenas visual no Nexora).",
-    type: "css",
     css: `span[data-icon="msg-check"], div[data-icon="msg-check"], .x126k92a, .x1qjc9v5 { display:none !important; }`,
   },
   {
     id: "priv-visto",
     name: "Privacidade: ocultar 'visto por último'",
     desc: "Esconde a informação de 'visto por último' do perfil/contato.",
-    type: "js",
-    js: `(function(){
-      const hide = () => document.querySelectorAll('span,div').forEach(el=>{
-        const t=(el.textContent||'').trim();
-        if(/visto por últ|última vez|last seen|online hoje/i.test(t)) el.style.display='none';
-      });
-      hide(); new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});
-    })()`,
+    textRule: "(visto por últ|última vez|last seen|online hoje)",
   },
   {
     id: "visual-encaminhado",
     name: "Visual: ocultar selo 'encaminhado'",
     desc: "Esconde a marca 'Encaminhada' nas mensagens.",
-    type: "css",
     css: `span[data-icon="msg-forwarded"], div[data-icon="msg-forwarded"] { display:none !important; }`,
   },
   {
     id: "visual-foco",
     name: "Visual: modo foco na conversa",
     desc: "Escurece as barras laterais para focar na conversa aberta.",
-    type: "css",
     css: `.main, .two { opacity: 0.55 !important; } .main .focused, .two .focused, .main .focused *, .two .focused * { opacity: 1 !important; filter: none !important; }`,
   },
   {
-    id: "recovery-msg",
-    name: "Recuperação: mensagens apagadas",
-    desc: "Tenta restaurar mensagens apagadas pelo remetente (tipo WA WEB PLUS). Funciona se a mensagem ainda estiver no DOM/cache da página.",
-    type: "js",
-    js: `(function(){
-      const KEY = '__nexora_deleted_msgs__';
-      const store = JSON.parse(localStorage.getItem(KEY) || '{}');
-      const save = () => localStorage.setItem(KEY, JSON.stringify(store));
-      const seen = new Set(Object.keys(store));
-      const scan = () => document.querySelectorAll('div').forEach(el=>{
-        const t = (el.textContent||'').trim();
-        if(t && t.length>3 && t.length<200 && !seen.has(t)){
-          const id = el.id || el.getAttribute('data-id') || Math.random().toString(36).slice(2);
-          if(!seen.has(id)){
-            store[id] = { text: t, time: Date.now(), service: (location.hostname.includes('whatsapp')?'whatsapp':'telegram') };
-            seen.add(id);
-          }
-        }
-      });
-      scan();
-      new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
-      window.__nexoraDeletedMsgs = store;
-    })()`,
+    id: "visual-bolhas-suaves",
+    name: "Visual: bolhas mais arredondadas",
+    desc: "Arredonda as bolhas de mensagem sem mexer no layout.",
+    css: `.message-in, .message-out, .bubble { border-radius: 16px !important; }`,
+  },
+  {
+    id: "visual-compacto",
+    name: "Visual: mensagens mais compactas",
+    desc: "Reduz o espaçamento vertical entre mensagens para ver mais conversa.",
+    css: `.message-in, .message-out { margin-top: 2px !important; margin-bottom: 2px !important; }`,
+  },
+  {
+    id: "visual-largura-conversa",
+    name: "Visual: conversa mais larga",
+    desc: "Amplia a largura máxima do painel de mensagens em telas grandes.",
+    css: `[data-testid="conversation-panel-messages"] > div { max-width: 1100px !important; }`,
   },
 ];
 
@@ -475,6 +487,27 @@ const THEME_CSS = {
       }
     `,
   },
+  // Presets leves 6.2.0: poucas regras, sem imagens nem animações
+  aurora: {
+    app: `:root { --accent: #22c55e !important; --accent-text: #062e1d !important; --bg: #07130f !important; --surface: #0d221b !important; --surface-2: #143327 !important; --text: #e6fff3 !important; --muted: #86c9a9 !important; --border: #1f4d3a !important; --radius: 16px !important; color-scheme: dark !important; }`,
+    service: `[data-testid="cell-frame-header"], #side header, .tgmes_header, .tgmes_col_header { background: #0d221b !important; color: #e6fff3 !important; }
+      .message-out, .bubble.out { background: #143327 !important; color: #e6fff3 !important; }`,
+  },
+  oceano: {
+    app: `:root { --accent: #0ea5e9 !important; --accent-text: #ffffff !important; --bg: #eef7fc !important; --surface: #ffffff !important; --surface-2: #dff0fb !important; --text: #0c3b59 !important; --muted: #3d7ea6 !important; --border: #b6dbf2 !important; --radius: 14px !important; color-scheme: light !important; }`,
+    service: `[data-testid="cell-frame-header"], #side header, .tgmes_header, .tgmes_col_header { background: #0ea5e9 !important; color: #fff !important; }
+      .message-out, .bubble.out { background: #dff0fb !important; color: #0c3b59 !important; }`,
+  },
+  terminal: {
+    app: `:root { --accent: #33ff66 !important; --accent-text: #001a08 !important; --bg: #050806 !important; --surface: #0b120d !important; --surface-2: #121d15 !important; --text: #c9ffd6 !important; --muted: #5fa876 !important; --border: #23422d !important; --radius: 2px !important; color-scheme: dark !important; }`,
+    service: `[data-testid="cell-frame-header"], #side header, .tgmes_header, .tgmes_col_header { background: #0b120d !important; color: #33ff66 !important; }
+      .message-out, .bubble.out { background: #121d15 !important; color: #c9ffd6 !important; }`,
+  },
+  "nexora-neon": {
+    app: `:root { --accent: #a855f7 !important; --accent-text: #ffffff !important; --bg: #0a0714 !important; --surface: #140f24 !important; --surface-2: #1e1736 !important; --text: #f3ebff !important; --muted: #a58fd1 !important; --border: #3d2d63 !important; --radius: 14px !important; color-scheme: dark !important; }`,
+    service: `[data-testid="cell-frame-header"], #side header, .tgmes_header, .tgmes_col_header { background: #140f24 !important; color: #f3ebff !important; }
+      .message-out, .bubble.out { background: #2b1f4d !important; color: #f3ebff !important; }`,
+  },
 };
 
 // Variáveis CSS dos temas para aplicar diretamente no elemento raiz do app (efeito imediato).
@@ -519,6 +552,26 @@ const THEME_VARS = {
     "--surface-2": "#bbdefb", "--text": "#0d47a1", "--muted": "#1565c0", "--border": "#90caf9",
     "--radius": "10px", "color-scheme": "light",
   },
+  aurora: {
+    "--accent": "#22c55e", "--accent-text": "#062e1d", "--bg": "#07130f", "--surface": "#0d221b",
+    "--surface-2": "#143327", "--text": "#e6fff3", "--muted": "#86c9a9", "--border": "#1f4d3a",
+    "--radius": "16px", "color-scheme": "dark",
+  },
+  oceano: {
+    "--accent": "#0ea5e9", "--accent-text": "#ffffff", "--bg": "#eef7fc", "--surface": "#ffffff",
+    "--surface-2": "#dff0fb", "--text": "#0c3b59", "--muted": "#3d7ea6", "--border": "#b6dbf2",
+    "--radius": "14px", "color-scheme": "light",
+  },
+  terminal: {
+    "--accent": "#33ff66", "--accent-text": "#001a08", "--bg": "#050806", "--surface": "#0b120d",
+    "--surface-2": "#121d15", "--text": "#c9ffd6", "--muted": "#5fa876", "--border": "#23422d",
+    "--radius": "2px", "color-scheme": "dark",
+  },
+  "nexora-neon": {
+    "--accent": "#a855f7", "--accent-text": "#ffffff", "--bg": "#0a0714", "--surface": "#140f24",
+    "--surface-2": "#1e1736", "--text": "#f3ebff", "--muted": "#a58fd1", "--border": "#3d2d63",
+    "--radius": "14px", "color-scheme": "dark",
+  },
 };
 
 function getThemeCss(preset) {
@@ -527,16 +580,20 @@ function getThemeCss(preset) {
 }
 
 function buildModsAssets(activeIds, themePreset) {
-  const cssParts = [], jsParts = [];
-  // CSS do tema para os serviços (WhatsApp/Telegram)
+  const cssParts = [], textRules = [];
+  // CSS do tema para os serviços (WhatsApp/Telegram/Discord)
   const theme = getThemeCss(themePreset);
   if (theme.service) cssParts.push(`/* tema: ${presetName(themePreset)} */\n${theme.service}`);
   for (const m of MODS) {
     if (!activeIds.includes(m.id)) continue;
     if (m.css) cssParts.push(`/* mod: ${m.name} */\n${m.css}`);
-    if (m.js) jsParts.push(`/* mod: ${m.name} */\n${m.js}`);
+    if (m.textRule) textRules.push({ src: m.textRule, flags: "i" });
   }
-  return { css: cssParts.join("\n\n"), js: jsParts.join("\n\n") };
+  // Um único bloco JS para todas as regras de texto (um observer só)
+  const js = textRules.length
+    ? `/* mods: motor leve único */\nwindow.__nexoraModsRules = ${JSON.stringify(textRules)};\n${MODS_TEXT_ENGINE_JS}`
+    : "";
+  return { css: cssParts.join("\n\n"), js };
 }
 
 function presetName(id) {
@@ -549,6 +606,10 @@ function presetName(id) {
     amoled: "Amoled",
     "alto-contraste": "Alto Contraste",
     ragnarok: "Ragnarok Online",
+    aurora: "Aurora",
+    oceano: "Oceano",
+    terminal: "Terminal Retrô",
+    "nexora-neon": "Nexora Neon",
   };
   return names[id] || id;
 }
@@ -564,6 +625,7 @@ function stripAssetBlocks(text, keepTheme) {
   for (const m of MODS) {
     allMarks.push(`/* mod: ${m.name} */`);
   }
+  allMarks.push("/* mods: motor leve único */");
   if (!keepTheme) {
     for (const id of Object.keys(THEME_CSS)) {
       allMarks.push(`/* tema: ${presetName(id)} */`);
@@ -588,13 +650,20 @@ function stripAssetBlocks(text, keepTheme) {
 
 function askRestart() {
   return confirm(
-    "O tema será aplicado após o reinício do aplicativo.\n\n" +
+    "Os mods de texto serão aplicados após o reinício do aplicativo.\n\n" +
     "Reiniciar agora para aplicar imediatamente?"
   );
 }
 
-function applyMods(activeIds) {
-  const agora = askRestart();
+function showModsStatus(msg) {
+  const el = $("#mods-status");
+  if (!el) return;
+  el.hidden = false;
+  el.textContent = msg;
+  setTimeout(() => { el.hidden = true; }, 3000);
+}
+
+function applyMods(activeIds, opts = {}) {
   const s = state.settings || {};
   const curCss = s.global_css || "";
   const curJs = s.global_js || "";
@@ -610,18 +679,28 @@ function applyMods(activeIds) {
   const curAppCss = s.custom_css_app || "";
   const baseAppCss = stripAssetBlocks(curAppCss, false); // remove tema antigo do app também
   const nextAppCss = [baseAppCss, themeAppCss].filter(Boolean).join("\n\n");
-  const p = Promise.all([
-    setSetting("active_mods", JSON.stringify(activeIds)),
-    setSetting("global_css", nextCss),
-    setSetting("global_js", nextJs),
-    setSetting("custom_css_app", nextAppCss),
-  ]);
-  p.then(async () => {
+  // Apenas regras de texto (JS) exigem reinício; CSS aplica ao vivo sem recarregar.
+  const jsChanged = nextJs !== curJs;
+  const agora = !opts.silent && jsChanged && askRestart();
+  invoke("set_settings", {
+    values: {
+      active_mods: JSON.stringify(activeIds),
+      global_css: nextCss,
+      global_js: nextJs,
+      custom_css_app: nextAppCss,
+    },
+  }).then(async (ns) => {
+    state.settings = ns;
+    applyAppearance(ns);
+    try { await invoke("refresh_account_styles"); } catch (e) { console.warn("refresh_account_styles", e); }
     if (agora) {
       try { await invoke("restart_app"); } catch (e) { console.error("restart_app", e); }
     } else {
-      const el = $("#mods-status");
-      if (el) { el.hidden = false; el.textContent = "Tema e mods aplicados. Eles valem após reiniciar o aplicativo."; setTimeout(()=>{el.hidden=true;}, 2500); }
+      showModsStatus(
+        jsChanged && nextJs
+          ? "Tema e mods salvos. Reinicie para ativar os mods de texto (CSS já aplicado)."
+          : "Tema e mods CSS aplicados imediatamente."
+      );
     }
   }).catch((e) => {
     console.error("apply mods", e);
@@ -650,7 +729,7 @@ function renderMods() {
     const name = document.createElement("div"); name.className = "mod-name"; name.textContent = m.name;
     const desc = document.createElement("div"); desc.className = "mod-desc"; desc.textContent = m.desc;
     info.append(name, desc);
-    const chip = document.createElement("span"); chip.className = "mod-chip"; chip.textContent = m.type.toUpperCase();
+    const chip = document.createElement("span"); chip.className = "mod-chip"; chip.textContent = m.textRule ? "LEVE" : "CSS";
     item.append(cb, info, chip);
     list.append(item);
   }
@@ -980,7 +1059,23 @@ function renderAccountSettings() {
     serviceChip.className = "service-chip";
     serviceChip.style.background = svc.color;
     serviceChip.textContent = svc.name;
-    serviceRow.append(serviceChip);
+    const order = document.createElement("span");
+    order.className = "profile-order";
+    const idx = state.accounts.findIndex((a) => a.id === acc.id);
+    const up = document.createElement("button");
+    up.type = "button";
+    up.className = "btn profile-up";
+    up.textContent = "↑";
+    up.title = "Mover para cima (muda Ctrl+" + (idx + 1) + ")";
+    up.disabled = idx <= 0;
+    const down = document.createElement("button");
+    down.type = "button";
+    down.className = "btn profile-down";
+    down.textContent = "↓";
+    down.title = "Mover para baixo (muda Ctrl+" + (Math.min(9, idx + 2)) + ")";
+    down.disabled = idx >= state.accounts.length - 1;
+    order.append(up, down);
+    serviceRow.append(serviceChip, order);
 
     const nameLabel = document.createElement("label");
     nameLabel.className = "row";
@@ -1035,6 +1130,22 @@ function renderAccountSettings() {
     fields.append(serviceRow, nameLabel, colorLabel, actions);
     row.append(preview, fields);
     list.append(row);
+  }
+}
+
+// Reordena os perfis no backend; a sidebar e Ctrl+1..9 seguem a mesma ordem.
+async function moveAccount(id, dir) {
+  const ids = state.accounts.map((a) => a.id);
+  const i = ids.indexOf(id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  try {
+    state.accounts = await invoke("reorder_accounts", { ids });
+    renderAccounts();
+    renderAccountSettings();
+  } catch (err) {
+    setAvatarStatus("Erro ao reordenar contas: " + (err?.message || err), true);
   }
 }
 
@@ -1102,6 +1213,23 @@ function setUnread(total) {
 }
 
 // --------------------------------------------------------------- appearance
+const UI_FONTS = {
+  "": `"Segoe UI", system-ui, sans-serif`,
+  segoe: `"Segoe UI", system-ui, sans-serif`,
+  system: `system-ui, -apple-system, sans-serif`,
+  mono: `Consolas, "Cascadia Mono", monospace`,
+  serif: `Georgia, "Times New Roman", serif`,
+};
+
+function hexToRgba(hex, alpha) {
+  const h = String(hex || "").trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(h)) return `rgba(33,192,99,${alpha})`;
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
 function applyAppearance(s) {
   if (!s) return;
   const root = document.documentElement;
@@ -1109,20 +1237,25 @@ function applyAppearance(s) {
   root.dataset.compact = String(!!s.compact);
   const preset = s.theme_preset || "";
   root.dataset.themePreset = preset;
-  // Tema pré-definido: aplica variáveis CSS diretamente na raiz (efeito imediato no app).
-  if (preset) {
-    const vars = THEME_VARS[preset] || {};
-    Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
-    // desativa cor de destaque personalizada (o tema controla)
+  // Limpa variáveis de preset antes de reaplicar (trocar de preset não deixa resíduo)
+  ["--bg","--surface","--surface-2","--text","--muted","--border","--accent-text","--accent"].forEach(k=>root.style.removeProperty(k));
+  if (preset && THEME_VARS[preset]) {
+    Object.entries(THEME_VARS[preset]).forEach(([k, v]) => root.style.setProperty(k, v));
   } else {
-    // limpa variáveis de preset que possam ter ficado
-    ["--bg","--surface","--surface-2","--text","--muted","--border","--radius","--accent-text"].forEach(k=>root.style.removeProperty(k));
     root.style.setProperty("--accent", s.accent_color || "#21c063");
   }
+  // Sliders de personalidade 6.2.0: aplicam por cima do preset, sem assets extras.
+  const radius = Math.min(24, Math.max(0, Number(s.ui_radius ?? 10)));
+  const density = Math.min(14, Math.max(3, Number(s.ui_density ?? 8)));
+  // `important` garante que os sliders vençam variáveis `!important` de presets/ZIPs.
+  root.style.setProperty("--radius", `${radius}px`, "important");
+  root.style.setProperty("--pad", `${s.compact ? Math.max(3, density - 3) : density}px`, "important");
+  root.style.setProperty("--font", UI_FONTS[s.ui_font_preset] || UI_FONTS[""], "important");
+  const accent = root.style.getPropertyValue("--accent").trim() || s.accent_color || "#21c063";
+  const glow = (Math.min(100, Math.max(0, Number(s.ui_glow ?? 30))) / 100 * 0.35).toFixed(2);
+  root.style.setProperty("--accent-soft", hexToRgba(accent, glow), "important");
   root.style.setProperty("--font-size", (s.font_size || 9) * 1.45 + "px");
-  // A família da fonte é fixa; o tema ZIP controla o visual completo.
-  root.style.setProperty("--font", `"Segoe UI", system-ui, sans-serif`);
-  // CSS extra da nossa UI (ex-QSS), aplicado por último:
+  // CSS extra da nossa UI / tema ZIP, aplicado por último:
   document.getElementById("user-css").textContent = s.custom_css_app || "";
 }
 
@@ -1196,6 +1329,15 @@ async function syncSettingsForm() {
   const accent = s.accent_color || "#21c063";
   $("#set-accent").value = accent; $("#set-accent-hex").value = accent;
   set("#set-compact", s.compact);
+  text("#set-theme-preset", s.theme_preset || "");
+  text("#set-ui-font-preset", s.ui_font_preset || "");
+  set("#set-per-profile-tint", s.per_profile_tint !== false);
+  const radius = Math.min(24, Math.max(0, Number(s.ui_radius ?? 10)));
+  const density = Math.min(14, Math.max(3, Number(s.ui_density ?? 8)));
+  const glow = Math.min(100, Math.max(0, Number(s.ui_glow ?? 30)));
+  text("#set-ui-radius", radius); text("#val-ui-radius", `${radius}px`);
+  text("#set-ui-density", density); text("#val-ui-density", `${density}px`);
+  text("#set-ui-glow", glow); text("#val-ui-glow", `${glow}%`);
   renderMods();
   set("#set-sidebar-collapsed", s.sidebar_collapsed);
   applyCollapsed(!!s.sidebar_collapsed);
@@ -1423,6 +1565,11 @@ function wire() {
       const row = e.target.closest(".account-profile");
       if (!row) return;
       const id = row.dataset.id;
+      if (e.target.closest(".profile-up") || e.target.closest(".profile-down")) {
+        const dir = e.target.closest(".profile-up") ? -1 : 1;
+        await moveAccount(id, dir);
+        return;
+      }
       if (e.target.closest(".profile-upload")) {
         state.avatarAccountId = id;
         const input = $("#avatar-file");
@@ -1612,13 +1759,55 @@ function wire() {
   }, false);
 
   // personalização
-  const accent = (hex) => { setSetting("accent_color", hex); $("#set-accent").value = hex; $("#set-accent-hex").value = hex; };
+  const accent = async (hex) => {
+    $("#set-accent").value = hex; $("#set-accent-hex").value = hex;
+    if (state.settings && state.settings.theme_preset) {
+      // escolher uma cor manual desativa o preset, que controla --accent
+      state.settings = await invoke("set_settings", { values: { accent_color: hex, theme_preset: "" } });
+      const ps = $("#set-theme-preset"); if (ps) ps.value = "";
+      applyAppearance(state.settings);
+      applyMods(modsFromSettings(state.settings), { silent: true });
+    } else {
+      await setSetting("accent_color", hex);
+    }
+  };
   $("#set-accent").oninput = (e) => accent(e.target.value);
   $("#set-accent-hex").onchange = (e) => accent(e.target.value);
   $("#reset-accent").onclick = () => accent("#21c063");
   bindCheck("#set-compact", (v) => setSetting("compact", v));
   bindCheck("#set-sidebar-collapsed", (v) => { applyCollapsed(v); setSetting("sidebar_collapsed", v); invoke("set_sidebar_collapsed", { collapsed: v }).catch(()=>{}); });
   $("#set-font-size").onchange = (e) => setSetting("font_size", parseInt(e.target.value || "9", 10));
+
+  // personalidade leve (6.2.0): sliders + presets + tinta por perfil
+  const bindSlider = (sel, out, key, suffix) => {
+    const el = $(sel);
+    if (!el) return;
+    el.oninput = (e) => {
+      const v = parseInt(e.target.value, 10);
+      const o = $(out); if (o) o.textContent = `${v}${suffix}`;
+      setSetting(key, v);
+    };
+  };
+  bindSlider("#set-ui-radius", "#val-ui-radius", "ui_radius", "px");
+  bindSlider("#set-ui-density", "#val-ui-density", "ui_density", "px");
+  bindSlider("#set-ui-glow", "#val-ui-glow", "ui_glow", "%");
+  const fontPreset = $("#set-ui-font-preset");
+  if (fontPreset) fontPreset.onchange = (e) => setSetting("ui_font_preset", e.target.value);
+  bindCheck("#set-per-profile-tint", (v) => setSetting("per_profile_tint", v));
+  const presetSel = $("#set-theme-preset");
+  if (presetSel) {
+    presetSel.onchange = async (e) => {
+      try {
+        const preset = e.target.value;
+        state.settings = await invoke("set_setting", { key: "theme_preset", value: preset });
+        applyAppearance(state.settings);
+        applyMods(modsFromSettings(state.settings), { silent: true });
+        showModsStatus(
+          preset ? `Preset "${presetName(preset)}" aplicado ao app e aos serviços.` : "Preset removido; cor de destaque restaurada."
+        );
+      } catch (err) { console.error("theme_preset", err); }
+    };
+  }
 
   // ------- gerenciador de temas (ZIP) -------
   const themeStatus = $("#theme-status");
@@ -1636,6 +1825,7 @@ function wire() {
       await invoke("reload_all_accounts");
       state.settings = await invoke("get_settings");
       applyAppearance(state.settings);
+      syncSettingsForm();
       await applyCustomHtmlFromSettings();
       setThemeStatus("Tema aplicado: " + name);
       await listThemes();
@@ -1777,6 +1967,7 @@ function wire() {
         await invoke("reload_all_accounts");
         state.settings = await invoke("get_settings");
         applyAppearance(state.settings);
+        syncSettingsForm();
         await applyCustomHtmlFromSettings();
         setThemeStatus("Personalização limpa. Visual padrão restaurado.");
         await listThemes();
@@ -1793,6 +1984,7 @@ function wire() {
         await invoke("clear_custom_css");
         state.settings = await invoke("get_settings");
         applyAppearance(state.settings);
+        syncSettingsForm();
         await applyCustomHtmlFromSettings();
         setThemeStatus("Visual padrão restaurado.");
         await listThemes();

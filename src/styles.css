@@ -1,4 +1,4 @@
-/* Nexora 6.1.1 - UI "mais bonita" + customizável (Rust + Tauri 2). */
+/* Nexora 6.2.0 - UI "mais bonita" + customizável (Rust + Tauri 2). */
 :root {
   --accent: #21c063;
   --accent-text: #ffffff;
@@ -10,6 +10,7 @@
   --border: #d0d4d8;
   --radius: 10px;
   --pad: 8px;
+  --accent-soft: rgba(33, 192, 99, 0.10);
   --font: "Segoe UI", system-ui, sans-serif;
   --font-size: 13px;
   color-scheme: light;
@@ -73,7 +74,7 @@ body {
   background: transparent; color: var(--text); cursor: pointer; text-align: left;
 }
 .account:hover { background: var(--surface-2); }
-.account.active { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--accent); }
+.account.active { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--accent); box-shadow: 0 3px 12px var(--accent-soft); }
 .avatar {
   width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%;
   display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px;
@@ -196,6 +197,18 @@ body {
 .theme-item input[type="radio"] { flex: 0 0 auto; margin-top: 2px; }
 .settings-panel .note { margin-top: 6px; }
 .settings-panel textarea { width: 100%; min-height: 180px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; line-height: 1.45; }
+
+/* ---------------- personalidade leve (6.2.0) ---------------- */
+.personality-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.personality-grid .setting-item { display: flex; flex-direction: column; gap: 5px; }
+.personality-grid .setting-wide { grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; }
+.personality-grid .setting-label { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+.personality-grid output { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.personality-grid input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+.personality-grid select { width: 100%; }
+.profile-order { display: inline-flex; gap: 4px; margin-left: 4px; }
+.profile-order .btn { padding: 3px 9px; font-size: 13px; line-height: 1.2; }
+.profile-order .btn:disabled { opacity: .35; cursor: default; }
 
 /* ---------------- versão / atualizações ---------------- */
 .update-dot {

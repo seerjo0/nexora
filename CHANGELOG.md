@@ -6,6 +6,27 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+_(sem mudanças)_
+
+## [6.2.0] — 2026-12-22
+
+Notas de lançamento: [docs/releases/v6.2.0.md](docs/releases/v6.2.0.md).
+
+### Adicionado
+
+- **Personalidade leve** em **Configurações > Personalização**: presets de cores (Aurora, Oceano, Terminal Retrô, Nexora Neon e clássicos), sliders de arredondamento/espacamento/intensidade da cor, fonte da interface e tinta discreta por perfil — apenas variáveis CSS, aplicadas na hora, sem imagens, fontes baixadas ou dependências novas.
+- **Identidade por perfil**: a cor da conta tinta o cabeçalho do serviço (2 px) e é atualizada sem recarregar o webview; interruptor `per_profile_tint`.
+- **Ordem dos perfis** em **Configurações > Contas e perfis** (`↑`/`↓`), persistida via `reorder_accounts` e usada também por `Ctrl+1` … `Ctrl+9`.
+- **Mods 2.0**: CSS-first + um único `MutationObserver` compartilhado para regras de texto (em vez de um por mod), novos mods visuais e reaplicação de CSS ao vivo via `refresh_account_styles`.
+
+### Corrigido
+
+- **Guarda de foco dos atalhos globais**: trocado `get_webview_window("main")` por `get_window("main")`; o atalho continuava funcionando dentro da conversa mesmo depois de abrir webviews filhos.
+- **Cor de destaque sob preset**: escolher cor manual agora desativa o preset que sobrescrevia `--accent`.
+- **`clear_custom_css` e `apply_theme_zip`**: passaram a atualizar `AppState.settings`, emitir `settings-changed`, reaplicar estilos e limpar preset/mods para não competirem com temas ZIP.
+
+## [6.1.2] … [6.1.17] (lançamentos incrementais)
+
 ### Adicionado
 
 - **Recuperação de mensagens apagadas** (módulo novo): preserva cópias locais de mensagens de texto enquanto estão visíveis na página do serviço, detecta exclusões e permite restaurar/visualizar o conteúdo. Configurações em **Configurações > Recuperação**: ativar/desativar, captura de texto, anotação inline, retenção (dias) e limite de armazenamento (MB). Histórico com busca, exportação (JSON) e limpeza. Armazenado somente localmente, nunca enviado a servidores. Só texto nesta versão.

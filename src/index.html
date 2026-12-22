@@ -94,7 +94,7 @@
             <!-- Contas e perfis -->
             <section class="settings-panel" data-panel="contas">
               <h2>Contas e perfis</h2>
-              <p class="note">Personalize o nome, a cor e a foto de cada conta na barra lateral. Você pode enviar uma imagem do computador ou, nas contas de WhatsApp, importar a foto do próprio perfil conectado.</p>
+              <p class="note">Personalize o nome, a cor e a foto de cada conta na barra lateral, além da ordem (que também define os atalhos <code>Ctrl+1</code> a <code>Ctrl+9</code>). Você pode enviar uma imagem do computador ou importar a foto do próprio perfil conectado.</p>
               <div id="accounts-settings-list" class="accounts-settings"></div>
               <p class="note" id="avatar-status" hidden></p>
             </section>
@@ -154,6 +154,55 @@
                   <label class="row setting-item"><input type="checkbox" id="set-compact" /> Densidade compacta (menos espaçamento)</label>
                   <label class="row setting-item"><input type="checkbox" id="set-sidebar-collapsed" /> Barra lateral recolhida por padrão</label>
                 </div>
+              </fieldset>
+
+              <fieldset class="group">
+                <legend>Personalidade (leve, sem imagens)</legend>
+                <p class="note">Ajustes aplicados na hora, apenas com variáveis CSS — sem fontes baixadas, efeitos de vidro nem consumo extra de memória.</p>
+                <div class="personality-grid">
+                  <label class="setting-item">
+                    <span class="setting-label">Preset de cores</span>
+                    <select id="set-theme-preset">
+                      <option value="">Nenhum (usar cor de destaque)</option>
+                      <option value="aurora">Aurora</option>
+                      <option value="oceano">Oceano</option>
+                      <option value="terminal">Terminal Retrô</option>
+                      <option value="nexora-neon">Nexora Neon</option>
+                      <option value="zelda">The Legend of Zelda</option>
+                      <option value="cyberpunk">Cyberpunk 2077</option>
+                      <option value="princesas">Princesas</option>
+                      <option value="madeira">Amadeirado</option>
+                      <option value="dark">Dark</option>
+                      <option value="amoled">Amoled</option>
+                      <option value="alto-contraste">Alto Contraste</option>
+                      <option value="ragnarok">Ragnarok Online</option>
+                    </select>
+                  </label>
+                  <label class="setting-item">
+                    <span class="setting-label">Fonte da interface</span>
+                    <select id="set-ui-font-preset">
+                      <option value="">Segoe UI (padrão)</option>
+                      <option value="segoe">Segoe UI</option>
+                      <option value="system">Fonte do sistema</option>
+                      <option value="mono">Monoespaçada</option>
+                      <option value="serif">Serifada</option>
+                    </select>
+                  </label>
+                  <label class="setting-item">
+                    <span class="setting-label">Arredondamento <output id="val-ui-radius">10px</output></span>
+                    <input type="range" id="set-ui-radius" min="0" max="24" value="10" />
+                  </label>
+                  <label class="setting-item">
+                    <span class="setting-label">Espaçamento <output id="val-ui-density">8px</output></span>
+                    <input type="range" id="set-ui-density" min="3" max="14" value="8" />
+                  </label>
+                  <label class="setting-item">
+                    <span class="setting-label">Intensidade da cor <output id="val-ui-glow">30%</output></span>
+                    <input type="range" id="set-ui-glow" min="0" max="100" value="30" />
+                  </label>
+                  <label class="row setting-item setting-wide"><input type="checkbox" id="set-per-profile-tint" /> Tinta discreta por perfil (cor da conta no cabeçalho do serviço)</label>
+                </div>
+                <p class="note">Os presets também pintam discretamente o WhatsApp, o Telegram e o Discord com CSS puro. Para uma personalização mais profunda, instale um tema ZIP.</p>
               </fieldset>
 
               <fieldset class="group">

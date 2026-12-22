@@ -2,7 +2,9 @@
 
 Este manual explica como criar, empacotar e distribuir **temas ZIP** para o Nexora. Você pode usar esse guia para montar um repositório público de temas (ex.: `seu-usuario/nexora-temas`) e compartilhá-los com outros usuários.
 
-> **Compatibilidade:** exige Nexora **6.0.7+** (recomendado **6.1.13+**). O arquivo `app.html` está disponível desde a 6.0.7; a partir da 6.1.0 o HTML é gerenciado somente pelo tema importado, sem editor na interface. Suporte a **Discord** adicionado na **6.1.8+**.
+> **Compatibilidade:** exige Nexora **6.0.7+** (recomendado **6.2.0+**). O arquivo `app.html` está disponível desde a 6.0.7; a partir da 6.1.0 o HTML é gerenciado somente pelo tema importado, sem editor na interface. Suporte a **Discord** adicionado na **6.1.8+**.
+>
+> **Personalização leve (6.2.0+):** antes de criar um ZIP, saiba que **Configurações > Personalização** já oferece presets de cores (Aurora, Oceano, Terminal Retrô, Nexora Neon e os clássicos), sliders de arredondamento/espacamento/intensidade, escolha de fonte do sistema e tinta discreta por perfil — aplicados na hora, só com variáveis CSS. Aplicar um tema ZIP assume o controle do visual e limpa o preset e os mods ativos.
 
 ---
 
