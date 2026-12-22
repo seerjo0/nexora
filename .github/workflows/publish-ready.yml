@@ -1,0 +1,44 @@
+name: Publicar release pronta
+
+# O workflow Release cria o rascunho e anexa os assets. Quando todos os assets
+# (incluindo latest.json) já estão presentes, este job publica a release para
+# que o updater passe a enxergá-la e dispara os pacotes Linux.
+#
+# Usa o GITHUB_TOKEN do próprio Actions: não depende de PAT local.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  publish:
+    name: Publicar rascunho completo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Publicar release da versão atual se estiver completa
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          if ! gh release view "$TAG" --json isDraft,assets > release.json 2>/dev/null; then
+            echo "Sem release $TAG; nada a fazer."
+            exit 0
+          fi
+          IS_DRAFT=$(jq -r '.isDraft' release.json)
+          HAS_UPDATER=$(jq -r '.assets[].name' release.json | grep -Fx 'latest.json' || true)
+          if [ "$IS_DRAFT" != "true" ] || [ -z "$HAS_UPDATER" ]; then
+            echo "Release $TAG já publicada ou ainda sem assets completos."
+            exit 0
+          fi
+          gh release edit "$TAG" --draft=false
+          echo "Release $TAG publicada; disparando build Linux."
+          gh workflow run release-linux.yml -f tag="$TAG"
