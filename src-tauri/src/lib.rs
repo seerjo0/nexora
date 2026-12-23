@@ -4108,12 +4108,18 @@ const INSTAGRAM_AVATAR_CAPTURE_JS: &str = r#"
     send('');
     return;
   }
+  // Seletores para a foto do PRÓPRIO perfil do Instagram.
+  // Evita seletores genéricos ([class*="avatar"], cdninstagram, fbcdn) que,
+  // no Direct, capturam a foto de um contato em vez da do usuário logado.
+  // Prioridade: página de edição de perfil (/accounts/edit/), depois o header global.
   var groups = [
-    ['img[alt*="Foto de perfil de" i]', 'img[alt*="profile photo of" i]',
-     'a[href*="/accounts/edit/"] img', 'nav img[alt*="perfil" i]', 'nav img[alt*="profile" i]'],
-    ['img[alt*="foto de perfil" i]', 'img[alt*="profile photo" i]', 'img[alt*="avatar" i]',
-     '[data-testid="user-avatar"] img', '[class*="avatar" i] img'],
-    ['img[src*="cdninstagram.com"]', 'img[src*="fbcdn.net"]']
+    // Página de edição de perfil: foto do próprio perfil, claramente identificada.
+    ['img[alt*="Foto de perfil" i]', 'img[alt*="profile picture" i]',
+     'img[alt*="foto do perfil" i]', 'img[alt*="Foto de perfil de" i]',
+     'img[alt*="profile photo of" i]'],
+    // Header/global do Instagram: ícone circular do próprio perfil (não o dos contatos do Direct).
+    ['header img', 'nav img'],
+    ['main img', '[role="main"] img']
   ];
   function score(im) {
     var src = im.currentSrc || im.src || '';
@@ -4121,8 +4127,11 @@ const INSTAGRAM_AVATAR_CAPTURE_JS: &str = r#"
     var n = 0;
     if (/foto de perfil de|profile photo of/i.test(alt)) n += 4;
     if (/t51\.2885-19|t51\.2885-15|profile_pic/i.test(src)) n += 3;
-    if (/foto de perfil|profile photo/i.test(alt)) n += 2;
-    if (im.closest && im.closest('nav, header, [role="navigation"]')) n += 1;
+    if (/foto de perfil|profile photo|profile picture/i.test(alt)) n += 2;
+    // No Direct, fotos de contatos aparecem em artigo/section da conversa;
+    // a foto do próprio perfil está no header/nav global.
+    if (im.closest && im.closest('header, nav')) n += 3;
+    if (im.closest && im.closest('main, [role="main"], section, article')) n -= 2;
     return n;
   }
   for (var g = 0; g < groups.length; g++) {
@@ -5271,6 +5280,27 @@ fn capture_account_avatar(
             || current.contains("/checkpoint")
         {
             return Err("Conclua o login/verificação do Instagram antes de puxar a foto.".into());
+        }
+        // No Direct do Instagram a foto do próprio perfil não está visível (são mostradas
+        // apenas as fotos dos contatos da conversa). Navega para a página de edição de
+        // perfil, onde a foto do usuário logado está claramente identificada, e só então
+        // injeta o script de captura.
+        if current.contains("/direct/") {
+            let edit_url = "https://www.instagram.com/accounts/edit/";
+            let _ = win.eval(format!("window.location.href = {edit_url:?};"));
+            // Aguarda a navegação carregar (máximo ~5 s) antes de injetar o JS.
+            let mut waited = 0u32;
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                waited += 200;
+                let u = win.url().map(|u| u.to_string()).unwrap_or_default();
+                if u.contains("/accounts/edit/") {
+                    break;
+                }
+                if waited >= 5000 {
+                    return Err("O Instagram não carregou a página de edição de perfil a tempo. Tente novamente.".into());
+                }
+            }
         }
     }
     let js = match service {
