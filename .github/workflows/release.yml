@@ -16,6 +16,8 @@ jobs:
   release:
     name: Build and publish (Windows)
     runs-on: windows-latest
+    env:
+      HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERT_PFX != '' && secrets.WINDOWS_CERT_PASSWORD != '' }}
 
     steps:
       - name: Checkout
@@ -51,7 +53,7 @@ jobs:
         run: npm ci
 
       - name: Configure Authenticode signing (optional)
-        if: ${{ secrets.WINDOWS_CERT_PFX != '' && secrets.WINDOWS_CERT_PASSWORD != '' }}
+        if: env.HAS_WINDOWS_CERT == 'true'
         shell: pwsh
         run: |
           # tauri.windows.conf.json é mesclado no build do Windows: com isso o

@@ -313,10 +313,64 @@ $env:WINDOWS_CERT_PASSWORD | gh secret set WINDOWS_CERT_PASSWORD -R seerjo0/nexo
 > Certificado **EV** dá reputação imediata no SmartScreen; **OV** funciona também, mas a
 > reputação leva alguns downloads para se consolidar.
 
-Enquanto não houver certificado, cada release nova ainda pode ser sinalizada por usuários
-diferidos. Nesse caso, **envie o instalador oficial ao portal gratuito de envio de falsos
-positivos da Microsoft** (ver [FAQ.md](FAQ.md#por-que-o-windows-defender-acusou-trojanwin32bearfoosbml))
-para que a detecção seja suprimida globalmente naquele hash.
+### Assinatura via SignPath Foundation (gratuito para OSS)
+
+Se não houver certificado pago, o projeto pode usar **gratuitamente** um certificado da
+[SignPath Foundation](https://signpath.org/terms.html) via
+[SignPath.io](https://about.signpath.io/product/open-source), desde que aprovado (projeto OSS
+com licença OSI, mantido, já publicado, documentado, sem malware e com
+[Code signing policy](CODE_SIGNING.md) pública). O certificado é emitido em nome da
+SignPath Foundation e exige verificação de origem do binário e **aprovação manual de cada
+release** por um aprovador do projeto.
+
+1. Deixe `docs/CODE_SIGNING.md` e os links de **Code signing policy** no README e na página de
+   download publicados (já estão no repositório) e habilite **MFA** no GitHub e no SignPath.
+2. Inscreva o repositório em <https://signpath.org/apply> informando:
+   - repositório: `https://github.com/seerjo0/nexora`;
+   - licença: **GPL-3.0-or-later**;
+   - download/release: `https://github.com/seerjo0/Nexora/releases/latest`;
+   - política de assinatura: `https://github.com/seerjo0/Nexora/blob/main/docs/CODE_SIGNING.md`.
+   > [!NOTE]
+   > A avaliação da SignPath considera a origem do código. O README deixa explícito que o
+   > Nexora é um fork com **reescrita independente em Rust/Tauri**, sem reuso de código Python
+   > do upstream, o que facilita a análise de elegibilidade. A aprovação não é garantida.
+3. Após aprovação, no painel <https://app.signpath.io>:
+   - adicione o **Trusted build system `GitHub.com`** e vincule-o ao projeto;
+   - configure a **signing policy** com certificado da SignPath Foundation e **aprovação
+     manual**;
+   - crie a **artifact configuration** (ex.: `nexora-windows`) para assinar os 4 binários de
+     uma vez dentro de um ZIP:
+     ```xml
+     <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+       <zip-file>
+         <pe-file path="*.exe"><authenticode-sign/></pe-file>
+         <msi-file path="*.msi"><authenticode-sign/></msi-file>
+       </zip-file>
+     </artifact-configuration>
+     ```
+   - gere um **API token** de usuário com permissão de *submitter*.
+4. Configure no repositório:
+   ```powershell
+   "seu-token" | gh secret set SIGNPATH_API_TOKEN -R seerjo0/nexora
+   "org-id" | gh variable set SIGNPATH_ORGANIZATION_ID -R seerjo0/nexora
+   "nexora" | gh variable set SIGNPATH_PROJECT_SLUG -R seerjo0/nexora
+   "release-signing" | gh variable set SIGNPATH_SIGNING_POLICY_SLUG -R seerjo0/nexora
+   "nexora-windows" | gh variable set SIGNPATH_ARTIFACT_CONFIG_SLUG -R seerjo0/nexora
+   ```
+5. Para cada release publicada, aprove a solicitação no SignPath e execute o workflow manual
+   [`.github/workflows/sign-release.yml`](../.github/workflows/sign-release.yml) em
+   **Actions → Sign Windows release (SignPath) → Run workflow**, informando a tag (ex.: `v6.5.0`).
+   Ele baixa os assets, envia ao SignPath, verifica `signtool /pa`, reassina o `latest.json`
+   (minisign), recalcula `SHA256SUMS.txt` e substitui os assets da release.
+
+> [!IMPORTANT]
+> O [FAQ de desenvolvedores da Microsoft](https://learn.microsoft.com/en-us/defender-xdr/developer-faq)
+> esclarece que **não existe um programa de "lista de confiança" automática** para
+> desenvolvedores: a forma consistente de o Defender reconhecer um app é **assinar os binários
+> com um certificado de autoridade pública confiável**. Enviar cada instalador ao portal de
+> falso positivo (ver [FAQ.md](FAQ.md#por-que-o-windows-defender-acusou-trojanwin32bearfoosbml))
+> ajuda a remover a detecção daquele hash específico para todos os usuários, mas uma versão nova
+> (hash novo) precisa ser avaliada novamente até haver assinatura.
 
 ## Checklist rápido
 

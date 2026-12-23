@@ -164,9 +164,10 @@ mesma licença GPL-3.0.
 
 1. Abra a página de **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**.
 2. Baixe **`Nexora_6.1.1_x64-setup.exe`** (NSIS, instalação por usuário).
-3. Execute o instalador. Como o binário **não é assinado digitalmente**, o SmartScreen pode
-   exibir “O Windows protegeu o computador”. Clique em **Mais informações → Executar assim
-   mesmo**.
+3. Execute o instalador. Enquanto não houver certificado configurado, o binário **não é
+   assinado digitalmente** e o SmartScreen pode exibir “O Windows protegeu o computador”. Clique
+   em **Mais informações → Executar assim mesmo**. Veja a
+   **[Code signing policy](docs/CODE_SIGNING.md)** para assinatura, privacidade e verificação.
 4. Abra o Nexora pelo atalho do Menu Iniciar.
 
 Também são publicados instaladores **MSI** (`Nexora_6.1.1_x64_pt-BR.msi` e `en-US`) e uma
@@ -309,6 +310,7 @@ Instruções detalhadas, solução de erros de compilação e como regenerar o �
 | [FAQ](docs/FAQ.md) | Perguntas frequentes |
 | [Changelog](CHANGELOG.md) | Histórico de versões |
 | [Publicação de releases](docs/RELEASING.md) | Versionamento, tag, GitHub Actions e checklist |
+| [Code signing policy](docs/CODE_SIGNING.md) | Assinatura Authenticode, SignPath, privacidade e verificação |
 | [Temas](docs/TEMAS.md) | Manual de desenvolvimento de temas ZIP (app.css, services.css, services.js, app.html) |
 | [Backup](docs/BACKUP.md) | Exportar/importar configurações, fotos e temas (sem sessões) |
 | [Contribuição](CONTRIBUTING.md) | Como contribuir, padrões e testes |
