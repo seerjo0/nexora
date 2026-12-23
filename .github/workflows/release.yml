@@ -50,12 +50,33 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Configure Authenticode signing (optional)
+        if: ${{ secrets.WINDOWS_CERT_PFX != '' && secrets.WINDOWS_CERT_PASSWORD != '' }}
+        shell: pwsh
+        run: |
+          # tauri.windows.conf.json é mesclado no build do Windows: com isso o
+          # bundler assina o nexora.exe e os instaladores NSIS/MSI automaticamente.
+          $conf = @{
+            bundle = @{
+              windows = @{
+                signCommand = @{
+                  cmd  = "powershell.exe"
+                  args = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/sign-windows.ps1", "%1")
+                }
+              }
+            }
+          }
+          $conf | ConvertTo-Json -Depth 10 | Set-Content -Path "src-tauri/tauri.windows.conf.json" -Encoding utf8
+          Write-Host "Assinatura Authenticode habilitada para todos os binários Windows."
+
       - name: Build bundles and create draft release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Nexora ${{ github.ref_name }}"
@@ -68,10 +89,16 @@ jobs:
 
       - name: Build portable ZIP
         shell: pwsh
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
           $version = (Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).version
           New-Item -ItemType Directory -Force -Path "portable" | Out-Null
           Copy-Item "src-tauri/target/release/nexora.exe" "portable/nexora.exe" -Force
+          if ($env:WINDOWS_CERT_PFX -and $env:WINDOWS_CERT_PASSWORD) {
+            & ".\scripts\sign-windows.ps1" "portable/nexora.exe"
+          }
           Compress-Archive -Path "portable/nexora.exe" `
             -DestinationPath "Nexora_${version}_x64-portable.zip" -Force
           Write-Host "Portable: Nexora_${version}_x64-portable.zip"

@@ -58,6 +58,35 @@ confira o SHA-256.
 > chave minisign do projeto, verificada pelo app. O executável não tem certificado Authenticode
 > comercial pago, por isso o SmartScreen ainda pode avisar no primeiro download.
 
+## Por que o Windows Defender acusou `Trojan:Win32/Bearfoos.B!ml`?
+
+O sufixo **`!ml`** indica uma decisão do modelo de **machine learning** do Defender (não uma
+assinatura de malware conhecido). Apps **Tauri/Rust sem assinatura de código**, recém-compilados
+e com auto-updater, inicialização automática e atalhos se encaixam no padrão que esse modelo
+costuma marcar como suspeito — é um falso positivo conhecido upstream
+([tauri-apps/tauri#2486](https://github.com/tauri-apps/tauri/issues/2486)), não um comportamento
+do Instagram nem das contas conectadas.
+
+**Como conferir se o arquivo é o oficial:**
+
+1. Baixe o instalador/ZIP apenas da [página de Releases](https://github.com/seerjo0/nexora/releases/latest).
+2. Compare o SHA-256 com o `SHA256SUMS.txt` da mesma release:
+   ```powershell
+   Get-FileHash .\Nexora_<versão>_x64-setup.exe -Algorithm SHA256
+   ```
+3. Se o arquivo for o **updater OTA**, o `nexora.exe` instalado pode diferir do ZIP em 3 bytes
+   no marcador de tipo de bundle (`BUNDLE_TYPE_VAR_NSS` → `UNK`); isso é gravado pelo próprio
+   updater Tauri e é esperado.
+
+Se o Defender colocou o Nexora em quarentena, abra **Segurança do Windows → Proteção contra
+vírus e ameaças → Histórico de proteção → Restaurar** e, se desejar, adicione
+`C:\Users\<seu-usuário>\AppData\Local\Nexora` às exclusões. Para ajudar **todos os usuários**,
+envie o instalador oficial ao portal gratuito
+[Microsoft Defender File Submission](https://www.microsoft.com/en-us/wdsi/filesubmission),
+marcando como *false positive* e informando que é um aplicativo Tauri de código aberto.
+A longo prazo, a assinatura Authenticode elimina o problema na origem — veja
+[docs/RELEASING.md](RELEASING.md#assinatura-de-código-authenticode-recomendado).
+
 ## As notificações mostram o conteúdo das mensagens?
 
 Por padrão, sim: o título é o **nome da conta** e o corpo é `Contato: mensagem`. Em

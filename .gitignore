@@ -16,6 +16,7 @@ Nexora_*_x64-portable.zip
 .env
 .env.*
 *.pfx
+src-tauri/tauri.windows.conf.json
 
 # editors / OS
 .vscode/

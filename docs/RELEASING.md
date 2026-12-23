@@ -279,13 +279,44 @@ Para uma correção urgente:
 4. repita os passos 2–7;
 5. faça merge em `main` depois de publicado.
 
-## Assinatura de código (opcional)
+## Assinatura de código Authenticode (recomendado)
 
-O workflow publica binários **sem certificado Authenticode**, mas as **atualizações são
-assinadas** com minisign. Para eliminar o aviso do SmartScreen seria necessário um
-certificado de assinatura de código comercial: configure o certificado e adicione um passo de
-`signtool` antes do upload. Nunca armazene o `.pfx`/senha no repositório — use **Secrets** e
-restrinja o acesso.
+Sem certificado Authenticode, o binário Tauri sem assinatura e sem reputação pode ser
+classificado por engano pelo modelo de machine learning do Windows Defender como
+`Trojan:Win32/Bearfoos.B!ml` (falso positivo documentado em
+[tauri-apps/tauri#2486](https://github.com/tauri-apps/tauri/issues/2486)), além de disparar o
+SmartScreen. A assinatura de código é a única forma de resolver isso **para todos os
+usuários** de uma vez.
+
+O workflow já está preparado: basta adicionar dois secrets no repositório e a próxima tag sai
+assinada automaticamente — o `nexora.exe`, os instaladores NSIS/MSI e o ZIP portátil passam por
+`signtool.exe` (SHA-256 + timestamp) via [`scripts/sign-windows.ps1`](../scripts/sign-windows.ps1),
+configurado por `tauri.windows.conf.json` gerado no CI. Sem os secrets, o build continua igual
+ao atual, sem quebrar nada.
+
+```powershell
+# 1. Converta o .pfx (OV ou EV) para base64 e configure os secrets:
+$pfx = "C:\caminho\para\nexora-code-signing.pfx"
+$password = Read-Host "Senha do PFX" -AsSecureString
+$b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($pfx))
+# Faça `gh auth login` antes (com escopo de segredos)
+$env:WINDOWS_CERT_PASSWORD = [Net.NetworkCredential]::new("", $password).Password
+$b64 | gh secret set WINDOWS_CERT_PFX -R seerjo0/nexora
+$env:WINDOWS_CERT_PASSWORD | gh secret set WINDOWS_CERT_PASSWORD -R seerjo0/nexora
+
+# Opcional: servidor de timestamp do seu emissor (padrão: http://timestamp.digicert.com)
+"http://timestamp.sectigo.com" | gh secret set WINDOWS_TIMESTAMP_URL -R seerjo0/nexora
+```
+
+> [!CAUTION]
+> Nunca versione o `.pfx` nem a senha. Use **Secrets** do GitHub com acesso restrito.
+> Certificado **EV** dá reputação imediata no SmartScreen; **OV** funciona também, mas a
+> reputação leva alguns downloads para se consolidar.
+
+Enquanto não houver certificado, cada release nova ainda pode ser sinalizada por usuários
+diferidos. Nesse caso, **envie o instalador oficial ao portal gratuito de envio de falsos
+positivos da Microsoft** (ver [FAQ.md](FAQ.md#por-que-o-windows-defender-acusou-trojanwin32bearfoosbml))
+para que a detecção seja suprimida globalmente naquele hash.
 
 ## Checklist rápido
 
