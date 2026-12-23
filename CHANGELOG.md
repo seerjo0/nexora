@@ -8,6 +8,17 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
+## [6.5.1] — 2026-12-23
+
+Notas de lançamento: [docs/releases/v6.5.1.md](docs/releases/v6.5.1.md).
+
+### Corrigido
+
+- **Captura de foto do Instagram**: agora puxa a foto do **próprio perfil**, não a de um contato do Direct.
+  - No Instagram Direct, o app navega primeiro para `https://www.instagram.com/accounts/edit/` (onde a foto do usuário logado está claramente identificada) e só então injeta o script de captura.
+  - O script de captura foi reescrito: removeu seletores genéricos (`[class*="avatar"]`, `cdninstagram.com`, `fbcdn.net`) que no Direct correspondiam às fotos dos contatos da conversa. Agora prioriza o header/nav global do Instagram e penaliza imagens dentro da área da conversa (`main`, `section`, `article`).
+  - Continua valendo a regra de segurança: nenhum script/bridge permanente é injetado no Instagram; o código roda apenas sob demanda, depois do login, e é bloqueado em `/accounts/login`, `/accounts/onetap`, `challenge` e `checkpoint`. Sem API privada nem scraping.
+
 ## [6.5.0] — 2026-12-23
 
 Notas de lançamento: [docs/releases/v6.5.0.md](docs/releases/v6.5.0.md).
