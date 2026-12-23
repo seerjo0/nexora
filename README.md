@@ -97,8 +97,8 @@ mesma licença GPL-3.0.
 - Tema **claro, escuro ou automático** (segue o sistema), cor de destaque, família/tamanho
   de fonte e **densidade compacta**.
 - **Foto personalizada por conta**: envie uma imagem do computador (recorte quadrado
-  automático) ou, nas contas de WhatsApp, importe a **foto do perfil conectado**. Sem foto,
-  usa cor + iniciais.
+  automático) ou importe a **foto do perfil conectado** (WhatsApp, Telegram, Discord e
+  Instagram, sob demanda após o login). Sem foto, usa cor + iniciais.
 - CSS extra da interface (aplicado por último) e **CSS/JS customizado nos serviços**.
 
 ### Links e navegação
@@ -325,8 +325,8 @@ Instruções detalhadas, solução de erros de compilação e como regenerar o �
 - O app precisa estar aberto (inclusive na bandeja) para receber e notificar mensagens.
 - Limite de **16 contas** (somando todos os serviços).
 - O instalador **não é assinado**; o SmartScreen exibirá aviso até que haja assinatura de código.
-- A captura automática de foto está disponível apenas para WhatsApp e depende do layout
-  atual da página; no Telegram, envie uma imagem do computador.
+- A captura de foto do perfil (WhatsApp, Telegram, Discord e Instagram) depende do layout
+  atual de cada página web; se não encontrar a imagem, envie uma do computador.
 - O Telegram Web pode exigir login/verificação adicional e depende de disponibilidade do
   serviço na sua região/rede.
 - O Nexora não importa automaticamente os dados do WappHub 4.x.

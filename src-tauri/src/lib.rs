@@ -163,12 +163,12 @@ impl Service {
         }
     }
 
-    /// Foto do próprio perfil capturada do DOM. WhatsApp, Telegram e Discord
-    /// têm shims dedicados; Instagram usa apenas a webview oficial (sem shims).
+    /// Foto do próprio perfil capturada do DOM sob demanda (após o login), sem
+    /// bridge permanente injetado na página.
     pub fn supports_avatar_capture(self) -> bool {
         matches!(
             self,
-            Service::Whatsapp | Service::Telegram | Service::Discord
+            Service::Whatsapp | Service::Telegram | Service::Discord | Service::Instagram
         )
     }
 
@@ -1723,6 +1723,11 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
         }
         // foto de perfil capturada da página do Discord (canvas → data URL)
         if let Some(data) = decode_marked(&title, DISCORD_AVATAR_MARK) {
+            handle_captured_avatar(&app_title, &id_title, &data, service);
+            return;
+        }
+        // foto de perfil capturada da página do Instagram (canvas → data URL)
+        if let Some(data) = decode_marked(&title, INSTAGRAM_AVATAR_MARK) {
             handle_captured_avatar(&app_title, &id_title, &data, service);
             return;
         }
@@ -4003,6 +4008,154 @@ const DISCORD_AVATAR_CAPTURE_JS: &str = r#"
 })();
 "#;
 
+/// Captura sob demanda a foto do próprio perfil no Instagram Direct.
+/// Só é avaliado quando o usuário clica em "Usar foto do Instagram" e a webview
+/// já está em uma página autenticada do Instagram — nunca na tela de login/2FA.
+/// O resultado volta como data URL pelo canal de título (marcador `IG`), igual
+/// ao padrão do Discord/WhatsApp/Telegram, sem API privada nem scraping.
+const INSTAGRAM_AVATAR_CAPTURE_JS: &str = r#"
+(function () {
+  var MARK = '\u2063IG\u2063';
+  function b64(str) {
+    try {
+      var bytes = new TextEncoder().encode(str);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    } catch (e) { return ''; }
+  }
+  function send(data) {
+    try {
+      var payload = MARK + b64(data || '');
+      var prev = document.title;
+      document.title = payload;
+      setTimeout(function () {
+        try { if (document.title === payload) document.title = prev; } catch (e) {}
+      }, 300);
+    } catch (e) {}
+  }
+  function toDataUrl(img) {
+    try {
+      var w = img.naturalWidth || img.width || 0;
+      var h = img.naturalHeight || img.height || 0;
+      if (!w || !h) return '';
+      var s = Math.min(w, h);
+      var sizes = [128, 112, 96, 80];
+      var quals = [0.8, 0.66, 0.52, 0.4];
+      var last = '';
+      var c = document.createElement('canvas');
+      var ctx = c.getContext('2d');
+      for (var si = 0; si < sizes.length; si++) {
+        var size = sizes[si];
+        c.width = size; c.height = size;
+        try {
+          ctx.clearRect(0, 0, size, size);
+          ctx.drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+        } catch (e) { return ''; }
+        for (var qi = 0; qi < quals.length; qi++) {
+          var d = '';
+          try { d = c.toDataURL('image/webp', quals[qi]); } catch (e) {}
+          if (!d || d.indexOf('data:image/webp') !== 0) {
+            try { d = c.toDataURL('image/jpeg', quals[qi]); } catch (e) { d = ''; }
+          }
+          if (!d) return '';
+          last = d;
+          if (d.length <= 2900) return d;
+        }
+      }
+      return last.length <= 2900 ? last : '';
+    } catch (e) { return ''; }
+  }
+  function viaBlob(src, done) {
+    try {
+      fetch(src, { credentials: 'include', cache: 'force-cache' })
+        .then(function (r) { return r.blob(); })
+        .then(function (blob) {
+          var u = URL.createObjectURL(blob);
+          var im = new Image();
+          im.onload = function () { var d = toDataUrl(im); URL.revokeObjectURL(u); done(d); };
+          im.onerror = function () { URL.revokeObjectURL(u); done(''); };
+          im.src = u;
+        })
+        .catch(function () { done(''); });
+    } catch (e) { done(''); }
+  }
+  function viaCors(src, done) {
+    try {
+      var im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = function () { done(toDataUrl(im)); };
+      im.onerror = function () { done(''); };
+      im.src = src;
+    } catch (e) { done(''); }
+  }
+  function attempt(list, i) {
+    if (i >= list.length) { send(''); return; }
+    var im = list[i];
+    var src = im.currentSrc || im.src || '';
+    var direct = toDataUrl(im);
+    if (direct) { send(direct); return; }
+    viaCors(src, function (d) {
+      if (d) { send(d); return; }
+      viaBlob(src, function (d2) {
+        if (d2) send(d2); else attempt(list, i + 1);
+      });
+    });
+  }
+  // Nunca roda em login, 2FA, onetap, challenge ou checkpoint.
+  if (!/^https:\/\/(www\.)?instagram\.com\//.test(location.href) ||
+      /\/accounts\/(login|onetap)|checkpoint|challenge/.test(location.pathname)) {
+    send('');
+    return;
+  }
+  var groups = [
+    ['img[alt*="Foto de perfil de" i]', 'img[alt*="profile photo of" i]',
+     'a[href*="/accounts/edit/"] img', 'nav img[alt*="perfil" i]', 'nav img[alt*="profile" i]'],
+    ['img[alt*="foto de perfil" i]', 'img[alt*="profile photo" i]', 'img[alt*="avatar" i]',
+     '[data-testid="user-avatar"] img', '[class*="avatar" i] img'],
+    ['img[src*="cdninstagram.com"]', 'img[src*="fbcdn.net"]']
+  ];
+  function score(im) {
+    var src = im.currentSrc || im.src || '';
+    var alt = im.alt || '';
+    var n = 0;
+    if (/foto de perfil de|profile photo of/i.test(alt)) n += 4;
+    if (/t51\.2885-19|t51\.2885-15|profile_pic/i.test(src)) n += 3;
+    if (/foto de perfil|profile photo/i.test(alt)) n += 2;
+    if (im.closest && im.closest('nav, header, [role="navigation"]')) n += 1;
+    return n;
+  }
+  for (var g = 0; g < groups.length; g++) {
+    var list = [];
+    for (var k = 0; k < groups[g].length; k++) {
+      try {
+        document.querySelectorAll(groups[g][k]).forEach(function (im) {
+          if (list.indexOf(im) < 0) list.push(im);
+        });
+      } catch (e) {}
+    }
+    list = list.filter(function (im) {
+      var src = im.currentSrc || im.src || '';
+      var w = im.naturalWidth || im.width || 0;
+      var h = im.naturalHeight || im.height || 0;
+      return (w >= 24 && h >= 24) &&
+        /instagram\.com|cdninstagram\.com|fbcdn\.net/.test(src);
+    });
+    list.sort(function (a, b) {
+      var d = score(b) - score(a);
+      if (d) return d;
+      return ((b.naturalWidth || 0) * (b.naturalHeight || 0)) -
+             ((a.naturalWidth || 0) * (a.naturalHeight || 0));
+    });
+    if (list.length) {
+      attempt(list, 0);
+      return;
+    }
+  }
+  send('');
+})();
+"#;
+
 // Shim que força o User-Agent a ser interpretado como Chrome no Linux, para que
 // serviços web (ex.: WhatsApp Web) exibam a opção "Continuar conectado / Manter sessão".
 // O WebKitGTK padrão expõe um UA que o WhatsApp não reconhece como navegador capaz
@@ -4171,6 +4324,8 @@ const RECOVERY_MARK: &str = "\u{2063}WR\u{2063}";
 const DISCORD_NOTIFY_MARK: &str = "\u{2063}DI\u{2063}";
 /// Canal da foto de perfil capturada da página do Discord.
 const DISCORD_AVATAR_MARK: &str = "\u{2063}DC\u{2063}";
+/// Canal da foto de perfil capturada da página do Instagram.
+const INSTAGRAM_AVATAR_MARK: &str = "\u{2063}IG\u{2063}";
 
 fn decode_marked(title: &str, mark: &str) -> Option<String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -5066,9 +5221,9 @@ fn set_account_avatar(
 }
 
 /// Lê a foto do próprio perfil na página do serviço da conta. O resultado chega de forma
-/// assíncrona pelo título da página (shim JS `WA_AVATAR_CAPTURE_JS`, `TG_AVATAR_CAPTURE_JS`
-/// ou `DISCORD_AVATAR_CAPTURE_JS`) e é persistido em `Account.avatar`; a UI é avisada por
-/// `accounts-changed`/`avatar-updated`.
+/// assíncrona pelo título da página (shim JS `WA_AVATAR_CAPTURE_JS`, `TG_AVATAR_CAPTURE_JS`,
+/// `DISCORD_AVATAR_CAPTURE_JS` ou `INSTAGRAM_AVATAR_CAPTURE_JS`) e é persistido em
+/// `Account.avatar`; a UI é avisada por `accounts-changed`/`avatar-updated`.
 #[tauri::command]
 fn capture_account_avatar(
     app: AppHandle,
@@ -5097,11 +5252,32 @@ fn capture_account_avatar(
                 service.display_name()
             )
         })?;
+    if service == Service::Instagram {
+        // Nenhum script na página de login/2FA/onetap/challenge/checkpoint:
+        // a captura do Instagram só roda sob demanda em página autenticada.
+        let current = win
+            .url()
+            .map(|u| u.to_string())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if !current.starts_with("https://www.instagram.com/")
+            && !current.starts_with("https://instagram.com/")
+        {
+            return Err("Abra o Instagram e entre na sua conta antes de puxar a foto.".into());
+        }
+        if current.contains("/accounts/login")
+            || current.contains("/accounts/onetap")
+            || current.contains("/challenge")
+            || current.contains("/checkpoint")
+        {
+            return Err("Conclua o login/verificação do Instagram antes de puxar a foto.".into());
+        }
+    }
     let js = match service {
         Service::Telegram => TG_AVATAR_CAPTURE_JS,
         Service::Whatsapp => WA_AVATAR_CAPTURE_JS,
         Service::Discord => DISCORD_AVATAR_CAPTURE_JS,
-        Service::Instagram => "",
+        Service::Instagram => INSTAGRAM_AVATAR_CAPTURE_JS,
     };
     win.eval(js)
         .map_err(|e| format!("Não foi possível ler a página: {e}"))?;

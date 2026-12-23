@@ -8,6 +8,19 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
+## [6.5.0] — 2026-12-23
+
+Notas de lançamento: [docs/releases/v6.5.0.md](docs/releases/v6.5.0.md).
+
+### Adicionado
+
+- **「Usar foto do Instagram」** em **Contas e perfis**: captura sob demanda a foto do próprio
+  perfil exibida no Direct, persistindo-a como avatar da conta (mesmo padrão de
+  WhatsApp/Telegram/Discord).
+- O script de captura só é avaliado após o login, nunca em `/accounts/login`,
+  `/accounts/onetap`, `challenge` ou `checkpoint`; nenhum bridge permanente, API privada ou
+  scraping. Se não encontrar a imagem, o app avisa e permite enviar uma do computador.
+
 ## [6.4.0] — 2026-12-23
 
 Notas de lançamento: [docs/releases/v6.4.0.md](docs/releases/v6.4.0.md). Manual e checklist:

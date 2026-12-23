@@ -24,10 +24,15 @@ isolada por conta.
 - **Navegação interna liberada**: login, 2FA, `/accounts/onetap`, `challenge` e `checkpoint`
   permanecem dentro do webview (inclusive se abrirem em popup interno).
 - **Links externos**: abrem no navegador padrão do sistema.
-- **Webview oficial, sem bridge**: nenhum script/shim do Nexora é injetado nas páginas do
-  Instagram (inclusive login). Não há API privada nem scraping. Por isso o Instagram **não**
-  possui captura automática de avatar nem recuperação de mensagens apagadas (esta é exclusiva
-  do WhatsApp).
+- **Webview oficial, sem bridge**: nenhum script/shim permanente do Nexora é injetado nas
+  páginas do Instagram (inclusive login). Não há API privada nem scraping.
+- **Foto do perfil (a partir da 6.5.0)**: em **Contas e perfis**, o botão
+  **「Usar foto do Instagram」** lê a imagem do próprio perfil já exibida no Direct e a salva
+  como avatar da conta (mesmo mecanismo do WhatsApp/Telegram/Discord). O script roda **só sob
+  demanda**, depois do login, nunca em `/accounts/login`, `/accounts/onetap`, `challenge` ou
+  `checkpoint`; se o Direct não estiver carregado, o app avisa e você pode enviar uma imagem
+  do computador.
+- **Sem recuperação de mensagens apagadas**: esta função é exclusiva do WhatsApp.
 
 ## Checklist de teste manual
 
@@ -41,3 +46,6 @@ isolada por conta.
    navegador padrão, não dentro do Nexora.
 5. **Isolamento**: confirme que as sessões de WhatsApp, Telegram, Discord e Instagram são
    independentes (sair de uma não afeta as outras).
+6. **Foto do perfil**: com o Direct aberto, vá em **Contas e perfis** e clique em
+   **「Usar foto do Instagram」**; a foto do seu perfil deve aparecer na lateral e na lista de
+   contas. Também é possível enviar uma imagem do computador via **「Enviar imagem…」**.

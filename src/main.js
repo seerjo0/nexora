@@ -1,4 +1,4 @@
-// Nexora 6.4.0 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.5.0 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -1103,13 +1103,11 @@ function renderAccountSettings() {
     upload.className = "btn profile-upload";
     upload.textContent = "Enviar imagem…";
     actions.append(upload);
-    if (acc.service === "whatsapp" || acc.service === "telegram" || acc.service === "discord") {
+    if (acc.service === "whatsapp" || acc.service === "telegram" || acc.service === "discord" || acc.service === "instagram") {
       const cap = document.createElement("button");
       cap.type = "button";
       cap.className = "btn profile-avatar";
-      if (acc.service === "whatsapp") cap.textContent = "Usar foto do WhatsApp";
-      else if (acc.service === "telegram") cap.textContent = "Usar foto do Telegram";
-      else cap.textContent = "Usar foto do Discord";
+      cap.textContent = "Usar foto do " + serviceOf(acc).name;
       actions.append(cap);
     }
     if (acc.avatar) {
