@@ -29,19 +29,20 @@
 
 ### All your conversations. One place.
 
-**Hub multichat nativo para Windows e Linux.** Reúna contas de **WhatsApp Web** e **Telegram Web**
-na mesma janela. Cada conta roda em um perfil isolado — WebView2 no Windows, WebKitGTK no
-Linux — com cookies, sessão, cache e armazenamento separados, além de barra lateral
-colapsável, notificações nativas, bandeja do sistema, links inteligentes e personalização
-visual.
+**Hub multichat nativo para Windows e Linux.** Reúna contas de **WhatsApp Web**, **Telegram Web**,
+**Discord** e **Instagram Direct** na mesma janela. Cada conta roda em um perfil isolado —
+WebView2 no Windows, WebKitGTK no Linux — com cookies, sessão, cache e armazenamento
+separados, além de barra lateral colapsável, notificações nativas, bandeja do sistema,
+links inteligentes e personalização visual.
 
 Reescrito em **Rust + Tauri 2** (a versão anterior era Python + PyQt6 + QtWebEngine).
 
 > [!IMPORTANT]
 > **Fork não oficial do [ZapZap](https://github.com/rafatosta/zapzap)** — projeto original de
 > [Rafael Tosta](https://github.com/rafatosta), licenciado sob **GPL-3.0**.
-> O Nexora não é afiliado, endossado ou mantido pelo ZapZap, pela Meta, pelo WhatsApp ou pelo
-> Telegram. “WhatsApp”, “Meta” e “Telegram” são marcas de seus respectivos donos.
+> O Nexora não é afiliado, endossado ou mantido pelo ZapZap, pela Meta, pelo WhatsApp, pelo
+> Telegram, pelo Discord ou pelo Instagram. “WhatsApp”, “Meta”, “Telegram”, “Discord” e
+> “Instagram” são marcas de seus respectivos donos.
 
 > [!NOTE]
 > O Nexora exibe as versões web dos serviços dentro do WebView2 (Windows) ou do WebKitGTK
@@ -63,7 +64,7 @@ deu o próximo passo: **um único app para mais de um mensageiro**.
 |---|---|---|
 | Linguagem / UI | Python + PyQt6 + QtWebEngine | **Rust + Tauri 2 + WebView2/WebKitGTK** |
 | Plataforma-alvo | Linux-first | **Windows 10/11 x64 e Linux x86_64** |
-| Serviços | WhatsApp | **WhatsApp + Telegram** |
+| Serviços | WhatsApp | **WhatsApp + Telegram + Discord + Instagram** |
 | Contas | Multi-conta | **Até 16 contas na mesma janela**, isolamento por perfil |
 | Notificações | Qt | **Nativas** (AUMID no Windows; zbus no Linux), título = nome da conta |
 | Bandeja | Qt | **Bandeja nativa** com contador, menu e fechar-para-bandeja |
@@ -78,7 +79,8 @@ mesma licença GPL-3.0.
 ## Recursos
 
 ### Vários serviços, uma janela
-- **WhatsApp Web e Telegram Web** lado a lado, com seletor de serviço ao criar a conta.
+- **WhatsApp Web, Telegram Web, Discord e Instagram Direct** lado a lado, com seletor de
+  serviço ao criar a conta.
 - **Até 16 contas** simultâneas, **na mesma janela** do Nexora.
 - **Isolamento real por conta**: cada conta usa um `data_directory` + `profile_identifier`
   exclusivos do webview (WebView2 no Windows, WebKitGTK no Linux), com cookies, IndexedDB,
@@ -91,7 +93,7 @@ mesma licença GPL-3.0.
 
 ### Interface
 - Barra lateral **colapsável** (56 px) com `Ctrl+B`; o webview ocupa o espaço liberado.
-- **Indicador de serviço** (WhatsApp/Telegram) na lista de contas e em Contas e perfis.
+- **Indicador de serviço** (WhatsApp/Telegram/Discord/Instagram) na lista de contas e em Contas e perfis.
 - Tema **claro, escuro ou automático** (segue o sistema), cor de destaque, família/tamanho
   de fonte e **densidade compacta**.
 - **Foto personalizada por conta**: envie uma imagem do computador (recorte quadrado

@@ -8,6 +8,32 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
+## [6.4.0] — 2026-12-23
+
+Notas de lançamento: [docs/releases/v6.4.0.md](docs/releases/v6.4.0.md). Manual e checklist:
+[docs/INSTAGRAM.md](docs/INSTAGRAM.md).
+
+### Adicionado
+
+- **Instagram Direct como novo serviço**: mesma arquitetura de webview com sessão persistente
+  isolada por conta, iniciando em `https://www.instagram.com/direct/inbox/`. Ícone/cor
+  (`#E1306C`) na lista de serviços e no seletor de nova conta.
+- **Perfil exclusivo do Instagram** (`data_directory` + `profile_identifier` próprios), com
+  User-Agent desktop fixo e estável aplicado nativamente no WebView2, sem rotação de UA nem
+  limpeza de cookies de dispositivo.
+- **Navegação interna liberada** (`login`, `2FA`, `/accounts/onetap`, `challenge`,
+  `checkpoint`); links externos abrem no navegador padrão. Nenhum bridge/script injetado nas
+  páginas do Instagram, sem API privada nem scraping.
+
+### Corrigido
+
+- **Recuperação de mensagens apagadas (WhatsApp)**: o painel da mensagem recuperada agora é
+  renderizado no balão ao receber a resposta (antes ficava travado em「Buscando…」), e o
+  botão alterna corretamente entre「Recuperar mensagem」e「Ocultar mensagem」.
+- O lookup aceita uma captura com ID/chave exata mesmo que ainda esteja como `archived`,
+  sem fallback por conversa — nunca devolve o texto de outra mensagem.
+- A setinha de recuperação não aparece mais na lista de conversas, apenas na conversa aberta.
+
 ## [6.3.4] — 2026-12-22
 
 Notas de lançamento: [docs/releases/v6.3.4.md](docs/releases/v6.3.4.md).
@@ -18,6 +44,7 @@ Notas de lançamento: [docs/releases/v6.3.4.md](docs/releases/v6.3.4.md).
 - **Texto correto ao recuperar**: o clique envia o `originalMessageId` (ID real do WhatsApp) e o backend busca primeiro por ele, evitando devolver "tail-in" ou outra mensagem antiga da conversa.
 - **"Ocultar mensagem" funciona**: o painel é buscado no balão da mensagem, alternando corretamente entre "Recuperar mensagem" e "Ocultar mensagem".
 
+## [6.3.3] — 2026-12-22
 
 Notas de lançamento: [docs/releases/v6.3.3.md](docs/releases/v6.3.3.md).
 

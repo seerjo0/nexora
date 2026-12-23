@@ -2,7 +2,7 @@
 
 Módulo do Nexora **exclusivo para WhatsApp Web** que preserva mensagens de texto
 enquanto estão visíveis na conversa e permite consultar o conteúdo depois que a
-mensagem é apagada. Discord e Telegram não possuem recuperação.
+mensagem é apagada. Discord, Telegram e Instagram não possuem recuperação.
 
 ## Como ver uma mensagem recuperada
 

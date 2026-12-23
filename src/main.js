@@ -1,4 +1,4 @@
-// Nexora 6.2.0 - frontend do shell (Rust + Tauri 2).
+// Nexora 6.4.0 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
@@ -10,6 +10,7 @@ const SERVICES = {
   whatsapp: { name: "WhatsApp", short: "WA", color: "#21c063" },
   telegram: { name: "Telegram", short: "TG", color: "#229ED9" },
   discord: { name: "Discord", short: "DC", color: "#5865F2" },
+  instagram: { name: "Instagram", short: "IG", color: "#E1306C" },
 };
 const serviceOf = (acc) => SERVICES[acc && acc.service] || SERVICES.whatsapp;
 
@@ -1510,7 +1511,9 @@ function wire() {
             ? "#229ED9"
             : serviceSelect.value === "discord"
               ? "#5865F2"
-              : "#21c063";
+              : serviceSelect.value === "instagram"
+                ? "#E1306C"
+                : "#21c063";
       }
     };
   }

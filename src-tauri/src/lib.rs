@@ -67,6 +67,11 @@ pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const WHATSAPP_URL: &str = "https://web.whatsapp.com/";
 pub const TELEGRAM_URL: &str = "https://web.telegram.org/a/";
 pub const DISCORD_URL: &str = "https://discord.com/channels/@me";
+pub const INSTAGRAM_URL: &str = "https://www.instagram.com/direct/inbox/";
+/// User-Agent desktop fixo e estável entre aberturas para o Instagram.
+/// Aplicado nativamente no WebView2 (sem script injetado) para não disparar
+/// challenge/checkpoint por "dispositivo novo".
+pub const INSTAGRAM_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 pub const MAX_ACCOUNTS: usize = 16;
 
 pub const ACCOUNT_COLORS: [&str; 16] = [
@@ -85,6 +90,7 @@ pub enum Service {
     Whatsapp,
     Telegram,
     Discord,
+    Instagram,
 }
 
 impl Default for Service {
@@ -94,13 +100,19 @@ impl Default for Service {
 }
 
 impl Service {
-    pub const ALL: [Service; 3] = [Service::Whatsapp, Service::Telegram, Service::Discord];
+    pub const ALL: [Service; 4] = [
+        Service::Whatsapp,
+        Service::Telegram,
+        Service::Discord,
+        Service::Instagram,
+    ];
 
     pub fn id(self) -> &'static str {
         match self {
             Service::Whatsapp => "whatsapp",
             Service::Telegram => "telegram",
             Service::Discord => "discord",
+            Service::Instagram => "instagram",
         }
     }
 
@@ -109,6 +121,7 @@ impl Service {
             Service::Whatsapp => "WhatsApp",
             Service::Telegram => "Telegram",
             Service::Discord => "Discord",
+            Service::Instagram => "Instagram",
         }
     }
 
@@ -117,6 +130,7 @@ impl Service {
             "whatsapp" | "wa" => Some(Service::Whatsapp),
             "telegram" | "tg" => Some(Service::Telegram),
             "discord" | "dc" => Some(Service::Discord),
+            "instagram" | "ig" => Some(Service::Instagram),
             _ => None,
         }
     }
@@ -126,15 +140,17 @@ impl Service {
             Service::Whatsapp => WHATSAPP_URL,
             Service::Telegram => TELEGRAM_URL,
             Service::Discord => DISCORD_URL,
+            Service::Instagram => INSTAGRAM_URL,
         }
     }
 
-    /// Prefixo dos labels dos webviews filhos (`wa-<id>` / `tg-<id>` / `dc-<id>`).
+    /// Prefixo dos labels dos webviews filhos (`wa-<id>` / `tg-<id>` / `dc-<id>` / `ig-<id>`).
     pub fn window_prefix(self) -> &'static str {
         match self {
             Service::Whatsapp => "wa",
             Service::Telegram => "tg",
             Service::Discord => "dc",
+            Service::Instagram => "ig",
         }
     }
 
@@ -143,11 +159,12 @@ impl Service {
             Service::Whatsapp => "#21c063",
             Service::Telegram => "#229ED9",
             Service::Discord => "#5865F2",
+            Service::Instagram => "#E1306C",
         }
     }
 
     /// Foto do próprio perfil capturada do DOM. WhatsApp, Telegram e Discord
-    /// têm shims dedicados.
+    /// têm shims dedicados; Instagram usa apenas a webview oficial (sem shims).
     pub fn supports_avatar_capture(self) -> bool {
         matches!(
             self,
@@ -194,6 +211,10 @@ impl Service {
                 "images-ext-1.discordapp.net",
                 "images-ext-2.discordapp.net",
             ],
+            // Toda navegação dentro do instagram.com continua no webview:
+            // login, 2FA, /accounts/onetap, challenge e checkpoint.
+            // Subdomínios (www., i., scontent.*) são cobertos pelo sufixo em is_allowed_url.
+            Service::Instagram => &["instagram.com", "cdninstagram.com", "fbcdn.net"],
         }
     }
 
@@ -217,6 +238,7 @@ impl Service {
                 "discord.gg",
                 "discordapp.com",
             ],
+            Service::Instagram => &["instagram.com", "cdninstagram.com", "fbcdn.net"],
         }
     }
 
@@ -905,42 +927,58 @@ fn handle_recovery_lookup(
     service: Service,
     event: &RecoveryPageEvent,
 ) {
-    let archive = load_recovery_archive(app, account_id);
+    let mut archive = load_recovery_archive(app, account_id);
     let key = event.key.trim();
     let original_message_id = event.original_message_id.trim();
 
-    let found = archive.messages.iter().find(|m| {
-        if m.state != "recovered" || m.text.trim().is_empty() {
+    let found_idx = archive.messages.iter().position(|m| {
+        if m.text.trim().is_empty() {
             return false;
         }
-        // 1) Tenta corresponder pelo ID real da mensagem do WhatsApp.
-        if !original_message_id.is_empty()
+        // Só devolve mensagens que já foram apagadas (recovered) ou que
+        // batem exatamente por ID/chave (pode estar ainda como archived se o
+        // evento de exclusão não foi processado). Nunca por heurística.
+        let id_match = !original_message_id.is_empty()
             && !m.original_message_id.is_empty()
-            && m.original_message_id == original_message_id
-        {
-            return true;
-        }
-        // 2) Senão, tenta pela chave de captura (`dom_key`).
-        if !key.is_empty() {
+            && m.original_message_id == original_message_id;
+        let key_match = if !key.is_empty() {
             let variants = [
                 key.to_string(),
                 format!("id:{}:{}", account_id, key),
                 format!("key:{}:{}", account_id, key),
             ];
-            return variants.iter().any(|v| m.dom_key == *v);
+            variants.iter().any(|v| m.dom_key == *v)
+        } else {
+            false
+        };
+        if !(id_match || key_match) {
+            return false;
         }
-        false
+        // recovered sempre ok; archived só se bateu por ID/chave exata (já é o caso aqui)
+        m.state == "recovered" || m.state == "archived"
     });
 
-    let payload = match found {
-        Some(m) => serde_json::json!({
-            "key": key,
-            "text": m.text,
-            "senderName": m.sender_name,
-            "timestampText": m.timestamp_text,
-            "conversationName": m.conversation_name,
-            "unavailable": false
-        }),
+    let payload = match found_idx {
+        Some(idx) => {
+            // Se ainda estava como archived, marca como recovered agora (o usuário clicou).
+            if archive.messages[idx].state == "archived" {
+                archive.messages[idx].state = "recovered".into();
+                archive.messages[idx].deletion_detected = true;
+                if archive.messages[idx].deletion_detected_at.is_none() {
+                    archive.messages[idx].deletion_detected_at = Some(now_ms() as i64);
+                }
+                save_recovery_archive(app, account_id, &archive);
+            }
+            let m = &archive.messages[idx];
+            serde_json::json!({
+                "key": key,
+                "text": m.text,
+                "senderName": m.sender_name,
+                "timestampText": m.timestamp_text,
+                "conversationName": m.conversation_name,
+                "unavailable": false
+            })
+        }
         None => serde_json::json!({ "key": key, "unavailable": true }),
     };
     recovery_render_js(app, service, account_id, payload);
@@ -1244,6 +1282,27 @@ fn profile_dir(app: &AppHandle, id: &str) -> PathBuf {
     profiles_dir(app).join(format!("nexora-{id}"))
 }
 
+/// Pasta de perfil WebView2 por conta. O Instagram usa uma pasta exclusiva do
+/// serviço para que cookies/localStorage da sessão não compartilhem perfil com
+/// os outros mensageiros e sobrevivam ao restart do Nexora.
+fn account_profile_dir(app: &AppHandle, service: Service, id: &str) -> PathBuf {
+    if service == Service::Instagram {
+        profiles_dir(app).join(format!("nexora-instagram-{id}"))
+    } else {
+        profile_dir(app, id)
+    }
+}
+
+/// Identificador do perfil nomeado do WebView2. Distinto para o Instagram
+/// (mesmo id de conta) para garantir isolamento total da sessão.
+fn account_profile_ident(service: Service, id: &str) -> [u8; 16] {
+    if service == Service::Instagram {
+        profile_ident(&format!("ig-{id}"))
+    } else {
+        profile_ident(id)
+    }
+}
+
 /// Onde o WebView2 pode ter gravado o perfil nomeado de uma conta: no `data_directory`
 /// da própria conta e no diretório de dados local padrão (caso o ambiente seja
 /// compartilhado entre os webviews da mesma janela).
@@ -1392,9 +1451,9 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
     }
 
     let url = url::Url::parse(service.url()).expect("valid service url");
-    let data_dir = profile_dir(app, &account.id);
+    let data_dir = account_profile_dir(app, service, &account.id);
     let _ = fs::create_dir_all(&data_dir);
-    let ident = profile_ident(&account.id);
+    let ident = account_profile_ident(service, &account.id);
     let ident_hex: String = ident.iter().map(|b| format!("{b:02x}")).collect();
     log_line(
         app,
@@ -1410,29 +1469,39 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
     let mut builder = tauri::WebviewBuilder::new(&label, WebviewUrl::External(url))
         .data_directory(data_dir)
         // perfil WebView2 exclusivo → cookies/storage separados mesmo se o ambiente for compartilhado
-        .profile_identifier(profile_ident(&account.id))
-        // Força User-Agent de Chrome no Linux para serviços web exibirem
-        // "Continuar conectado / Manter sessão" (ex.: WhatsApp Web).
-        .initialization_script(USER_AGENT_SHIM_JS)
-        // intercepta a Notification API ANTES dos scripts do serviço: assim os
-        // toasts nativos do Windows usam o remetente/mensagem reais.
-        // O Discord usa seu próprio shim (marcador DI); WA/TG usam o shim WN.
-        .initialization_script(if service == Service::Discord {
-            discord_shim_js(service)
-        } else {
-            notify_shim_js(service)
-        })
-        // Deleted Message Recovery: observa mensagens acessíveis ANTES dos scripts
-        // do serviço. Exclusivo para WhatsApp nesta fase; Discord e Telegram não
-        // recebem o shim de recuperacao.
-        .initialization_script(if service == Service::Whatsapp {
-            recovery_shim_js(
-                settings.deleted_recovery_enabled,
-                settings.deleted_recovery_show_inline,
-            )
-        } else {
-            String::new()
-        })
+        .profile_identifier(ident);
+
+    if service == Service::Instagram {
+        // Instagram: só a webview oficial. Nenhum bridge/shim injetado (inclusive
+        // na página de login/2FA/challenge). User-Agent desktop fixo e estável,
+        // aplicado nativamente pelo WebView2 — sem rotação nem limpeza de cookies.
+        builder = builder.user_agent(INSTAGRAM_USER_AGENT);
+    } else {
+        builder = builder
+            // Força User-Agent de Chrome no Linux para serviços web exibirem
+            // "Continuar conectado / Manter sessão" (ex.: WhatsApp Web).
+            .initialization_script(USER_AGENT_SHIM_JS)
+            // intercepta a Notification API ANTES dos scripts do serviço: assim os
+            // toasts nativos do Windows usam o remetente/mensagem reais.
+            // O Discord usa seu próprio shim (marcador DI); WA/TG usam o shim WN.
+            .initialization_script(if service == Service::Discord {
+                discord_shim_js(service)
+            } else {
+                notify_shim_js(service)
+            })
+            // Deleted Message Recovery: observa mensagens acessíveis ANTES dos scripts
+            // do serviço. Exclusivo para WhatsApp nesta fase; Discord, Telegram e
+            // Instagram não recebem o shim de recuperacao.
+            .initialization_script(if service == Service::Whatsapp {
+                recovery_shim_js(
+                    settings.deleted_recovery_enabled,
+                    settings.deleted_recovery_show_inline,
+                )
+            } else {
+                String::new()
+            });
+    }
+    let mut builder = builder
         // **arrastar-e-soltar arquivos no WhatsApp**: o Tauri por padrão instala um handler
         // OLE que CONSOME o drag-drop e impede o HTML5 nativo do WebView2. Desativar →
         // soltar arquivo em web.whatsapp.com funciona (anexos, imagens, docs).
@@ -1453,6 +1522,14 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
                 }
                 return tauri::webview::NewWindowResponse::Deny;
             }
+        }
+        // No Instagram, login/2FA/onetap/challenge/checkpoint podem abrir popup
+        // interno: mantém a navegação dentro do próprio webview (mesma sessão).
+        if service == Service::Instagram && service.is_allowed_url(&target) {
+            if let Some(view) = app_for_popup.get_webview(&label_popup) {
+                let _ = view.eval(format!("window.location.href = {target:?};"));
+            }
+            return tauri::webview::NewWindowResponse::Deny;
         }
         // link de conversa de outro serviço (ex.: wa.me aberto no Telegram)
         if service_link(&target).is_some_and(|(svc, _)| svc != service)
@@ -2557,6 +2634,7 @@ fn route_service_link(app: &AppHandle, target: &str) -> bool {
             Service::Whatsapp => s.links_whatsapp,
             Service::Telegram => s.links_telegram,
             Service::Discord => s.links_discord,
+            Service::Instagram => false,
         }
     };
     if allowed {
@@ -3343,8 +3421,10 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
     return host.querySelector('.nexora-recovery-panel');
   }
   function renderPanel(row, bubble, p) {
-    if (!row || !bubble) return;
-    if (findPanel(row, bubble)) return;
+    if (!row) return;
+    var host = bubble || deletedBubble(row);
+    if (!host) return;
+    if (host.querySelector('.nexora-recovery-panel')) return;
     var el = document.createElement('div');
     el.className = 'nexora-recovery-panel' + (p.unavailable ? ' unavailable' : '');
     var div = document.createElement('div');
@@ -3368,13 +3448,16 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
       content.textContent = p.text || '';
     }
     el.appendChild(content);
-    bubble.appendChild(el);
-    var btn = bubble.querySelector('.nexora-recover-btn');
+    host.appendChild(el);
+    var btn = host.querySelector('.nexora-recover-btn');
     if (btn) { btn.disabled = false; labelFor(btn, true); }
   }
   function inActiveConversation(row) {
     try {
-      return !!row.closest('[data-testid="conversation-panel-messages"], #main, [data-testid="conversation"]');
+      // Nunca na lista de conversas (pane lateral).
+      if (row.closest('#pane-side, [data-testid="chat-list"], [data-testid="chatlist"], [aria-label="Lista de conversas"], [aria-label="Chat list"]')) return false;
+      // Apenas dentro do painel da conversa aberta.
+      return !!row.closest('#main, [data-testid="conversation-panel-messages"], [data-testid="conversation-panel-wrapper"]');
     } catch (e) { return false; }
   }
   function onRecoverClick(row, key, bubble, btn) {
@@ -3386,6 +3469,15 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
     }
     btn.disabled = true;
     btn.textContent = 'Buscando\u2026';
+    // Fallback: se o backend não responder, não deixa travado em "Buscando…".
+    setTimeout(function () {
+      try {
+        if (btn.disabled && /Buscando/.test(btn.textContent || '')) {
+          btn.disabled = false;
+          labelFor(btn, false);
+        }
+      } catch (e) {}
+    }, 4000);
     var chat = currentChat();
     var outgoing = !!(row.closest && (row.closest('.message-out') || (row.matches && row.matches('.message-out'))));
     var stamp = '';
@@ -3395,6 +3487,8 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
     var authorEl = row.querySelector('[data-testid="message-author"], .message-author');
     if (authorEl) author = clean(authorEl.innerText || authorEl.textContent || '').slice(0, 120);
     var originalMessageId = row.getAttribute('data-message-id') || row.getAttribute('data-id') || '';
+    // Guarda referência para o caso de a chave não ser encontrada pelo lookup.
+    pending[key] = { key: key, _row: row, _bubble: bubble, _pending: true };
     send('lookup', {
       key: key,
       originalMessageId: originalMessageId,
@@ -3434,13 +3528,16 @@ const RECOVERY_SHIM_TEMPLATE: &str = r#"
   }
   function note(key, p) {
     if (!key) return;
+    var prev = pending[key] || {};
+    p = Object.assign({}, prev, p || {});
     pending[key] = p;
     pendingKeys.push(key);
     if (pendingKeys.length > 200) delete pending[pendingKeys.shift()];
-    var row = findRow(key);
+    var row = findRow(key) || prev._row || null;
     if (!row) return;
     decorateDeleted(row);
-    renderPanel(row, null, p);
+    var bubble = prev._bubble || deletedBubble(row);
+    renderPanel(row, bubble, p);
   }
   window.__nexoraRecoveryShow = function (p) {
     if (p && p.key) note(p.key, p);
@@ -4320,11 +4417,14 @@ fn apply_account_customizations(
     let _ = win.eval(format!("document.body.style.zoom='{zoom}';"));
     // notificações nativas do Windows (toast com remetente/mensagem reais)
     // O Discord usa seu próprio shim (marcador DI); WA/TG usam o shim WN.
-    let _ = win.eval(if service == Service::Discord {
-        discord_shim_js(service)
-    } else {
-        notify_shim_js(service)
-    });
+    // Instagram não recebe bridge/shim algum (webview oficial, inclusive no login).
+    if service != Service::Instagram {
+        let _ = win.eval(if service == Service::Discord {
+            discord_shim_js(service)
+        } else {
+            notify_shim_js(service)
+        });
+    }
     if mute {
         let _ = win
             .eval("document.querySelectorAll('audio,video').forEach(function(m){m.muted=true;});");
@@ -4731,12 +4831,17 @@ fn remove_account(app: AppHandle, state: State<'_, AppState>, id: String) -> Res
         let _ = win.close();
     }
     let mut accounts = state.accounts.lock().unwrap();
+    let svc = accounts
+        .iter()
+        .find(|a| a.id == id)
+        .map(|a| a.service)
+        .unwrap_or_default();
     accounts.retain(|a| a.id != id);
     save_accounts(&app, &accounts);
     // remove perfil isolado: pasta de dados E o perfil nomeado do WebView2 (hex do id)
-    let profile = profile_dir(&app, &id);
+    let profile = account_profile_dir(&app, svc, &id);
     let _ = fs::remove_dir_all(&profile);
-    let hex: String = profile_ident(&id)
+    let hex: String = account_profile_ident(svc, &id)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
@@ -4754,7 +4859,7 @@ fn remove_account(app: AppHandle, state: State<'_, AppState>, id: String) -> Res
 #[tauri::command]
 fn delete_account_profile(
     app: AppHandle,
-    _state: State<'_, AppState>,
+    state: State<'_, AppState>,
     id: String,
 ) -> Result<(), String> {
     // fecha a janela WebView da conta se estiver aberta (libera locks de arquivo)
@@ -4765,8 +4870,17 @@ fn delete_account_profile(
     // d? tempo do webview soltar os arquivos
     std::thread::sleep(std::time::Duration::from_millis(500));
 
+    let svc = state
+        .accounts
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|a| a.id == id)
+        .map(|a| a.service)
+        .unwrap_or_default();
+
     // remove pasta de dados isolada da conta
-    let profile = profile_dir(&app, &id);
+    let profile = account_profile_dir(&app, svc, &id);
     let r1 = remove_dir_all_retry(&profile, 6);
     if let Err(e) = &r1 {
         log_line(
@@ -4776,7 +4890,7 @@ fn delete_account_profile(
     }
 
     // remove perfil nomeado do WebView2 (Windows)
-    let hex: String = profile_ident(&id)
+    let hex: String = account_profile_ident(svc, &id)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
@@ -4987,6 +5101,7 @@ fn capture_account_avatar(
         Service::Telegram => TG_AVATAR_CAPTURE_JS,
         Service::Whatsapp => WA_AVATAR_CAPTURE_JS,
         Service::Discord => DISCORD_AVATAR_CAPTURE_JS,
+        Service::Instagram => "",
     };
     win.eval(js)
         .map_err(|e| format!("Não foi possível ler a página: {e}"))?;
@@ -5225,7 +5340,11 @@ fn set_recovery_enabled_in_webviews(app: &AppHandle, enabled: bool, show_inline:
         "if (window.__nexoraRecoverySetOptions) {{ window.__nexoraRecoverySetOptions({}, {}); }}",
         enabled, show_inline
     );
-    for (_label, view) in app.webviews() {
+    for (label, view) in app.webviews() {
+        // Só WhatsApp usa o shim de recuperação; não injeta nada em Instagram.
+        if !is_account_window_label(&label) || !label.starts_with("wa-") {
+            continue;
+        }
         let _ = view.eval(js.clone());
     }
 }
