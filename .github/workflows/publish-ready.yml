@@ -1,10 +1,9 @@
 name: Publicar release pronta
 
-# O workflow Release cria o rascunho e anexa os assets. Quando todos os assets
-# (incluindo latest.json) já estão presentes, este job publica a release para
-# que o updater passe a enxergá-la e dispara os pacotes Linux.
-#
-# Usa o GITHUB_TOKEN do próprio Actions: não depende de PAT local.
+# Rede de segurança para releases antigas criadas como rascunho: quando todos os
+# assets (incluindo latest.json) já estão presentes, publica a release para que o
+# updater passe a enxergá-la. O job Linux é chamado diretamente pelo workflow
+# Release (workflow_call), não por evento, pois GITHUB_TOKEN não dispara workflows.
 
 on:
   push:
@@ -40,5 +39,4 @@ jobs:
             exit 0
           fi
           gh release edit "$TAG" --draft=false
-          echo "Release $TAG publicada; disparando build Linux."
-          gh workflow run release-linux.yml -f tag="$TAG"
+          echo "Release $TAG publicada."
