@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="docs/images/icon.png" alt="Õcone do Nexora" width="96" height="96">
+<img src="docs/images/icon.png" alt="√çcone do Nexora" width="96" height="96">
 
 <a href="https://github.com/seerjo0/Nexora">
-  <img src="docs/images/banner.png" alt="Nexora ó hub multichat nativo para Windows e Linux" width="100%">
+  <img src="docs/images/banner.png" alt="Nexora ‚Äî hub multichat nativo para Windows e Linux" width="100%">
 </a>
 
 <p>
-  <img src="https://img.shields.io/github/v/release/seerjo0/Nexora?style=flat-square&color=229ED9&label=vers%C3%A3o" alt="Vers„o">
+  <img src="https://img.shields.io/github/v/release/seerjo0/Nexora?style=flat-square&color=229ED9&label=vers%C3%A3o" alt="Vers√£o">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows 10 e 11">
   <img src="https://img.shields.io/badge/Linux-x64-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux x64">
   <img src="https://img.shields.io/badge/Rust-1.92%2B-000000?style=flat-square&logo=rust" alt="Rust">
@@ -16,10 +16,10 @@
 </p>
 
 <p>
-  <b>PortuguÍs</b> ∑
-  <a href="README.en.md">English</a> ∑
-  <a href="https://github.com/seerjo0/Nexora/releases/latest">Download</a> ∑
-  <a href="docs/TUTORIAL.md">Tutorial</a> ∑
+  <b>Portugu√™s</b> ¬∑
+  <a href="README.en.md">English</a> ¬∑
+  <a href="https://github.com/seerjo0/Nexora/releases/latest">Download</a> ¬∑
+  <a href="docs/TUTORIAL.md">Tutorial</a> ¬∑
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -29,158 +29,158 @@
 
 ### All your conversations. One place.
 
-**Hub multichat nativo para Windows e Linux.** Re˙na contas de **WhatsApp Web**, **Telegram Web**,
-**Discord** e **Instagram Direct** na mesma janela. Cada conta roda em um perfil isolado ó
-WebView2 no Windows, WebKitGTK no Linux ó com cookies, sess„o, cache e armazenamento
-separados, alÈm de barra lateral colaps·vel, notificaÁıes nativas, bandeja do sistema,
-links inteligentes e personalizaÁ„o visual.
+**Hub multichat nativo para Windows e Linux.** Re√∫na contas de **WhatsApp Web**, **Telegram Web**,
+**Discord** e **Instagram Direct** na mesma janela. Cada conta roda em um perfil isolado ‚Äî
+WebView2 no Windows, WebKitGTK no Linux ‚Äî com cookies, sess√£o, cache e armazenamento
+separados, al√©m de barra lateral colaps√°vel, notifica√ß√µes nativas, bandeja do sistema,
+links inteligentes e personaliza√ß√£o visual.
 
-Reescrito em **Rust + Tauri 2** (a vers„o anterior era Python + PyQt6 + QtWebEngine).
+Reescrito em **Rust + Tauri 2** (a vers√£o anterior era Python + PyQt6 + QtWebEngine).
 
 > [!IMPORTANT]
-> **Fork n„o oficial do [ZapZap](https://github.com/rafatosta/zapzap)** ó projeto original de
+> **Fork n√£o oficial do [ZapZap](https://github.com/rafatosta/zapzap)** ‚Äî projeto original de
 > [Rafael Tosta](https://github.com/rafatosta), licenciado sob **GPL-3.0**.
-> O Nexora n„o È afiliado, endossado ou mantido pelo ZapZap, pela Meta, pelo WhatsApp, pelo
-> Telegram, pelo Discord ou pelo Instagram. ìWhatsAppî, ìMetaî, ìTelegramî, ìDiscordî e
-> ìInstagramî s„o marcas de seus respectivos donos.
+> O Nexora n√£o √© afiliado, endossado ou mantido pelo ZapZap, pela Meta, pelo WhatsApp, pelo
+> Telegram, pelo Discord ou pelo Instagram. ‚ÄúWhatsApp‚Äù, ‚ÄúMeta‚Äù, ‚ÄúTelegram‚Äù, ‚ÄúDiscord‚Äù e
+> ‚ÄúInstagram‚Äù s√£o marcas de seus respectivos donos.
 
 > [!NOTE]
-> O Nexora exibe as versıes web dos serviÁos dentro do WebView2 (Windows) ou do WebKitGTK
-> (Linux). N„o È um cliente oficial e n„o tem acesso ‡s chaves de criptografia ó a criptografia
-> ponta a ponta È feita pelos prÛprios serviÁos. O uso de clientes n„o oficiais pode contrariar
-> os Termos de ServiÁo; use por sua conta e risco.
+> O Nexora exibe as vers√µes web dos servi√ßos dentro do WebView2 (Windows) ou do WebKitGTK
+> (Linux). N√£o √© um cliente oficial e n√£o tem acesso √†s chaves de criptografia ‚Äî a criptografia
+> ponta a ponta √© feita pelos pr√≥prios servi√ßos. O uso de clientes n√£o oficiais pode contrariar
+> os Termos de Servi√ßo; use por sua conta e risco.
 
 ---
 
 ## Por que um fork?
 
-O ZapZap È uma referÍncia em clientes multi-contas para Linux. O Nexora nasceu como um port
+O ZapZap √© uma refer√™ncia em clientes multi-contas para Linux. O Nexora nasceu como um port
 para Windows e virou uma reescrita completa em Rust + Tauri 2, pensada nas particularidades
-de cada plataforma: WebView2 no Windows, WebKitGTK no Linux, bandeja, notificaÁıes nativas,
-inst‚ncia ˙nica, protocolos e instaladores NSIS/MSI (.exe/.msi) ou .deb/.rpm. A vers„o 5.0.0
-deu o prÛximo passo: **um ˙nico app para mais de um mensageiro**.
+de cada plataforma: WebView2 no Windows, WebKitGTK no Linux, bandeja, notifica√ß√µes nativas,
+inst√¢ncia √∫nica, protocolos e instaladores NSIS/MSI (.exe/.msi) ou .deb/.rpm. A vers√£o 5.0.0
+deu o pr√≥ximo passo: **um √∫nico app para mais de um mensageiro**.
 
 | | **ZapZap** (upstream) | **Nexora** (este fork) |
 |---|---|---|
 | Linguagem / UI | Python + PyQt6 + QtWebEngine | **Rust + Tauri 2 + WebView2/WebKitGTK** |
 | Plataforma-alvo | Linux-first | **Windows 10/11 x64 e Linux x86_64** |
-| ServiÁos | WhatsApp | **WhatsApp + Telegram + Discord + Instagram** |
-| Contas | Multi-conta | **AtÈ 16 contas na mesma janela**, isolamento por perfil |
-| NotificaÁıes | Qt | **Nativas** (AUMID no Windows; zbus no Linux), tÌtulo = nome da conta |
+| Servi√ßos | WhatsApp | **WhatsApp + Telegram + Discord + Instagram** |
+| Contas | Multi-conta | **At√© 16 contas na mesma janela**, isolamento por perfil |
+| Notifica√ß√µes | Qt | **Nativas** (AUMID no Windows; zbus no Linux), t√≠tulo = nome da conta |
 | Bandeja | Qt | **Bandeja nativa** com contador, menu e fechar-para-bandeja |
-| Instalador | Distro / AppImage | **NSIS + MSI/WiX** e **.deb + .rpm**, com atualizaÁ„o por cima |
+| Instalador | Distro / AppImage | **NSIS + MSI/WiX** e **.deb + .rpm**, com atualiza√ß√£o por cima |
 | Tema | Qt | Claro/escuro/auto, accent, fonte, densidade e CSS/JS customizado |
-| LicenÁa | GPL-3.0 | **GPL-3.0-or-later** (mesma licenÁa) |
+| Licen√ßa | GPL-3.0 | **GPL-3.0-or-later** (mesma licen√ßa) |
 
-O cÛdigo upstream foi estudado (vers„o 7.5.2) para manter a paridade de funcionalidades.
-N„o h· reuso de cÛdigo Python: a implementaÁ„o È independente e o fork È distribuÌdo sob a
-mesma licenÁa GPL-3.0.
+O c√≥digo upstream foi estudado (vers√£o 7.5.2) para manter a paridade de funcionalidades.
+N√£o h√° reuso de c√≥digo Python: a implementa√ß√£o √© independente e o fork √© distribu√≠do sob a
+mesma licen√ßa GPL-3.0.
 
 ## Recursos
 
-### V·rios serviÁos, uma janela
+### V√°rios servi√ßos, uma janela
 - **WhatsApp Web, Telegram Web, Discord e Instagram Direct** lado a lado, com seletor de
-  serviÁo ao criar a conta.
-- **AtÈ 16 contas** simult‚neas, **na mesma janela** do Nexora.
+  servi√ßo ao criar a conta.
+- **At√© 16 contas** simult√¢neas, **na mesma janela** do Nexora.
 - **Isolamento real por conta**: cada conta usa um `data_directory` + `profile_identifier`
   exclusivos do webview (WebView2 no Windows, WebKitGTK no Linux), com cookies, IndexedDB,
   cache e storage separados.
-- **HibernaÁ„o de perfil**: use **Desabilitar** / **Habilitar** na barra lateral para fechar o webview de um perfil parado e liberar RAM, mantendo cookies e sess„o salvos (sem precisar fazer login ao reabilitar).
-- **Arquitetura modular por serviÁo** no Rust: URL, hosts permitidos, prefixo de janela,
-  cor e capacidades vÍm de um registro de serviÁos ó f·cil de estender.
-- Conta ìPessoalî (WhatsApp) criada no primeiro acesso; criaÁ„o de contas com serviÁo, nome e
-  cor, renomeaÁ„o e troca de cor em **Contas e perfis**.
-- Altern‚ncia por clique, `Ctrl+1..9` (atalho global, funciona dentro da conversa) ou `Ctrl+PgUp/PgDn`; n„o-lidas por conta e total.
+- **Hiberna√ß√£o de perfil**: use **Desabilitar** / **Habilitar** na barra lateral para fechar o webview de um perfil parado e liberar RAM, mantendo cookies e sess√£o salvos (sem precisar fazer login ao reabilitar).
+- **Arquitetura modular por servi√ßo** no Rust: URL, hosts permitidos, prefixo de janela,
+  cor e capacidades v√™m de um registro de servi√ßos ‚Äî f√°cil de estender.
+- Conta ‚ÄúPessoal‚Äù (WhatsApp) criada no primeiro acesso; cria√ß√£o de contas com servi√ßo, nome e
+  cor, renomea√ß√£o e troca de cor em **Contas e perfis**.
+- Altern√¢ncia por clique, `Ctrl+1..9` (atalho global, funciona dentro da conversa) ou `Ctrl+PgUp/PgDn`; n√£o-lidas por conta e total.
 
 ### Interface
-- Barra lateral **colaps·vel** (56 px) com `Ctrl+B`; o webview ocupa o espaÁo liberado.
-- **Indicador de serviÁo** (WhatsApp/Telegram/Discord/Instagram) na lista de contas e em Contas e perfis.
-- Tema **claro, escuro ou autom·tico** (segue o sistema), cor de destaque, famÌlia/tamanho
+- Barra lateral **colaps√°vel** (56 px) com `Ctrl+B`; o webview ocupa o espa√ßo liberado.
+- **Indicador de servi√ßo** (WhatsApp/Telegram/Discord/Instagram) na lista de contas e em Contas e perfis.
+- Tema **claro, escuro ou autom√°tico** (segue o sistema), cor de destaque, fam√≠lia/tamanho
   de fonte e **densidade compacta**.
 - **Foto personalizada por conta**: envie uma imagem do computador (recorte quadrado
-  autom·tico) ou importe a **foto do perfil conectado** (WhatsApp, Telegram, Discord e
-  Instagram, sob demanda apÛs o login). Sem foto, usa cor + iniciais.
-- CSS extra da interface (aplicado por ˙ltimo) e **CSS/JS customizado nos serviÁos**.
+  autom√°tico) ou importe a **foto do perfil conectado** (WhatsApp, Telegram, Discord e
+  Instagram, sob demanda ap√≥s o login). Sem foto, usa cor + iniciais.
+- CSS extra da interface (aplicado por √∫ltimo) e **CSS/JS customizado nos servi√ßos**.
 
-### Links e navegaÁ„o
+### Links e navega√ß√£o
 - **Links de conversa abrem na conta certa dentro do app**:
-  - `whatsapp://Ö`, `wa.me/Ö` e `api.whatsapp.com/send` ? WhatsApp Web;
-  - `tg://Ö`, `https://t.me/Ö` e `https://telegram.me/Ö` ? Telegram Web;
-  - quando n„o h· conta do serviÁo, o link vai para o navegador padr„o.
-- **Deep links do Telegram** s„o convertidos para `https://web.telegram.org/a/#?tgaddr=Ö`,
-  preservando usu·rio, post, convite e par‚metros suportados.
-- **Clique esquerdo em links externos abre no navegador padr„o** e traz a janela do
+  - `whatsapp://‚Ä¶`, `wa.me/‚Ä¶` e `api.whatsapp.com/send` ? WhatsApp Web;
+  - `tg://‚Ä¶`, `https://t.me/‚Ä¶` e `https://telegram.me/‚Ä¶` ? Telegram Web;
+  - quando n√£o h√° conta do servi√ßo, o link vai para o navegador padr√£o.
+- **Deep links do Telegram** s√£o convertidos para `https://web.telegram.org/a/#?tgaddr=‚Ä¶`,
+  preservando usu√°rio, post, convite e par√¢metros suportados.
+- **Clique esquerdo em links externos abre no navegador padr√£o** e traz a janela do
   navegador para o primeiro plano, mesmo minimizada.
-- Links internos de cada serviÁo continuam dentro do app; os controles ficam em
-  **ConfiguraÁıes ? AvanÁado ? Links e protocolos**.
+- Links internos de cada servi√ßo continuam dentro do app; os controles ficam em
+  **Configura√ß√µes ? Avan√ßado ? Links e protocolos**.
 - **Arrastar-e-soltar arquivos** direto na conversa (HTML5 nativo).
-- Downloads com pasta configur·vel (seletor nativo de pastas), ìSalvar comoÖî e abrir pasta
+- Downloads com pasta configur√°vel (seletor nativo de pastas), ‚ÄúSalvar como‚Ä¶‚Äù e abrir pasta
   ao concluir.
 
 
-### PersonalizaÁ„o e temas
-- **PersonalizaÁ„o simples** em **ConfiguraÁıes > PersonalizaÁ„o**: cor de destaque, tamanho da fonte, densidade compacta, barra lateral recolhida por padr„o e **personalidade leve** (preset de cores, fonte do sistema, sliders de arredondamento/espacamento/intensidade da cor e tinta discreta por perfil) ó tudo em CSS puro, aplicado na hora, sem imagens, fontes baixadas nem efeitos de vidro.
-- **Base da personalizaÁ„o: temas ZIP.** Instale, aplique, **renomeie** e exclua temas na lista de temas instalados.
-- **Ordem dos perfis** em **ConfiguraÁıes > Contas e perfis** (botıes `?`/`?`): a sidebar e os atalhos `Ctrl+1..9` seguem a mesma ordem salva.
+### Personaliza√ß√£o e temas
+- **Personaliza√ß√£o simples** em **Configura√ß√µes > Personaliza√ß√£o**: cor de destaque, tamanho da fonte, densidade compacta, barra lateral recolhida por padr√£o e **personalidade leve** (preset de cores, fonte do sistema, sliders de arredondamento/espacamento/intensidade da cor e tinta discreta por perfil) ‚Äî tudo em CSS puro, aplicado na hora, sem imagens, fontes baixadas nem efeitos de vidro.
+- **Base da personaliza√ß√£o: temas ZIP.** Instale, aplique, **renomeie** e exclua temas na lista de temas instalados.
+- **Ordem dos perfis** em **Configura√ß√µes > Contas e perfis** (bot√µes `?`/`?`): a sidebar e os atalhos `Ctrl+1..9` seguem a mesma ordem salva.
 - Formato do ZIP (raiz ou 1 subpasta): `app.css` (ou `*-app.css`) para a UI do Nexora, `services.css` (ou `*-services.css`) e `services.js` (ou `*-services.js`) para WhatsApp/Telegram Web e `app.html` (ou `*-app.html`) para a interface do app.
-- O HTML profundo È gerenciado **somente pelo tema importado** ó n„o h· mais campo de ediÁ„o de HTML na interface.
-- Ao aplicar um tema, o Nexora salva a personalizaÁ„o e **recarrega automaticamente** as p·ginas dos perfis.
-- **Limpar personalizaÁ„o** / **Restaurar visual padr„o** remove CSS/JS/HTML do tema e volta ao visual original.
-- **Backup** em **ConfiguraÁıes > Backup**: exporta/importa configuraÁıes, fotos de perfis e temas. Contas logadas, cookies e sessıes nunca entram no backup.
-- **Mods 2.0** em **ConfiguraÁıes > Mods**: regras visuais s„o CSS puro e todas as regras de texto compartilham **um ˙nico** `MutationObserver` leve; mudanÁas apenas de CSS aplicam sem reiniciar.
+- O HTML profundo √© gerenciado **somente pelo tema importado** ‚Äî n√£o h√° mais campo de edi√ß√£o de HTML na interface.
+- Ao aplicar um tema, o Nexora salva a personaliza√ß√£o e **recarrega automaticamente** as p√°ginas dos perfis.
+- **Limpar personaliza√ß√£o** / **Restaurar visual padr√£o** remove CSS/JS/HTML do tema e volta ao visual original.
+- **Backup** em **Configura√ß√µes > Backup**: exporta/importa configura√ß√µes, fotos de perfis e temas. Contas logadas, cookies e sess√µes nunca entram no backup.
+- **Mods 2.0** em **Configura√ß√µes > Mods**: regras visuais s√£o CSS puro e todas as regras de texto compartilham **um √∫nico** `MutationObserver` leve; mudan√ßas apenas de CSS aplicam sem reiniciar.
 
 ### Sistema
-- **NotificaÁıes nativas** (Windows e Linux): tÌtulo = nome da conta; corpo =
-  `Contato: mensagem` (o contato e o conte˙do podem ser ocultados nas configuraÁıes). Clicar
+- **Notifica√ß√µes nativas** (Windows e Linux): t√≠tulo = nome da conta; corpo =
+  `Contato: mensagem` (o contato e o conte√∫do podem ser ocultados nas configura√ß√µes). Clicar
   no toast abre a conta e a conversa de origem.
-- **Bandeja do sistema** com contador de n„o-lidas no tooltip e menu (abrir, configuraÁıes,
+- **Bandeja do sistema** com contador de n√£o-lidas no tooltip e menu (abrir, configura√ß√µes,
   silenciar e sair); fechar a janela pode apenas minimizar para a bandeja.
-- **Inst‚ncia ˙nica** com repasse de argumentos e deep links.
-- **Protocolos registrados** no usu·rio: `nexora://`, `whatsapp://` e `tg://`.
+- **Inst√¢ncia √∫nica** com repasse de argumentos e deep links.
+- **Protocolos registrados** no usu√°rio: `nexora://`, `whatsapp://` e `tg://`.
 - **Iniciar com o sistema** e **iniciar minimizado** (opcional).
-- Estado da janela (tamanho, posiÁ„o e maximizaÁ„o) persistido entre execuÁıes.
-- **AtualizaÁıes OTA no Windows** pelos releases do GitHub: verificaÁ„o autom·tica ao iniciar,
-  **aviso em destaque com ìBaixar agoraî ou ìDepoisî**, verificaÁ„o manual e download/instalaÁ„o
-  assinada em **ConfiguraÁıes ? Vers„o**. No Linux, atualize reinstalando o `.deb`/`.rpm` mais
-  recente ó os dados s„o preservados.
+- Estado da janela (tamanho, posi√ß√£o e maximiza√ß√£o) persistido entre execu√ß√µes.
+- **Atualiza√ß√µes OTA no Windows** pelos releases do GitHub: verifica√ß√£o autom√°tica ao iniciar,
+  **aviso em destaque com ‚ÄúBaixar agora‚Äù ou ‚ÄúDepois‚Äù**, verifica√ß√£o manual e download/instala√ß√£o
+  assinada em **Configura√ß√µes ? Vers√£o**. No Linux, atualize reinstalando o `.deb`/`.rpm` mais
+  recente ‚Äî os dados s√£o preservados.
 
-## InstalaÁ„o
+## Instala√ß√£o
 
 ### Requisitos
 
 **Windows**
 - **Windows 10 ou 11 (x64)**
-- **WebView2 Runtime** ó j· vem no Windows 11; no Windows 10 o instalador inclui o
-  bootstrapper e baixa/instala se necess·rio.
+- **WebView2 Runtime** ‚Äî j√° vem no Windows 11; no Windows 10 o instalador inclui o
+  bootstrapper e baixa/instala se necess√°rio.
 - Sem Python, Java ou runtime adicional.
 
 **Linux**
 - **x86_64 com glibc 2.35+** (Ubuntu 22.04+, Debian 12+, Fedora 36+, Linux Mint 21+ e
   derivados).
-- **WebKitGTK 4.1**, **GTK 3** e **AppIndicator** ó o `.deb`/`.rpm` declara e instala as
-  dependÍncias pelo gerenciador de pacotes.
+- **WebKitGTK 4.1**, **GTK 3** e **AppIndicator** ‚Äî o `.deb`/`.rpm` declara e instala as
+  depend√™ncias pelo gerenciador de pacotes.
 - Sem Python, Java ou runtime adicional.
 
 ### Windows (instalador recomendado)
 
-1. Abra a p·gina de **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**.
-2. Baixe **`Nexora_6.6.3_x64-setup.exe`** (NSIS, instalaÁ„o por usu·rio).
-3. Execute o instalador. Enquanto n„o houver certificado configurado, o bin·rio **n„o È
-   assinado digitalmente** e o SmartScreen pode exibir ìO Windows protegeu o computadorî. Clique
-   em **Mais informaÁıes ? Executar assim mesmo**. Veja a
-   **[Code signing policy](docs/CODE_SIGNING.md)** para assinatura, privacidade e verificaÁ„o.
+1. Abra a p√°gina de **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**.
+2. Baixe **`Nexora_6.6.3_x64-setup.exe`** (NSIS, instala√ß√£o por usu√°rio).
+3. Execute o instalador. Enquanto n√£o houver certificado configurado, o bin√°rio **n√£o √©
+   assinado digitalmente** e o SmartScreen pode exibir ‚ÄúO Windows protegeu o computador‚Äù. Clique
+   em **Mais informa√ß√µes ? Executar assim mesmo**. Veja a
+   **[Code signing policy](docs/CODE_SIGNING.md)** para assinatura, privacidade e verifica√ß√£o.
 4. Abra o Nexora pelo atalho do Menu Iniciar.
 
-TambÈm s„o publicados instaladores **MSI** (`Nexora_6.6.3_x64_pt-BR.msi` e `en-US`) e uma
-vers„o **port·til** em ZIP (quando disponÌvel nos assets da release).
+Tamb√©m s√£o publicados instaladores **MSI** (`Nexora_6.6.3_x64_pt-BR.msi` e `en-US`) e uma
+vers√£o **port√°til** em ZIP (quando dispon√≠vel nos assets da release).
 
 > [!TIP]
-> InstalaÁ„o silenciosa (implantaÁ„o em massa):
+> Instala√ß√£o silenciosa (implanta√ß√£o em massa):
 > `Nexora_6.6.3_x64-setup.exe /S /D=C:\Pasta\Nexora`
 
 ### Linux (.deb e .rpm)
 
-Baixe o pacote da arquitetura **x86_64** na p·gina de
+Baixe o pacote da arquitetura **x86_64** na p√°gina de
 **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**.
 
 **Debian, Ubuntu, Linux Mint e derivados:**
@@ -197,85 +197,85 @@ sudo dnf install ./Nexora-6.6.3-1.x86_64.rpm
 ```
 
 Abra o **Nexora** pelo menu de aplicativos ou execute `nexora` no terminal. Se a janela ficar
-em branco em sistemas com driver NVIDIA/propriet·rio ou WebKitGTK antigo, rode:
+em branco em sistemas com driver NVIDIA/propriet√°rio ou WebKitGTK antigo, rode:
 
 ```bash
 WEBKIT_DISABLE_DMABUF_RENDERER=1 nexora
 ```
 
 > [!TIP]
-> No GNOME, a bandeja precisa da extens„o *AppIndicator and KStatusNotifierItem Support*.
-> KDE, XFCE e Cinnamon exibem o Ìcone nativamente.
+> No GNOME, a bandeja precisa da extens√£o *AppIndicator and KStatusNotifierItem Support*.
+> KDE, XFCE e Cinnamon exibem o √≠cone nativamente.
 
 > [!NOTE]
-> No Linux, a atualizaÁ„o È feita reinstalando o `.deb`/`.rpm` mais recente por cima ó contas,
-> configuraÁıes e perfis s„o preservados. O OTA integrado est· disponÌvel no Windows.
+> No Linux, a atualiza√ß√£o √© feita reinstalando o `.deb`/`.rpm` mais recente por cima ‚Äî contas,
+> configura√ß√µes e perfis s√£o preservados. O OTA integrado est√° dispon√≠vel no Windows.
 
 ### Primeiro acesso
 
 1. O Nexora cria a conta **Pessoal** e abre o WhatsApp Web.
 2. No celular, abra **WhatsApp ? Dispositivos conectados ? Conectar dispositivo** e leia o
    QR code exibido.
-3. Para uma conta de Telegram, clique em **+** (`Ctrl+N`), escolha **Telegram** e faÁa login
+3. Para uma conta de Telegram, clique em **+** (`Ctrl+N`), escolha **Telegram** e fa√ßa login
    na janela que abrir.
 4. Pronto. Use a barra lateral para alternar entre as contas.
 
 > [!IMPORTANT]
-> O Nexora 5.1.0 usa um identificador novo (`com.nexora.app`) e **comeÁa vazio**: n„o h·
-> migraÁ„o autom·tica dos dados do WappHub 4.x (`com.wapphub.app`). FaÁa login novamente ou
+> O Nexora 5.1.0 usa um identificador novo (`com.nexora.app`) e **come√ßa vazio**: n√£o h√°
+> migra√ß√£o autom√°tica dos dados do WappHub 4.x (`com.wapphub.app`). Fa√ßa login novamente ou
 > copie manualmente as pastas indicadas em [Onde ficam os dados](#onde-ficam-os-dados).
 
-O passo a passo completo, com notificaÁıes, bandeja, fotos, links e soluÁ„o de problemas,
-est· no **[tutorial](docs/TUTORIAL.md)**.
+O passo a passo completo, com notifica√ß√µes, bandeja, fotos, links e solu√ß√£o de problemas,
+est√° no **[tutorial](docs/TUTORIAL.md)**.
 
-## AtualizaÁıes
+## Atualiza√ß√µes
 
-O Nexora tem **atualizaÁ„o OTA** baseada nos releases oficiais do GitHub:
+O Nexora tem **atualiza√ß√£o OTA** baseada nos releases oficiais do GitHub:
 
-- ao iniciar, o app verifica **uma vez** se h· uma vers„o nova, mostra um ponto no Ìcone de
-  configuraÁıes e abre um aviso com as notas, **Baixar agora** e **Depois** (o ìDepoisî sÛ vale
-  para a execuÁ„o atual);
-- em **ConfiguraÁıes ? Vers„o** vocÍ vÍ a vers„o atual, pode **verificar manualmente**, ler as
+- ao iniciar, o app verifica **uma vez** se h√° uma vers√£o nova, mostra um ponto no √≠cone de
+  configura√ß√µes e abre um aviso com as notas, **Baixar agora** e **Depois** (o ‚ÄúDepois‚Äù s√≥ vale
+  para a execu√ß√£o atual);
+- em **Configura√ß√µes ? Vers√£o** voc√™ v√™ a vers√£o atual, pode **verificar manualmente**, ler as
   notas e **baixar e instalar** com barra de progresso;
-- as atualizaÁıes s„o **assinadas digitalmente** e o app recusa pacotes sem assinatura v·lida;
+- as atualiza√ß√µes s√£o **assinadas digitalmente** e o app recusa pacotes sem assinatura v√°lida;
 - o download vem de `github.com/seerjo0/nexora/releases/latest/download/latest.json`.
 
 > [!NOTE]
-> Quem est· no Nexora 5.0.0 precisa instalar o 5.1.0 manualmente **uma vez** (o 5.0.0 n„o
-> tinha atualizador). A partir do 5.1.0, as prÛximas versıes chegam pelo prÛprio app.
+> Quem est√° no Nexora 5.0.0 precisa instalar o 5.1.0 manualmente **uma vez** (o 5.0.0 n√£o
+> tinha atualizador). A partir do 5.1.0, as pr√≥ximas vers√µes chegam pelo pr√≥prio app.
 
 ## Atalhos
 
-| Atalho | AÁ„o |
+| Atalho | A√ß√£o |
 |---|---|
-| `Ctrl+1` Ö `Ctrl+9` | Ir para a conta 1ñ9, mesmo com o foco na conversa (10ñ16 por clique ou `Ctrl+PgUp`/`Ctrl+PgDn`) |
-| `Ctrl+PgUp` / `Ctrl+PgDn` | Conta anterior / prÛxima |
+| `Ctrl+1` ‚Ä¶ `Ctrl+9` | Ir para a conta 1‚Äì9, mesmo com o foco na conversa (10‚Äì16 por clique ou `Ctrl+PgUp`/`Ctrl+PgDn`) |
+| `Ctrl+PgUp` / `Ctrl+PgDn` | Conta anterior / pr√≥xima |
 | `Ctrl+N` | Nova conta |
-| `Ctrl+,` | ConfiguraÁıes |
+| `Ctrl+,` | Configura√ß√µes |
 | `Ctrl+B` | Recolher/expandir a barra lateral |
 | `Ctrl+R` | Recarregar a conta ativa |
 | `Ctrl+M` | Silenciar/desmutar todas as contas |
-| `Ctrl+Shift+I` | DevTools (se habilitado em AvanÁado) |
+| `Ctrl+Shift+I` | DevTools (se habilitado em Avan√ßado) |
 | `Ctrl+Q` | Sair |
-| `Esc` | Fechar di·logos |
+| `Esc` | Fechar di√°logos |
 
 ## Onde ficam os dados
 
-| Conte˙do | Windows | Linux |
+| Conte√∫do | Windows | Linux |
 |---|---|---|
-| Contas (serviÁo, nome, cor, foto, n„o-lidas) | `%APPDATA%\com.nexora.app\accounts.json` | `~/.local/share/com.nexora.app/accounts.json` |
-| ConfiguraÁıes | `%APPDATA%\com.nexora.app\nexora-settings.json` | `~/.local/share/com.nexora.app/nexora-settings.json` |
+| Contas (servi√ßo, nome, cor, foto, n√£o-lidas) | `%APPDATA%\com.nexora.app\accounts.json` | `~/.local/share/com.nexora.app/accounts.json` |
+| Configura√ß√µes | `%APPDATA%\com.nexora.app\nexora-settings.json` | `~/.local/share/com.nexora.app/nexora-settings.json` |
 | Logs | `%APPDATA%\com.nexora.app\logs\nexora.log` | `~/.local/share/com.nexora.app/logs/nexora.log` |
 | Perfis isolados por conta | `%LOCALAPPDATA%\com.nexora.app\profiles\` | `~/.local/share/com.nexora.app/profiles/` |
 
-O Nexora **n„o envia telemetria**. As mensagens trafegam diretamente entre o WebView2 e os
-servidores de cada serviÁo. FaÁa backup de `accounts.json` e da pasta `profiles` se quiser
-preservar as sessıes; para remover tudo, desinstale e apague essas duas pastas.
+O Nexora **n√£o envia telemetria**. As mensagens trafegam diretamente entre o WebView2 e os
+servidores de cada servi√ßo. Fa√ßa backup de `accounts.json` e da pasta `profiles` se quiser
+preservar as sess√µes; para remover tudo, desinstale e apague essas duas pastas.
 
 ## Desenvolvimento
 
 **Windows:** **Rust (MSVC)**, **Node.js 18+**, **Visual Studio 2022 Build Tools** com
-ìDesenvolvimento para desktop com C++î e **WebView2**.
+‚ÄúDesenvolvimento para desktop com C++‚Äù e **WebView2**.
 
 **Linux:** **Rust**, **Node.js 18+**, `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`,
 `libayatana-appindicator3-dev`, `librsvg2-dev` e `build-essential`.
@@ -295,61 +295,68 @@ npm run tauri build -- --bundles deb,rpm
 ```
 
 Os artefatos saem em `src-tauri/target/release/bundle/` (NSIS + MSI no Windows; `.deb` + `.rpm`
-no Linux) e o execut·vel em `src-tauri/target/release/nexora` (`nexora.exe` no Windows).
+no Linux) e o execut√°vel em `src-tauri/target/release/nexora` (`nexora.exe` no Windows).
 
-InstruÁıes detalhadas, soluÁ„o de erros de compilaÁ„o e como regenerar o Ìcone:
+Instru√ß√µes detalhadas, solu√ß√£o de erros de compila√ß√£o e como regenerar o √≠cone:
 **[docs/BUILD.md](docs/BUILD.md)**.
 
-## DocumentaÁ„o
+## Documenta√ß√£o
 
-| Documento | Conte˙do |
+| Documento | Conte√∫do |
 |---|---|
-| [Tutorial](docs/TUTORIAL.md) | Uso completo: contas, serviÁos, notificaÁıes, fotos, bandeja, links, atalhos e problemas |
-| [InstalaÁ„o](docs/INSTALL.md) | Instaladores Windows, pacotes Linux, port·til, atualizaÁ„o e desinstalaÁ„o |
-| [CompilaÁ„o](docs/BUILD.md) | Build do zero, testes e erros comuns |
-| [Arquitetura](docs/ARCHITECTURE.md) | Como o app funciona por dentro (serviÁos, webviews, shims, notificaÁıes) |
+| [Tutorial](docs/TUTORIAL.md) | Uso completo: contas, servi√ßos, notifica√ß√µes, fotos, bandeja, links, atalhos e problemas |
+| [Instala√ß√£o](docs/INSTALL.md) | Instaladores Windows, pacotes Linux, port√°til, atualiza√ß√£o e desinstala√ß√£o |
+| [Compila√ß√£o](docs/BUILD.md) | Build do zero, testes e erros comuns |
+| [Arquitetura](docs/ARCHITECTURE.md) | Como o app funciona por dentro (servi√ßos, webviews, shims, notifica√ß√µes) |
 | [FAQ](docs/FAQ.md) | Perguntas frequentes |
-| [Changelog](CHANGELOG.md) | HistÛrico de versıes |
-| [PublicaÁ„o de releases](docs/RELEASING.md) | Versionamento, tag, GitHub Actions e checklist |
-| [Code signing policy](docs/CODE_SIGNING.md) | Assinatura Authenticode, SignPath, privacidade e verificaÁ„o |
+| [Changelog](CHANGELOG.md) | Hist√≥rico de vers√µes |
+| [Publica√ß√£o de releases](docs/RELEASING.md) | Versionamento, tag, GitHub Actions e checklist |
+| [Code signing policy](docs/CODE_SIGNING.md) | Assinatura Authenticode, SignPath, privacidade e verifica√ß√£o |
 | [Temas](docs/TEMAS.md) | Manual de desenvolvimento de temas ZIP (app.css, services.css, services.js, app.html) |
-| [Backup](docs/BACKUP.md) | Exportar/importar configuraÁıes, fotos e temas (sem sessıes) |
-| [ContribuiÁ„o](CONTRIBUTING.md) | Como contribuir, padrıes e testes |
-| [SeguranÁa](SECURITY.md) | Como relatar vulnerabilidades |
-| [AtribuiÁ„o](NOTICE.md) | CrÈditos, licenÁa e marcas |
+| [Backup](docs/BACKUP.md) | Exportar/importar configura√ß√µes, fotos e temas (sem sess√µes) |
+| [Contribui√ß√£o](CONTRIBUTING.md) | Como contribuir, padr√µes e testes |
+| [Seguran√ßa](SECURITY.md) | Como relatar vulnerabilidades |
+| [Atribui√ß√£o](NOTICE.md) | Cr√©ditos, licen√ßa e marcas |
 
-## LimitaÁıes conhecidas
+## Limita√ß√µes conhecidas
 
-- **Windows 10/11 x64 e Linux x86_64.** N„o h· build oficial para macOS nem para ARM.
-- No Linux, a bandeja depende do AppIndicator do ambiente; o OTA integrado È exclusivo do
+- **Windows 10/11 x64 e Linux x86_64.** N√£o h√° build oficial para macOS nem para ARM.
+- No Linux, a bandeja depende do AppIndicator do ambiente; o OTA integrado √© exclusivo do
   Windows (no Linux, reinstale o `.deb`/`.rpm`).
-- Clientes **n„o oficiais** de WhatsApp e Telegram; mudanÁas nas versıes web podem quebrar
+- Clientes **n√£o oficiais** de WhatsApp e Telegram; mudan√ßas nas vers√µes web podem quebrar
   recursos.
 - O app precisa estar aberto (inclusive na bandeja) para receber e notificar mensagens.
-- Limite de **16 contas** (somando todos os serviÁos).
-- O instalador **n„o È assinado**; o SmartScreen exibir· aviso atÈ que haja assinatura de cÛdigo.
+- Limite de **16 contas** (somando todos os servi√ßos).
+- O instalador **n√£o √© assinado**; o SmartScreen exibir√° aviso at√© que haja assinatura de c√≥digo.
 - A captura de foto do perfil (WhatsApp, Telegram, Discord e Instagram) depende do layout
-  atual de cada p·gina web; se n„o encontrar a imagem, envie uma do computador.
-- O Telegram Web pode exigir login/verificaÁ„o adicional e depende de disponibilidade do
-  serviÁo na sua regi„o/rede.
-- O Nexora n„o importa automaticamente os dados do WappHub 4.x.
+  atual de cada p√°gina web; se n√£o encontrar a imagem, envie uma do computador.
+- O Telegram Web pode exigir login/verifica√ß√£o adicional e depende de disponibilidade do
+  servi√ßo na sua regi√£o/rede.
+- O Nexora n√£o importa automaticamente os dados do WappHub 4.x.
 
 ## Contribuindo
 
-ContribuiÁıes s„o bem-vindas ó cÛdigo, traduÁıes, documentaÁ„o e relatos de bugs. Leia
-**[CONTRIBUTING.md](CONTRIBUTING.md)** e abra uma issue usando os templates do repositÛrio.
-Para vulnerabilidades, siga **[SECURITY.md](SECURITY.md)** (n„o abra issue p˙blica).
+Contribui√ß√µes s√£o bem-vindas ‚Äî c√≥digo, tradu√ß√µes, documenta√ß√£o e relatos de bugs. Leia
+**[CONTRIBUTING.md](CONTRIBUTING.md)** e abra uma issue usando os templates do reposit√≥rio.
+Para vulnerabilidades, siga **[SECURITY.md](SECURITY.md)** (n√£o abra issue p√∫blica).
 
-## LicenÁa e crÈditos
+## Apoie o projeto
 
-- **Nexora** © 2026 contribuidores do Nexora ó **GPL-3.0-or-later**.
-- Fork do **[ZapZap](https://github.com/rafatosta/zapzap)** © Rafael Tosta ó GPL-3.0.
-- Õcone prÛprio do Nexora; bibliotecas de terceiros sob suas respectivas licenÁas
+O Nexora √© gratuito e de c√≥digo aberto. Se ele √© √∫til pra ti e tu quiser apoiar o desenvolvimento cont√≠nuo, qualquer contribui√ß√£o √© muito bem-vinda.
+
+- [Doar via LivePix](https://livepix.gg/seerjo0)
+- [Doar via Ko-fi](https://ko-fi.com/seerjo0)
+
+## Licen√ßa e cr√©ditos
+
+- **Nexora** ¬© 2026 contribuidores do Nexora ‚Äî **GPL-3.0-or-later**.
+- Fork do **[ZapZap](https://github.com/rafatosta/zapzap)** ¬© Rafael Tosta ‚Äî GPL-3.0.
+- √çcone pr√≥prio do Nexora; bibliotecas de terceiros sob suas respectivas licen√ßas
   (Tauri, WebView2, `notify-rust`, entre outras).
-- ìWhatsAppî e ìMetaî s„o marcas da Meta Platforms, Inc.; ìTelegramî È marca do Telegram
-  FZ-LLC. Este projeto n„o È afiliado a nenhuma delas.
+- ‚ÄúWhatsApp‚Äù e ‚ÄúMeta‚Äù s√£o marcas da Meta Platforms, Inc.; ‚ÄúTelegram‚Äù √© marca do Telegram
+  FZ-LLC. Este projeto n√£o √© afiliado a nenhuma delas.
 
-O texto completo est· em [LICENSE](LICENSE) e os crÈditos em [NOTICE.md](NOTICE.md).
+O texto completo est√° em [LICENSE](LICENSE) e os cr√©ditos em [NOTICE.md](NOTICE.md).
 
 ---
 
