@@ -61,7 +61,7 @@ jobs:
           echo "Release alvo: $tag"
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # Sempre compila a tag da release alvo (dispatch, release publicada ou
           # chamada direta pelo workflow do Windows).
