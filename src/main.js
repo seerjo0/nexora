@@ -621,9 +621,9 @@ function getThemeCss(preset) {
 
 function buildModsAssets(activeIds, themePreset) {
   const cssParts = [], textRules = [];
-  // CSS do tema para os serviços (WhatsApp/Telegram/Discord)
-  const theme = getThemeCss(themePreset);
-  if (theme.service) cssParts.push(`/* tema: ${presetName(themePreset)} */\n${theme.service}`);
+  // Presets de cores afetam apenas a casha do app (via THEME_VARS).
+  // Para personalizar as páginas dos serviços (WhatsApp/Telegram/Discord)
+  // o usuário deve instalar um tema ZIP (services.css/services.js).
   for (const m of MODS) {
     if (!activeIds.includes(m.id)) continue;
     if (m.css) cssParts.push(`/* mod: ${m.name} */\n${m.css}`);

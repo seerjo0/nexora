@@ -128,7 +128,7 @@ body {
 /* Hibernação de perfil: botão ⏻ apenas ícone, ao lado do avatar do perfil */
 .account-row { position: relative; display: flex; align-items: center; }
 .account .avatar { margin-right: 24px; }
-.account.hibernated { opacity: .65; }
+.account.hibernated { opacity: .65; filter: grayscale(.45); }
 .account.hibernated .account-name { font-style: italic; }
 .account-toggle {
   position: absolute; left: 46px; top: 50%; transform: translateY(-50%);
