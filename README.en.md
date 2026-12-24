@@ -299,6 +299,13 @@ Contributions are welcome — code, translations, docs and bug reports. Read
 **[CONTRIBUTING.md](CONTRIBUTING.md)** and use the issue templates. For security issues,
 follow **[SECURITY.md](SECURITY.md)** (do not open a public issue).
 
+## Support & donate
+
+Nexora is free and open source. If it's useful to you and you'd like to support its continued development, any contribution is genuinely appreciated.
+
+- [Donate via LivePix](https://livepix.gg/seerjo0)
+- [Donate via Ko-fi](https://ko-fi.com/seerjo0)
+
 ## License and credits
 
 - **Nexora** © 2026 Nexora contributors — **GPL-3.0-or-later**.
