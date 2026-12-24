@@ -16,6 +16,11 @@
 </p>
 
 <p>
+  <a href="https://livepix.gg/seerjo0"><img src="https://img.shields.io/badge/Doar-LivePix-00C853?style=flat-square&logo=pix&logoColor=white" alt="Doar via LivePix"></a>
+  <a href="https://ko-fi.com/seerjo0"><img src="https://img.shields.io/badge/Doar-Ko--fi-FF5E5B?style=flat-square&logo=kofi&logoColor=white" alt="Doar via Ko-fi"></a>
+</p>
+
+<p>
   <b>Português</b> ·
   <a href="README.en.md">English</a> ·
   <a href="https://github.com/seerjo0/Nexora/releases/latest">Download</a> ·
@@ -341,10 +346,12 @@ Para vulnerabilidades, siga **[SECURITY.md](SECURITY.md)** (não abra issue púb
 
 ## Apoie o projeto
 
-O Nexora é gratuito e de código aberto. Se ele é útil pra ti e tu quiser apoiar o desenvolvimento contínuo, qualquer contribuição é muito bem-vinda.
+O Nexora é gratuito, sem telemetria e mantido por uma pessoa só. Qualquer valor, por menor que seja, ajuda a manter o desenvolvimento ativo e cuidar de cada detalhe.
 
-- [Doar via LivePix](https://livepix.gg/seerjo0)
-- [Doar via Ko-fi](https://ko-fi.com/seerjo0)
+<p align="center">
+  <a href="https://livepix.gg/seerjo0"><img src="https://img.shields.io/badge/Doar-LivePix-00C853?style=flat-square&logo=pix&logoColor=white" alt="Doar via LivePix" height="32"></a>
+  <a href="https://ko-fi.com/seerjo0"><img src="https://img.shields.io/badge/Doar-Ko--fi-FF5E5B?style=flat-square&logo=kofi&logoColor=white" alt="Doar via Ko-fi" height="32"></a>
+</p>
 
 ## Licença e créditos
 

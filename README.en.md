@@ -16,6 +16,11 @@
 </p>
 
 <p>
+  <a href="https://livepix.gg/seerjo0"><img src="https://img.shields.io/badge/Donate-LivePix-00C853?style=flat-square&logo=pix&logoColor=white" alt="Donate via LivePix"></a>
+  <a href="https://ko-fi.com/seerjo0"><img src="https://img.shields.io/badge/Donate-Ko--fi-FF5E5B?style=flat-square&logo=kofi&logoColor=white" alt="Donate via Ko-fi"></a>
+</p>
+
+<p>
   <a href="README.md">Português</a> ·
   <b>English</b> ·
   <a href="https://github.com/seerjo0/Nexora/releases/latest">Download</a> ·
@@ -301,10 +306,12 @@ follow **[SECURITY.md](SECURITY.md)** (do not open a public issue).
 
 ## Support & donate
 
-Nexora is free and open source. If it's useful to you and you'd like to support its continued development, any contribution is genuinely appreciated.
+Nexora is free, has no telemetry, and is maintained by one person. Any amount, however small, helps keep development active and every detail cared for.
 
-- [Donate via LivePix](https://livepix.gg/seerjo0)
-- [Donate via Ko-fi](https://ko-fi.com/seerjo0)
+<p align="center">
+  <a href="https://livepix.gg/seerjo0"><img src="https://img.shields.io/badge/Donate-LivePix-00C853?style=flat-square&logo=pix&logoColor=white" alt="Donate via LivePix" height="32"></a>
+  <a href="https://ko-fi.com/seerjo0"><img src="https://img.shields.io/badge/Donate-Ko--fi-FF5E5B?style=flat-square&logo=kofi&logoColor=white" alt="Donate via Ko-fi" height="32"></a>
+</p>
 
 ## License and credits
 
