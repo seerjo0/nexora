@@ -341,6 +341,16 @@ Contribuições são bem-vindas — código, traduções, documentação e relat
 Para vulnerabilidades, siga **[SECURITY.md](SECURITY.md)** (não abra issue pública).
 
 ## Apoie o projeto
+<<<<<<< HEAD
+=======
+
+O Nexora é gratuito e de código aberto. Se ele é útil pra ti e tu quiser apoiar o desenvolvimento contínuo, qualquer contribuição é muito bem-vinda.
+
+- [Doar via LivePix](https://livepix.gg/seerjo0)
+- [Doar via Ko-fi](https://ko-fi.com/seerjo0)
+
+## Licen�a e cr�ditos
+>>>>>>> 3a38896 (docs: adiciona links de doacao (LivePix e Ko-fi))
 
 O Nexora é gratuito e de código aberto. Se ele é útil pra ti e tu quiser apoiar o desenvolvimento contínuo, qualquer contribuição é muito bem-vinda.
 
