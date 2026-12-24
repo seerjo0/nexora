@@ -8,6 +8,17 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
+## [6.6.3] — 2026-12-24
+
+Notas de lançamento: [docs/releases/v6.6.3.md](docs/releases/v6.6.3.md).
+
+### Corrigido
+
+- **Barra lateral recolhida**: a bolha de não lidas (incluindo `99+`) foi reduzida e ancorada no
+  canto superior do avatar, eliminando a barra de rolagem horizontal na parte inferior da lista
+  de contas. `.accounts` agora bloqueia `overflow-x`, usa scrollbar vertical fina e os elementos
+  da barra respeitam a largura disponível.
+
 ## [6.6.2] — 2026-12-24
 
 Notas de lançamento: [docs/releases/v6.6.2.md](docs/releases/v6.6.2.md).

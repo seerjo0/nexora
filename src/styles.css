@@ -52,8 +52,8 @@ body {
 .sidebar.collapsed { width: 56px; flex: 0 0 56px; padding: var(--pad) 4px; }
 .sidebar.collapsed .brand-text,
 .sidebar.collapsed .account-name { display: none; }
-.sidebar.collapsed .account { justify-content: center; padding: var(--pad) 0; }
-.sidebar.collapsed .badge { position: absolute; margin-top: -20px; margin-left: 20px; }
+.sidebar.collapsed .account-row { width: 100%; max-width: 100%; justify-content: center; }
+.sidebar.collapsed .account { justify-content: center; padding: var(--pad) 2px; }
 /* rodapé responsivo: empilha os botões p/ não sumirem ao colapsar */
 .sidebar.collapsed .sidebar-footer { flex-direction: column; align-items: center; gap: 4px; }
 .sidebar.collapsed .icon-btn { width: 32px; height: 32px; font-size: 15px; }
@@ -89,7 +89,15 @@ body {
   border-radius: 7px; font-size: 12px;
 }
 
-.accounts { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.accounts {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; margin: 8px 0;
+  overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.accounts::-webkit-scrollbar { width: 6px; height: 0; }
+.accounts::-webkit-scrollbar-track { background: transparent; }
+.accounts::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+.sidebar.collapsed .accounts { gap: 6px; }
 .account {
   display: flex; align-items: center; gap: 10px; width: 100%;
   padding: var(--pad) 10px; border: 1px solid transparent; border-radius: var(--radius);
@@ -106,9 +114,16 @@ body {
 .service-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; margin-left: -4px; }
 .sidebar.collapsed .service-dot { display: none; }
 .badge {
-  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
-  background: #e01b24; color: #fff; font-size: 11px; font-weight: 700;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; flex: 0 0 auto;
+  background: #e01b24; color: #fff; font-size: 10px; font-weight: 700;
   display: grid; place-items: center;
+}
+/* Colapsada: bolha compacta no canto superior do avatar, sem estourar a largura */
+.sidebar.collapsed .account-row .badge {
+  position: absolute; top: 2px; right: 2px; margin: 0;
+  min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px;
+  font-size: 9px; line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
 }
 /* Hibernação de perfil: botão ⏻ apenas ícone, ao lado do avatar do perfil */
 .account-row { position: relative; display: flex; align-items: center; }
