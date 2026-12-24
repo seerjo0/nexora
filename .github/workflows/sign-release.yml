@@ -1,6 +1,9 @@
 name: Sign Windows release (SignPath)
 
 # Assinatura manual de uma release já publicada via SignPath Foundation (OSS).
+# Reconstrói os binários a partir da tag publicada (para verificação de origem pelo
+# Trusted Build System GitHub.com da SignPath), envia o pacote à SignPath e atualiza
+# os assets da release com os binários assinados.
 # Requer: SIGNPATH_API_TOKEN (secret) e SIGNPATH_ORGANIZATION_ID,
 # SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG (variables).
 # A aprovação da solicitação de assinatura é feita por um aprovador no painel SignPath.
@@ -10,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag da release publicada (ex.: v6.5.0)"
+        description: "Tag da release publicada (ex.: v6.6.0)"
         required: true
         type: string
 
@@ -24,12 +27,11 @@ concurrency:
 
 jobs:
   sign:
-    name: Assinar artefatos Windows e atualizar release
+    name: Recompilar, assinar via SignPath e atualizar release
     runs-on: windows-latest
     if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_SIGNING_POLICY_SLUG != '' }}
     env:
       HAS_SIGNPATH_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
-      HAS_TAURI_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -39,10 +41,12 @@ jobs:
         shell: pwsh
         run: |
           if ($env:HAS_SIGNPATH_TOKEN -ne 'true') { throw "Configure o secret SIGNPATH_API_TOKEN." }
-          if ($env:HAS_TAURI_KEY -ne 'true') { throw "Configure o secret TAURI_SIGNING_PRIVATE_KEY para reassinar o latest.json." }
+          if ($env:TAURI_SIGNING_PRIVATE_KEY -eq '') { throw "Configure o secret TAURI_SIGNING_PRIVATE_KEY para reassinar o latest.json." }
 
-      - name: Checkout
+      - name: Checkout da tag publicada
         uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -50,21 +54,40 @@ jobs:
           node-version: 20
           cache: npm
 
+      - name: Setup Rust (stable MSVC)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Baixar artefatos da release e montar pacote não assinado
+      - name: Recompilar binários Windows a partir da tag
+        shell: pwsh
+        run: |
+          node "node_modules/@tauri-apps/cli/tauri.js" build --bundles nsis,msi
+          if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar os bundles Windows da tag ${{ inputs.tag }}" }
+
+      - name: Montar pacote não assinado
+        id: bundle
         shell: pwsh
         run: |
           $tag = "${{ inputs.tag }}"
           $version = $tag.TrimStart("v")
+          $conf = (Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).version
+          $pkg = (Get-Content "package.json" -Raw | ConvertFrom-Json).version
+          $cargo = (Select-String -Path "src-tauri/Cargo.toml" -Pattern '^version = "(.+)"').Matches.Groups[1].Value
+          if ($tag -ne $conf -or $tag -ne $pkg -or $tag -ne $cargo) {
+            throw "A tag $tag não corresponde às versões do código-fonte ($conf / $pkg / $cargo)."
+          }
           New-Item -ItemType Directory -Force -Path "unsigned" | Out-Null
-          gh release download $tag --dir unsigned `
-            --pattern "Nexora_${version}_x64-setup.exe" `
-            --pattern "Nexora_${version}_x64_*.msi" `
-            --pattern "Nexora_${version}_x64-portable.zip" --clobber
-          Expand-Archive "unsigned\Nexora_${version}_x64-portable.zip" -DestinationPath "unsigned\portable" -Force
-          Copy-Item "unsigned\portable\nexora.exe" "unsigned\nexora.exe" -Force
+          Copy-Item "src-tauri/target/release/bundle/nsis/Nexora_${version}_x64-setup.exe" "unsigned\" -Force
+          Copy-Item "src-tauri/target/release/bundle/msi/Nexora_${version}_x64_pt-BR.msi" "unsigned\" -Force
+          Copy-Item "src-tauri/target/release/bundle/msi/Nexora_${version}_x64_en-US.msi" "unsigned\" -Force
+          Copy-Item "src-tauri/target/release/nexora.exe" "unsigned\nexora.exe" -Force
           $files = @(
             "unsigned\Nexora_${version}_x64-setup.exe",
             "unsigned\Nexora_${version}_x64_pt-BR.msi",
@@ -72,10 +95,10 @@ jobs:
             "unsigned\nexora.exe"
           )
           foreach ($f in $files) {
-            if (-not (Test-Path $f)) { throw "Artefato ausente na release $tag : $f" }
+            if (-not (Test-Path $f)) { throw "Artefato ausente no build: $f" }
           }
           Compress-Archive -Path $files -DestinationPath "unsigned-bundle.zip" -Force
-          Write-Host "Pacote para SignPath: unsigned-bundle.zip"
+          Write-Host "Pacote para SignPath: unsigned-bundle.zip (versão $version)"
 
       - name: Upload unsigned artifact
         id: upload-unsigned
@@ -86,6 +109,13 @@ jobs:
           archive: false
           if-no-files-found: error
 
+      - name: Extrair versão da tag
+        id: release_version
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.tag }}".TrimStart("v")
+          "version=$version" >> $env:GITHUB_OUTPUT
+
       - name: Submit signing request to SignPath
         uses: SignPath/github-action-submit-signing-request@v3
         with:
@@ -95,6 +125,8 @@ jobs:
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
           artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_SLUG }}
           github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.release_version.outputs.version }}"
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 1800
           output-artifact-directory: signed

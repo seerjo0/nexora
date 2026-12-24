@@ -136,8 +136,10 @@ implementation is independent and distributed under the same GPL-3.0 license.
 
 1. Open the **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** page.
 2. Download **`Nexora_6.6.0_x64-setup.exe`** (NSIS, per-user install).
-3. Run it. The binary is **not code-signed**, so SmartScreen may show “Windows protected
-   your PC”. Click **More info → Run anyway**.
+3. Run it. Until a certificate is configured, the binary is **not code-signed**, so
+   SmartScreen may show “Windows protected your PC”. Click **More info → Run anyway**.
+   See the **[Code signing policy](docs/CODE_SIGNING.md)** for signing, privacy and
+   verification.
 4. Launch Nexora from the Start Menu shortcut.
 
 MSI installers (`pt-BR` and `en-US`) and a portable ZIP may also be published as release

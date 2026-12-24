@@ -335,16 +335,29 @@ release** por um aprovador do projeto.
    > Nexora é um fork com **reescrita independente em Rust/Tauri**, sem reuso de código Python
    > do upstream, o que facilita a análise de elegibilidade. A aprovação não é garantida.
 3. Após aprovação, no painel <https://app.signpath.io>:
+   - instale o **SignPath GitHub App** no repositório `seerjo0/nexora` (necessário para a
+     verificação de origem dos builds pelo conector do GitHub);
    - adicione o **Trusted build system `GitHub.com`** e vincule-o ao projeto;
    - configure a **signing policy** com certificado da SignPath Foundation e **aprovação
      manual**;
    - crie a **artifact configuration** (ex.: `nexora-windows`) para assinar os 4 binários de
-     uma vez dentro de um ZIP:
+     uma vez dentro de um ZIP, **com as restrições de metadados exigidas pelos termos da
+     SignPath Foundation** (`product-name = Nexora` e `product-version` igual à versão da
+     release, enviada pelo workflow via parâmetro `version`):
      ```xml
      <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+       <parameters>
+         <parameter name="version" required="true" />
+       </parameters>
        <zip-file>
-         <pe-file path="*.exe"><authenticode-sign/></pe-file>
-         <msi-file path="*.msi"><authenticode-sign/></msi-file>
+         <pe-file-set product-name="Nexora" product-version="${version}" file-version="${version}">
+           <include path="*.exe" max-matches="unbounded" />
+           <for-each><authenticode-sign /></for-each>
+         </pe-file-set>
+         <msi-file-set>
+           <include path="*.msi" max-matches="unbounded" />
+           <for-each><authenticode-sign /></for-each>
+         </msi-file-set>
        </zip-file>
      </artifact-configuration>
      ```
@@ -357,11 +370,14 @@ release** por um aprovador do projeto.
    "release-signing" | gh variable set SIGNPATH_SIGNING_POLICY_SLUG -R seerjo0/nexora
    "nexora-windows" | gh variable set SIGNPATH_ARTIFACT_CONFIG_SLUG -R seerjo0/nexora
    ```
-5. Para cada release publicada, aprove a solicitação no SignPath e execute o workflow manual
+5. Para cada release publicada, execute o workflow manual
    [`.github/workflows/sign-release.yml`](../.github/workflows/sign-release.yml) em
-   **Actions → Sign Windows release (SignPath) → Run workflow**, informando a tag (ex.: `v6.5.0`).
-   Ele baixa os assets, envia ao SignPath, verifica `signtool /pa`, reassina o `latest.json`
-   (minisign), recalcula `SHA256SUMS.txt` e substitui os assets da release.
+   **Actions → Sign Windows release (SignPath) → Run workflow**, informando a tag (ex.: `v6.6.0`),
+   e **aprove a solicitação no painel do SignPath** (confirmando que os binários correspondem
+   ao build da tag). Ele recompila os binários a partir da tag no próprio workflow (para a
+   verificação de origem do *Trusted build system*), envia o pacote ao SignPath, verifica
+   `signtool /pa`, reassina o `latest.json` (minisign), recalcula `SHA256SUMS.txt` e substitui
+   os assets da release.
 
 > [!IMPORTANT]
 > O [FAQ de desenvolvedores da Microsoft](https://learn.microsoft.com/en-us/defender-xdr/developer-faq)
