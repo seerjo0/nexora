@@ -85,7 +85,6 @@ mesma licença GPL-3.0.
 - **Isolamento real por conta**: cada conta usa um `data_directory` + `profile_identifier`
   exclusivos do webview (WebView2 no Windows, WebKitGTK no Linux), com cookies, IndexedDB,
   cache e storage separados.
-- **Hibernação de perfil**: use **Desabilitar** / **Habilitar** na barra lateral para fechar o webview de um perfil parado e liberar RAM, mantendo cookies e sessão salvos (sem precisar fazer login ao reabilitar).
 - **Arquitetura modular por serviço** no Rust: URL, hosts permitidos, prefixo de janela,
   cor e capacidades vêm de um registro de serviços — fácil de estender.
 - Conta “Pessoal” (WhatsApp) criada no primeiro acesso; criação de contas com serviço, nome e
@@ -104,15 +103,15 @@ mesma licença GPL-3.0.
 
 ### Links e navegação
 - **Links de conversa abrem na conta certa dentro do app**:
-  - `whatsapp://…`, `wa.me/…` e `api.whatsapp.com/send` ? WhatsApp Web;
-  - `tg://…`, `https://t.me/…` e `https://telegram.me/…` ? Telegram Web;
+  - `whatsapp://…`, `wa.me/…` e `api.whatsapp.com/send` → WhatsApp Web;
+  - `tg://…`, `https://t.me/…` e `https://telegram.me/…` → Telegram Web;
   - quando não há conta do serviço, o link vai para o navegador padrão.
 - **Deep links do Telegram** são convertidos para `https://web.telegram.org/a/#?tgaddr=…`,
   preservando usuário, post, convite e parâmetros suportados.
 - **Clique esquerdo em links externos abre no navegador padrão** e traz a janela do
   navegador para o primeiro plano, mesmo minimizada.
 - Links internos de cada serviço continuam dentro do app; os controles ficam em
-  **Configurações ? Avançado ? Links e protocolos**.
+  **Configurações → Avançado → Links e protocolos**.
 - **Arrastar-e-soltar arquivos** direto na conversa (HTML5 nativo).
 - Downloads com pasta configurável (seletor nativo de pastas), “Salvar como…” e abrir pasta
   ao concluir.
@@ -121,7 +120,7 @@ mesma licença GPL-3.0.
 ### Personalização e temas
 - **Personalização simples** em **Configurações > Personalização**: cor de destaque, tamanho da fonte, densidade compacta, barra lateral recolhida por padrão e **personalidade leve** (preset de cores, fonte do sistema, sliders de arredondamento/espacamento/intensidade da cor e tinta discreta por perfil) — tudo em CSS puro, aplicado na hora, sem imagens, fontes baixadas nem efeitos de vidro.
 - **Base da personalização: temas ZIP.** Instale, aplique, **renomeie** e exclua temas na lista de temas instalados.
-- **Ordem dos perfis** em **Configurações > Contas e perfis** (botões `?`/`?`): a sidebar e os atalhos `Ctrl+1..9` seguem a mesma ordem salva.
+- **Ordem dos perfis** em **Configurações > Contas e perfis** (botões `↑`/`↓`): a sidebar e os atalhos `Ctrl+1..9` seguem a mesma ordem salva.
 - Formato do ZIP (raiz ou 1 subpasta): `app.css` (ou `*-app.css`) para a UI do Nexora, `services.css` (ou `*-services.css`) e `services.js` (ou `*-services.js`) para WhatsApp/Telegram Web e `app.html` (ou `*-app.html`) para a interface do app.
 - O HTML profundo é gerenciado **somente pelo tema importado** — não há mais campo de edição de HTML na interface.
 - Ao aplicar um tema, o Nexora salva a personalização e **recarrega automaticamente** as páginas dos perfis.
@@ -141,7 +140,7 @@ mesma licença GPL-3.0.
 - Estado da janela (tamanho, posição e maximização) persistido entre execuções.
 - **Atualizações OTA no Windows** pelos releases do GitHub: verificação automática ao iniciar,
   **aviso em destaque com “Baixar agora” ou “Depois”**, verificação manual e download/instalação
-  assinada em **Configurações ? Versão**. No Linux, atualize reinstalando o `.deb`/`.rpm` mais
+  assinada em **Configurações → Versão**. No Linux, atualize reinstalando o `.deb`/`.rpm` mais
   recente — os dados são preservados.
 
 ## Instalação
@@ -167,7 +166,7 @@ mesma licença GPL-3.0.
 2. Baixe **`Nexora_6.6.3_x64-setup.exe`** (NSIS, instalação por usuário).
 3. Execute o instalador. Enquanto não houver certificado configurado, o binário **não é
    assinado digitalmente** e o SmartScreen pode exibir “O Windows protegeu o computador”. Clique
-   em **Mais informações ? Executar assim mesmo**. Veja a
+   em **Mais informações → Executar assim mesmo**. Veja a
    **[Code signing policy](docs/CODE_SIGNING.md)** para assinatura, privacidade e verificação.
 4. Abra o Nexora pelo atalho do Menu Iniciar.
 
@@ -214,9 +213,9 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 nexora
 ### Primeiro acesso
 
 1. O Nexora cria a conta **Pessoal** e abre o WhatsApp Web.
-2. No celular, abra **WhatsApp ? Dispositivos conectados ? Conectar dispositivo** e leia o
+2. No celular, abra **WhatsApp → Dispositivos conectados → Conectar dispositivo** e leia o
    QR code exibido.
-3. Para uma conta de Telegram, clique em **+** (`Ctrl+N`), escolha **Telegram** e faça login
+3. Para uma conta de Telegram, clique em **＋** (`Ctrl+N`), escolha **Telegram** e faça login
    na janela que abrir.
 4. Pronto. Use a barra lateral para alternar entre as contas.
 
@@ -235,7 +234,7 @@ O Nexora tem **atualização OTA** baseada nos releases oficiais do GitHub:
 - ao iniciar, o app verifica **uma vez** se há uma versão nova, mostra um ponto no ícone de
   configurações e abre um aviso com as notas, **Baixar agora** e **Depois** (o “Depois” só vale
   para a execução atual);
-- em **Configurações ? Versão** você vê a versão atual, pode **verificar manualmente**, ler as
+- em **Configurações → Versão** você vê a versão atual, pode **verificar manualmente**, ler as
   notas e **baixar e instalar** com barra de progresso;
 - as atualizações são **assinadas digitalmente** e o app recusa pacotes sem assinatura válida;
 - o download vem de `github.com/seerjo0/nexora/releases/latest/download/latest.json`.
@@ -341,16 +340,6 @@ Contribuições são bem-vindas — código, traduções, documentação e relat
 Para vulnerabilidades, siga **[SECURITY.md](SECURITY.md)** (não abra issue pública).
 
 ## Apoie o projeto
-<<<<<<< HEAD
-=======
-
-O Nexora é gratuito e de código aberto. Se ele é útil pra ti e tu quiser apoiar o desenvolvimento contínuo, qualquer contribuição é muito bem-vinda.
-
-- [Doar via LivePix](https://livepix.gg/seerjo0)
-- [Doar via Ko-fi](https://ko-fi.com/seerjo0)
-
-## Licen�a e cr�ditos
->>>>>>> 3a38896 (docs: adiciona links de doacao (LivePix e Ko-fi))
 
 O Nexora é gratuito e de código aberto. Se ele é útil pra ti e tu quiser apoiar o desenvolvimento contínuo, qualquer contribuição é muito bem-vinda.
 
