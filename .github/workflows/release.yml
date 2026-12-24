@@ -174,3 +174,16 @@ jobs:
           $json | ConvertTo-Json -Depth 20 | Out-File "updater/latest.json" -Encoding utf8 -NoNewline
           gh release upload $tag "updater/latest.json" --clobber
           Write-Host "latest.json atualizado com as notas de $notesPath"
+
+  # Chamada direta (em vez de depender de `release: published`): o GitHub não
+  # dispara workflows a partir de eventos criados com GITHUB_TOKEN, então a
+  # publicação automática acima não ativaria o workflow do Linux.
+  linux:
+    name: Build and attach Linux packages
+    needs: release
+    uses: ./.github/workflows/release-linux.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+    permissions:
+      contents: write

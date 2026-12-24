@@ -2,13 +2,12 @@ name: Release (Linux)
 
 # Gera os pacotes .deb e .rpm e anexa à release já existente.
 #
-# Duas formas de disparar:
-#   • Actions → Release (Linux) → Run workflow, informando a tag (ex.: v5.2.0).
-#     Compila o branch/commit selecionado no topo (use `main`); útil para anexar
-#     os pacotes a um rascunho antes de publicar ou para preencher uma release
-#     antiga que ainda não tinha Linux.
-#   • Automaticamente quando uma release é publicada (release: published),
-#     compilando a própria tag.
+# Formas de disparar:
+#   • Automaticamente como job do workflow `Release` (workflow_call), após a
+#     publicação da release do Windows — é o caminho normal de cada tag.
+#   • Actions → Release (Linux) → Run workflow, informando a tag (ex.: v6.6.1),
+#     para preencher uma release antiga que ainda não tinha Linux.
+#   • Quando uma release é publicada manualmente na interface (release: published).
 #
 # O workflow do Windows continua sendo o dono do `latest.json` e das notas.
 
@@ -16,9 +15,19 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag da release existente (ex.: v5.2.0)"
+        description: "Tag da release existente (ex.: v6.6.1)"
         required: true
         type: string
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
   release:
     types: [published]
 
@@ -54,9 +63,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # No evento de release, compila a tag publicada. No dispatch, compila
-          # o branch/commit escolhido na interface (normalmente `main`).
-          ref: ${{ github.event.release.tag_name || github.ref }}
+          # Sempre compila a tag da release alvo (dispatch, release publicada ou
+          # chamada direta pelo workflow do Windows).
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
 
       - name: Verify tag matches app version
         shell: bash

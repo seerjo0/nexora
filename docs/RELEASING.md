@@ -6,7 +6,8 @@ repositório inclui dois workflows:
 - [`.github/workflows/release.yml`](../.github/workflows/release.yml) — Windows: compila e
   publica automaticamente ao enviar uma tag `v*`, incluindo o `latest.json` do OTA;
 - [`.github/workflows/release-linux.yml`](../.github/workflows/release-linux.yml) — Linux:
-  gera `.deb`/`.rpm` e anexa à release existente (manual ou ao publicar a release).
+  chamado automaticamente como job do workflow `Release` (ou manualmente para releases antigas);
+  gera `.deb`/`.rpm` e anexa à release existente.
 
 Desde a **5.1.0** o app tem **atualização OTA** via `tauri-plugin-updater`: a release precisa
 ser assinada (minisign) e incluir o `latest.json`. Sem isso o app não consegue atualizar.
@@ -140,34 +141,35 @@ Enviar a tag dispara o workflow **Release** (`.github/workflows/release.yml`).
 2. Confere se a tag `vX.Y.Z` bate com `tauri.conf.json`, `package.json` e `Cargo.toml`.
 3. `npm ci`.
 4. `tauri build --bundles nsis,msi` (release otimizado) **com assinatura** das atualizações.
-5. Cria/atualiza a release da tag como **rascunho** com NSIS + MSI + `.sig` + `latest.json`.
+5. Cria/publica a release da tag com NSIS + MSI + `.sig` + `latest.json`.
 6. Gera `Nexora_<versão>_x64-portable.zip` com o executável.
 7. Gera `SHA256SUMS.txt` para todos os assets.
-8. Anexa o ZIP e o `SHA256SUMS.txt` ao rascunho.
-9. Substitui as notas pelo conteúdo de `docs/releases/v<tag>.md`, se existir.
+8. Anexa o ZIP e o `SHA256SUMS.txt` à release e aplica as notas de `docs/releases/v<tag>.md`.
+9. Chama o job `linux` (`release-linux.yml` via `workflow_call`), que compila `.deb`/`.rpm` e
+   anexa à mesma release.
 
 Acompanhe em **Actions → Release**. Se falhar, o log mostra o passo e o comando exato.
 
-O workflow do Linux (`release-linux.yml`) é separado de propósito: ele não recompila o
-Windows, não cria uma versão nova e não altera `latest.json` nem as notas. Veja
-[Anexar os pacotes Linux](#71-anexar-os-pacotes-linux-debrpm).
+O workflow do Linux é chamado diretamente pelo `Release` porque o GitHub **não dispara workflows
+a partir de eventos (`release: published`) gerados com `GITHUB_TOKEN`**; assim os pacotes Linux
+saem automaticamente em toda tag. Ele não recompila o Windows, não cria versão nova e não altera
+`latest.json` nem as notas. Veja [Anexar os pacotes Linux](#71-anexar-os-pacotes-linux-debrpm).
 
-## 7. Revisar e publicar
+## 7. Revisar a release publicada
 
-1. Abra **Releases → rascunho da versão**.
+1. Abra **Releases → versão publicada**.
 2. Confira:
-   - tag correta (`v5.2.0`);
-   - assets: `Nexora_5.2.0_x64-setup.exe`, MSIs, ZIP portátil, `SHA256SUMS.txt`;
+   - título `Nexora vX.Y.Z` e tag correta;
+   - assets Windows: `Nexora_X.Y.Z_x64-setup.exe`, MSIs, ZIP portátil, `SHA256SUMS.txt`;
    - **`latest.json`** e arquivos **`.sig`** (NSIS e MSI);
-   - se o workflow Linux já rodou: `.deb`, `.rpm`, `.sig` e `SHA256SUMS-linux.txt`;
+   - assets Linux: `.deb`, `.rpm`, `.sig` e `SHA256SUMS-linux.txt`;
    - notas e links.
-3. Baixe o instalador do próprio rascunho e teste uma instalação limpa.
-4. Clique em **Publish release**.
+3. Baixe o instalador da release e teste uma instalação limpa.
 
 > [!IMPORTANT]
-> O `latest.json` só fica disponível em
-> `https://github.com/seerjo0/nexora/releases/latest/download/latest.json` **depois de
-> publicar** (não basta o rascunho). Teste a atualização logo após publicar.
+> O `latest.json` fica disponível em
+> `https://github.com/seerjo0/nexora/releases/latest/download/latest.json` assim que a release
+> é publicada (sem rascunho). Teste a atualização logo após publicar.
 
 > [!IMPORTANT]
 > Não publique uma release sem testar o asset baixado. O build do CI pode diferir do local
@@ -179,20 +181,16 @@ O workflow [`.github/workflows/release-linux.yml`](../.github/workflows/release-
 compila no **Ubuntu 22.04** (`glibc 2.35+`) e anexa os pacotes à release **existente**. Ele não
 cria uma versão nova, não toca no `latest.json` e não sobrescreve as notas.
 
-Duas formas de disparar:
+Formas de disparar:
 
-- **Antes de publicar (recomendado):** com o rascunho já criado pelo workflow do Windows,
-  abra **Actions → Release (Linux) → Run workflow**, selecione o branch `main`, informe a tag
-  (`v5.2.0`) e aguarde. Os `.deb`/`.rpm`, assinaturas e `SHA256SUMS-linux.txt` entram no
-  rascunho; revise e publique.
-- **Depois de publicar:** o workflow também roda no evento `release: published` e anexa os
-  pacotes à release pública, compilando a tag publicada.
-
-> [!NOTE]
-> Releases publicadas **antes** deste workflow (como a 5.2.0 do Windows) não disparam o evento
-> `release: published` retroativamente. Nesse caso, use **Run workflow** com o branch `main` e
-> a tag da release: o build sai do código atual e os pacotes são anexados à release existente,
-> sem alterar `latest.json` nem as notas.
+- **Automático (padrão desde a correção):** o job `linux` do workflow `Release` chama
+  `release-linux.yml` via `workflow_call` com a tag recém-publicada, compilando a própria tag.
+- **Manual (releases antigas sem Linux):** abra **Actions → Release (Linux) → Run workflow**,
+  informe a tag (ex.: `v6.6.0`) e aguarde. Os `.deb`/`.rpm`, assinaturas e
+  `SHA256SUMS-linux.txt` são anexados à release existente, sem alterar `latest.json` nem as
+  notas.
+- **Publicação manual na UI:** o evento `release: published` continua funcionando quando a
+  release é publicada por um usuário (token de usuário), não por `GITHUB_TOKEN`.
 
 Para repetir, rode de novo com a mesma tag: os assets são substituídos (`--clobber`). Os
 segredos `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` são os mesmos do
@@ -400,7 +398,7 @@ release** por um aprovador do projeto.
 [ ] checklist manual executado (inclui aba Versão)
 [ ] commit + tag vX.Y.Z enviados
 [ ] workflow Release verde
-[ ] workflow Release (Linux) verde (se aplicável)
+[ ] job linux (packages .deb/.rpm) verde no workflow Release
 [ ] rascunho revisado (assets + latest.json + .sig + notas)
 [ ] pacotes Linux (.deb/.rpm) e SHA256SUMS-linux.txt anexados
 [ ] instalador baixado e testado
