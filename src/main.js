@@ -1013,13 +1013,7 @@ function renderAccounts() {
       ? `Desabilitar ${acc.name} — libera RAM mantendo a sessão salva`
       : `Habilitar ${acc.name} — reabre o perfil com a sessão salva`;
     toggle.setAttribute("aria-label", `${label} perfil ${acc.name}`);
-    const icon = document.createElement("span");
-    icon.className = "toggle-icon";
-    icon.textContent = "⏻";
-    const text = document.createElement("span");
-    text.className = "toggle-text";
-    text.textContent = label;
-    toggle.append(icon, text);
+    toggle.textContent = "⏻";
     toggle.onclick = (e) => { e.stopPropagation(); toggleAccountEnabled(acc.id, !active); };
 
     row.append(btn, toggle);

@@ -8,6 +8,16 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
+## [6.6.1] — 2026-12-24
+
+Notas de lançamento: [docs/releases/v6.6.1.md](docs/releases/v6.6.1.md).
+
+### Alterado
+
+- **Botão de hibernação na barra lateral**: agora é apenas o ícone ⏻, posicionado **ao lado do avatar
+  do perfil** (na mesma linha, sem empilhar), com o tooltip completo de *Desabilitar* / *Habilitar*.
+  Na barra recolhida (`Ctrl+B`), o ícone fica no canto do avatar.
+
 ## [6.6.0] — 2026-12-24
 
 Notas de lançamento: [docs/releases/v6.6.0.md](docs/releases/v6.6.0.md).
