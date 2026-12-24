@@ -579,3 +579,272 @@ body {
 [data-theme-preset="ragnarok"] .update-dot { background: linear-gradient(135deg, #42a5f5, #ffd54f); }
 [data-theme-preset="ragnarok"] .version-card { background: linear-gradient(135deg, rgba(66,165,245,.10), rgba(255,213,79,.10)); }
 [data-theme-preset="ragnarok"] .badge { background: #1565c0; }
+
+/* ========================================================================
+   v7.0.0 — Identidade "Aurora" (assinatura verde-azulado profundo)
+   Gradiente sutil só em detalhes (logo, conta ativa, badges, destaques).
+   Fonte display variável leve só para títulos/logo; resto = fonte do sistema.
+   ======================================================================== */
+
+/* Aurora: assinatura verde-azulado profundo */
+:root {
+  --aurora: #0f766e;            /* assinatura profunda */
+  --aurora-soft: rgba(15, 118, 110, 0.10);
+  --aurora-gradient: linear-gradient(135deg, #0f766e, #14b8a6);
+  --aurora-accent-text: #ffffff;
+  /* Fonte display (títulos/logo) — stack local leve, sem arquivo de fonte pesado */
+  --font-display: "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Logo da marca com gradiente sutil só no detalhe */
+.brand-logo {
+  box-shadow: 0 2px 8px var(--aurora-soft);
+}
+.brand-logo.aurora {
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  background: var(--aurora-gradient);
+  -webkit-mask-composite: destination-out;
+  mask-composite: exclude;
+}
+
+/* Conta ativa — destaque Aurora no border e sombra */
+.account.active {
+  border-color: var(--aurora);
+  box-shadow: 0 3px 12px var(--aurora-soft);
+}
+
+/* Badge de não lidas — pulso discreto ao chegar mensagem */
+.badge {
+  background: #e01b24;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.badge.pulse {
+  animation: badgePulse 1.2s ease-in-out infinite;
+}
+@keyframes badgePulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(224,27,36,.4); }
+  50% { transform: scale(1.12); box-shadow: 0 0 0 6px rgba(224,27,36,.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge.pulse { animation: none; }
+}
+
+/* Estado vazio — SVG inline leve + frase do dia */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; padding: 40px 24px; text-align: center; color: var(--muted);
+}
+.empty-state svg { width: 96px; height: 96px; opacity: .55; margin-bottom: 16px;
+  transition: opacity .15s ease, transform .15s ease; }
+.empty-state:hover svg { opacity: .75; transform: scale(1.05); }
+.empty-state p { margin: 4px 0; font-size: 15px; font-weight: 600; color: var(--text); }
+.empty-state .muted { font-size: 13px; margin-top: 6px; }
+
+/* ========================================================================
+   Splash screen (~800ms, fade+escala, não atrasa abertura de contas)
+   ======================================================================== */
+#splash {
+  position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center;
+  background: var(--surface); color: var(--text);
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+#splash.hidden { opacity: 0; pointer-events: none; }
+.splash-logo { width: 64px; height: 64px; border-radius: 18px; background: var(--aurora-gradient);
+  display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 24px;
+  animation: splashLogo 700ms cubic-bezier(0.2, 0, 0, 1) both; box-shadow: 0 4px 16px var(--aurora-soft); }
+.splash-text { margin-top: 16px; font-weight: 700; letter-spacing: .04em;
+  animation: splashFade 700ms cubic-bezier(0.2, 0, 0, 1) 100ms both; }
+@keyframes splashLogo {
+  from { transform: scale(.85); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+@keyframes splashFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #splash { transition: none; }
+  .splash-logo { animation: none; opacity: 1; transform: none; }
+  .splash-text { animation: none; opacity: 1; transform: none; }
+}
+
+/* ========================================================================
+   Busca global Ctrl+K — paleta sobreposta
+   ======================================================================== */
+#global-search {
+  position: fixed; inset: 0; z-index: 10001; display: none; grid: auto / 1fr;
+  align-items: start; padding-top: 70px;
+}
+#global-search.backdrop {
+  background: rgba(24,25,26,.42); backdrop-filter: blur(6px);
+}
+#global-search.backdrop[hidden] { display: none !important; }
+#global-search .search-card {
+  width: min(560px, 92vw); max-height: 72vh; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 80px rgba(0,0,0,.35);
+  display: flex; flex-direction: column; overflow: hidden; animation: slideDown 160ms ease both;
+}
+@keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+#global-search input {
+  width: 100%; padding: 12px 16px; border: none; border-bottom: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font-size: 15px; outline: none;
+}
+#global-search input::placeholder { color: var(--muted); }
+#global-search .search-results {
+  overflow-y: auto; max-height: 40vh; padding: 8px 0;
+}
+#global-search .search-item {
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px; cursor: pointer;
+  border: 1px solid transparent; transition: background .1s ease, border-color .1s ease;
+}
+#global-search .search-item:hover { background: var(--surface-2); border-color: var(--border); }
+#global-search .search-item.selected { background: color-mix(in srgb, var(--aurora) 10%, var(--surface)); border-color: var(--aurora); }
+#global-search .search-item .avatar { width: 32px; height: 32px; margin-right: 0; }
+#global-search .search-item .meta { flex: 1; min-width: 0; }
+#global-search .search-item .name { font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#global-search .search-item .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#global-search .search-item .badge { margin-left: 8px; }
+#global-search .search-empty { padding: 24px 16px; color: var(--muted); text-align: center; }
+#global-search .search-hint { padding: 10px 16px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); background: var(--surface-2); }
+@media (prefers-reduced-motion: reduce) {
+  #global-search .search-card { animation: none; }
+}
+
+/* ========================================================================
+   Indicador visual breve do perfil selecionado (Ctrl+Tab)
+   ======================================================================== */
+.account.cycling { outline: 2px solid var(--aurora); outline-offset: 2px;
+  animation: cyclingFlash 600ms ease both; }
+@keyframes cyclingFlash {
+  0%, 100% { box-shadow: 0 0 0 0 var(--aurora-soft); }
+  50% { box-shadow: 0 0 0 6px var(--aurora-soft); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account.cycling { animation: none; }
+}
+
+/* ========================================================================
+   Fade/slide ~150ms ao trocar conta/perfil
+   ======================================================================== */
+#content { transition: opacity 150ms ease; }
+#content.fading { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #content { transition: none; } }
+
+/* ========================================================================
+   Temas com história (além de claro/escuro/auto)
+   Aurora (assinatura), Hyrule (verde/dourado), Meia-noite (OLED preto), Papel (tons quentes)
+   ======================================================================== */
+[data-theme-preset="aurora"] {
+  --accent: #0f766e;
+  --accent-text: #ffffff;
+  --bg: #f0f7f6;
+  --surface: #ffffff;
+  --surface-2: #e3f2f1;
+  --text: #11443f;
+  --muted: #557a74;
+  --border: #b9dcd9;
+  --radius: 12px;
+}
+[data-theme-preset="aurora"] .btn.primary { background: #0f766e; border-color: transparent; }
+[data-theme-preset="aurora"] .settings-tab.active { background: #0f766e; }
+[data-theme-preset="aurora"] .account.active { background: color-mix(in srgb, #0f766e 14%, transparent); border-color: #0f766e; }
+[data-theme-preset="aurora"] .service-chip { background: #0f766e; }
+[data-theme-preset="aurora"] .badge { background: #0f766e; }
+[data-theme-preset="aurora"] .update-dot { background: linear-gradient(135deg, #0f766e, #14b8a6); }
+[data-theme-preset="aurora"] .version-card { background: linear-gradient(135deg, rgba(15,118,110,.10), rgba(20,184,166,.10)); }
+[data-theme-preset="aurora"] .account-toggle { border-color: #0f766e; color: #0f766e; }
+
+[data-theme-preset="hyrule"] {
+  --accent: #fcd34d;
+  --accent-text: #451a03;
+  --bg: #fbf9f2;
+  --surface: #ffffff;
+  --surface-2: #f3e8c9;
+  --text: #7c3a12;
+  --muted: #b45309;
+  --border: #e5d49a;
+  --radius: 10px;
+}
+[data-theme-preset="hyrule"] .btn.primary { background: #fcd34d; color: #451a03; border-color: transparent; }
+[data-theme-preset="hyrule"] .settings-tab.active { background: #fcd34d; color: #451a03; }
+[data-theme-preset="hyrule"] .account.active { background: color-mix(in srgb, #fcd34d 14%, transparent); border-color: #fcd34d; }
+[data-theme-preset="hyrule"] .service-chip { background: #fcd34d; color: #451a03; }
+[data-theme-preset="hyrule"] .badge { background: #fcd34d; color: #451a03; }
+[data-theme-preset="hyrule"] .update-dot { background: linear-gradient(135deg, #fcd34d, #a16207); }
+[data-theme-preset="hyrule"] .version-card { background: linear-gradient(135deg, rgba(252,211,77,.10), rgba(161,98,7,.10)); }
+
+[data-theme-preset="meia-noite"] {
+  --accent: #22c55e;
+  --accent-text: #000000;
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #0a0a0a;
+  --text: #ffffff;
+  --muted: #666666;
+  --border: #1a1a1a;
+  --radius: 8px;
+  color-scheme: dark;
+}
+[data-theme-preset="meia-noite"] .btn.primary { background: #22c55e; color: #000; border-color: transparent; }
+[data-theme-preset="meia-noite"] .settings-tab.active { background: #22c55e; color: #000; }
+[data-theme-preset="meia-noite"] .account.active { background: color-mix(in srgb, #22c55e 14%, transparent); border-color: #22c55e; }
+[data-theme-preset="meia-noite"] .service-chip { background: #22c55e; color: #000; }
+[data-theme-preset="meia-noite"] .badge { background: #22c55e; color: #000; }
+[data-theme-preset="meia-noite"] .update-dot { background: linear-gradient(135deg, #22c55e, #86efac); box-shadow: 0 0 10px rgba(34,197,94,.6); }
+[data-theme-preset="meia-noite"] .version-card { background: linear-gradient(135deg, rgba(34,197,94,.10), rgba(134,239,172,.08)); }
+
+[data-theme-preset="papel"] {
+  --accent: #d97706;
+  --accent-text: #ffffff;
+  --bg: #fdf3e3;
+  --surface: #ffffff;
+  --surface-2: #fde9c7;
+  --text: #7c3a12;
+  --muted: #9a3412;
+  --border: #fed7aa;
+  --radius: 14px;
+}
+[data-theme-preset="papel"] .btn.primary { background: #d97706; border-color: transparent; }
+[data-theme-preset="papel"] .settings-tab.active { background: #d97706; }
+[data-theme-preset="papel"] .account.active { background: color-mix(in srgb, #d97706 14%, transparent); border-color: #d97706; }
+[data-theme-preset="papel"] .service-chip { background: #d97706; }
+[data-theme-preset="papel"] .badge { background: #d97706; }
+[data-theme-preset="papel"] .update-dot { background: linear-gradient(135deg, #d97706, #f59e0b); }
+[data-theme-preset="papel"] .version-card { background: linear-gradient(135deg, rgba(217,119,6,.10), rgba(245,158,11,.10)); }
+
+/* ========================================================================
+   Modo foco — indicador na barra lateral e bandeja
+   ======================================================================== */
+.focus-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px;
+  border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: #e01b24; color: #fff; margin-left: 8px;
+  animation: focusPulse 2s ease-in-out infinite;
+}
+@keyframes focusPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .6; }
+}
+@media (prefers-reduced-motion: reduce) { .focus-badge { animation: none; } }
+
+/* ========================================================================
+   Respostas rápidas — lista nas configurações
+   ======================================================================== */
+.quick-replies-list { display: flex; flex-direction: column; gap: 6px; }
+.quick-reply-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2);
+}
+.quick-reply-item .nome { font-weight: 600; color: var(--text); }
+.quick-reply-item .texto { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.quick-reply-item .btn { font-size: 11px; padding: 3px 8px; }
+
+/* ========================================================================
+   Notificação "digitando..." na sidebar (só se houver sinal confiável na casca)
+   ======================================================================== */
+.typing-indicator {
+  font-size: 11px; font-style: italic; color: var(--muted); margin-left: 8px;
+  white-space: nowrap;
+}

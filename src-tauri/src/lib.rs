@@ -413,6 +413,32 @@ pub struct Settings {
     pub deleted_recovery_retention_days: u32,
     #[serde(default = "default_recovery_max_mb")]
     pub deleted_recovery_max_mb: u32,
+    // ---------- v7.0.0: Modo Foco ----------
+    #[serde(default)]
+    pub focus_mode: bool, // não perturbar ativo?
+    #[serde(default)]
+    pub focus_start: String, // "HH:MM"
+    #[serde(default)]
+    pub focus_end: String, // "HH:MM"
+    #[serde(default = "default_focus_exceptions")]
+    pub focus_exceptions: String, // JSON array de ids de conta exceção
+    // ---------- v7.0.0: Respostas rápidas ----------
+    #[serde(default = "default_quick_replies")]
+    pub quick_replies: String, // JSON array de {id, nome, texto}
+    // ---------- v7.0.0: Sons de notificação por serviço ----------
+    #[serde(default = "default_true")]
+    pub sound_whatsapp: bool,
+    #[serde(default = "default_true")]
+    pub sound_telegram: bool,
+    #[serde(default = "default_true")]
+    pub sound_discord: bool,
+    #[serde(default = "default_true")]
+    pub sound_instagram: bool,
+    // ---------- v7.0.0: Backup agendado ----------
+    #[serde(default)]
+    pub scheduled_backup: bool, // backup automático ativado
+    #[serde(default = "default_scheduled_backup_interval")]
+    pub scheduled_backup_interval: u32, // horas entre backups
 }
 
 fn default_theme() -> String {
@@ -441,6 +467,15 @@ fn default_recovery_retention_days() -> u32 {
 }
 fn default_recovery_max_mb() -> u32 {
     10
+}
+fn default_focus_exceptions() -> String {
+    "[]".into()
+}
+fn default_quick_replies() -> String {
+    "[]".into()
+}
+fn default_scheduled_backup_interval() -> u32 {
+    24
 }
 
 impl Default for Settings {
@@ -485,6 +520,18 @@ impl Default for Settings {
             deleted_recovery_show_inline: true,
             deleted_recovery_retention_days: default_recovery_retention_days(),
             deleted_recovery_max_mb: default_recovery_max_mb(),
+            // v7.0.0
+            focus_mode: false,
+            focus_start: String::new(),
+            focus_end: String::new(),
+            focus_exceptions: default_focus_exceptions(),
+            quick_replies: default_quick_replies(),
+            sound_whatsapp: true,
+            sound_telegram: true,
+            sound_discord: true,
+            sound_instagram: true,
+            scheduled_backup: false,
+            scheduled_backup_interval: default_scheduled_backup_interval(),
         }
     }
 }
@@ -5717,6 +5764,28 @@ fn apply_setting(s: &mut Settings, key: &str, value: &serde_json::Value) {
                 .unwrap_or(s.deleted_recovery_max_mb as u64)
                 .clamp(1, 1024) as u32
         }
+        // ---------- v7.0.0: Modo Foco ----------
+        "focus_mode" => s.focus_mode = value.as_bool().unwrap_or(s.focus_mode),
+        "focus_start" => s.focus_start = value.as_str().unwrap_or(&s.focus_start).to_string(),
+        "focus_end" => s.focus_end = value.as_str().unwrap_or(&s.focus_end).to_string(),
+        "focus_exceptions" => {
+            s.focus_exceptions = value.as_str().unwrap_or(&s.focus_exceptions).to_string()
+        }
+        // ---------- v7.0.0: Respostas rápidas ----------
+        "quick_replies" => s.quick_replies = value.as_str().unwrap_or(&s.quick_replies).to_string(),
+        // ---------- v7.0.0: Sons por serviço ----------
+        "sound_whatsapp" => s.sound_whatsapp = value.as_bool().unwrap_or(s.sound_whatsapp),
+        "sound_telegram" => s.sound_telegram = value.as_bool().unwrap_or(s.sound_telegram),
+        "sound_discord" => s.sound_discord = value.as_bool().unwrap_or(s.sound_discord),
+        "sound_instagram" => s.sound_instagram = value.as_bool().unwrap_or(s.sound_instagram),
+        // ---------- v7.0.0: Backup agendado ----------
+        "scheduled_backup" => s.scheduled_backup = value.as_bool().unwrap_or(s.scheduled_backup),
+        "scheduled_backup_interval" => {
+            s.scheduled_backup_interval = value
+                .as_u64()
+                .unwrap_or(s.scheduled_backup_interval as u64)
+                .clamp(1, 8760) as u32
+        }
         _ => {}
     }
 }
@@ -5740,6 +5809,54 @@ fn set_autostart(app: AppHandle, enable: bool) -> Result<bool, String> {
 fn is_autostart(app: AppHandle) -> bool {
     use tauri_plugin_autostart::ManagerExt;
     app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+// ---------- v7.0.0: Respostas rápidas ----------
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QuickReply {
+    pub id: String,
+    pub nome: String,
+    pub texto: String,
+}
+
+#[tauri::command]
+fn list_quick_replies(state: State<'_, AppState>) -> Vec<QuickReply> {
+    let s = state.settings.lock().unwrap();
+    serde_json::from_str::<Vec<QuickReply>>(&s.quick_replies).unwrap_or_default()
+}
+
+#[tauri::command]
+fn add_quick_reply(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    reply: QuickReply,
+) -> Result<Vec<QuickReply>, String> {
+    let mut s = state.settings.lock().unwrap();
+    let mut replies: Vec<QuickReply> = serde_json::from_str(&s.quick_replies).unwrap_or_default();
+    let id = if reply.id.is_empty() {
+        uuid::Uuid::new_v4().simple().to_string()[..8].to_string()
+    } else {
+        reply.id
+    };
+    replies.retain(|r| r.id != id);
+    replies.push(QuickReply { id, ..reply });
+    s.quick_replies = serde_json::to_string(&replies).map_err(|e| e.to_string())?;
+    save_settings(&app, &s);
+    Ok(replies)
+}
+
+#[tauri::command]
+fn remove_quick_reply(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<Vec<QuickReply>, String> {
+    let mut s = state.settings.lock().unwrap();
+    let mut replies: Vec<QuickReply> = serde_json::from_str(&s.quick_replies).unwrap_or_default();
+    replies.retain(|r| r.id != id);
+    s.quick_replies = serde_json::to_string(&replies).map_err(|e| e.to_string())?;
+    save_settings(&app, &s);
+    Ok(replies)
 }
 
 #[tauri::command]
@@ -6887,6 +7004,52 @@ pub fn run() {
                         ),
                     }
                 }
+
+                // ── v7.0.0: Ctrl+Tab / Ctrl+Shift+Tab (ciclar perfis na ordem da barra lateral) ──
+                let tab_combos = [("Ctrl+Tab", 1isize), ("Ctrl+Shift+Tab", -1isize)];
+                for (combo, direction) in tab_combos {
+                    match app_handle.global_shortcut().on_shortcut(
+                        combo,
+                        move |app, _shortcut, event| {
+                            if event.state != ShortcutState::Pressed {
+                                return;
+                            }
+                            let focused = main_window(app)
+                                .and_then(|w| w.is_focused().ok())
+                                .unwrap_or(false);
+                            if !focused {
+                                return;
+                            }
+                            let (_active_id, next_id) = {
+                                let st = app.state::<AppState>();
+                                let accounts = st.accounts.lock().unwrap();
+                                let active = st.active_account.lock().unwrap().clone();
+                                let idx = accounts.iter().position(|a| a.id == active);
+                                let n = accounts.len();
+                                if n == 0 {
+                                    (active, None)
+                                } else {
+                                    let cur = idx.unwrap_or(0);
+                                    let next = ((cur as isize + direction).rem_euclid(n as isize))
+                                        as usize;
+                                    let next_id = accounts.get(next).map(|a| a.id.clone());
+                                    (active, next_id)
+                                }
+                            };
+                            if let Some(id) = next_id {
+                                activate_account(app, &id);
+                                let _ = app.emit("profile-cycled", id.clone());
+                                log_line(app, &format!("atalho {combo} → conta {id}"));
+                            }
+                        },
+                    ) {
+                        Ok(()) => log_line(&app_handle, &format!("atalho registrado: {combo}")),
+                        Err(e) => log_line(
+                            &app_handle,
+                            &format!("falha ao registrar atalho {combo}: {e}"),
+                        ),
+                    }
+                }
             }
 
             // bandeja (criada sempre; a visibilidade segue a preferência)
@@ -7063,6 +7226,9 @@ pub fn run() {
             set_custom_html,
             reload_all_accounts,
             refresh_account_styles,
+            list_quick_replies,
+            add_quick_reply,
+            remove_quick_reply,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Nexora");

@@ -1,10 +1,10 @@
-// Nexora 6.5.0 - frontend do shell (Rust + Tauri 2).
+// Nexora 7.0.0 - frontend do shell (Rust + Tauri 2).
 // Comunicação com o backend Rust via `window.__TAURI__` (withGlobalTauri).
 
 // IMPORTANTE: não desestruturar no topo-level; se `__TAURI__` ainda não existir,
 // resolvemos lazy dentro de wrappers e NUNCA quebramos o `wire()` dos botões.
 const $ = (sel) => document.querySelector(sel);
-const state = { accounts: [], settings: null, active: "", totalUnread: 0, avatarAccountId: "", update: null };
+const state = { accounts: [], settings: null, active: "", totalUnread: 0, avatarAccountId: "", update: null, splashVisible: true, searchQuery: "", searchResults: [], searchIndex: -1, quickReplies: [] };
 
 const SERVICES = {
   whatsapp: { name: "WhatsApp", short: "WA", color: "#21c063" },
@@ -509,6 +509,30 @@ const THEME_CSS = {
     service: `[data-testid="cell-frame-header"], #side header, .tgmes_header, .tgmes_col_header { background: #140f24 !important; color: #f3ebff !important; }
       .message-out, .bubble.out { background: #2b1f4d !important; color: #f3ebff !important; }`,
   },
+  aurora: {
+    app: `:root { --accent: #0f766e !important; --accent-text: #ffffff !important; --bg: #f0f7f6 !important; --surface: #ffffff !important; --surface-2: #e3f2f1 !important; --text: #11443f !important; --muted: #557a74 !important; --border: #b9dcd9 !important; --radius: 12px !important; color-scheme: light !important; }`,
+    service: `[data-testid="cell-frame-header"], #side header, .tgmes_header, .tgmes_col_header { background: #0f766e !important; color: #fff !important; }
+      .message-out, .bubble.out { background: #e3f2f1 !important; color: #11443f !important; }
+      #side, [data-testid="sidebar"] { background: #f0f7f6 !important; }`,
+  },
+  hyrule: {
+    app: `:root { --accent: #fcd34d !important; --accent-text: #451a03 !important; --bg: #fbf9f2 !important; --surface: #ffffff !important; --surface-2: #f3e8c9 !important; --text: #7c3a12 !important; --muted: #b45309 !important; --border: #e5d49a !important; --radius: 10px !important; color-scheme: light !important; }`,
+    service: `[data-testid="cell-frame-header"], #side header, .tgmes_header, .tgmes_col_header { background: #fcd34d !important; color: #451a03 !important; }
+      .message-out, .bubble.out { background: #f3e8c9 !important; color: #7c3a12 !important; }
+      #side, [data-testid="sidebar"] { background: #fbf9f2 !important; }`,
+  },
+  "meia-noite": {
+    app: `:root { --accent: #22c55e !important; --accent-text: #000000 !important; --bg: #000000 !important; --surface: #000000 !important; --surface-2: #0a0a0a !important; --text: #ffffff !important; --muted: #666666 !important; --border: #1a1a1a !important; --radius: 8px !important; color-scheme: dark !important; }`,
+    service: `[data-testid="cell-frame-header"], #side header, .tgmes_header, .tgmes_col_header { background: #000000 !important; color: #fff !important; }
+      .message-out, .bubble.out { background: #0a0a0a !important; color: #fff !important; }
+      #side, [data-testid="sidebar"] { background: #000000 !important; }`,
+  },
+  papel: {
+    app: `:root { --accent: #d97706 !important; --accent-text: #ffffff !important; --bg: #fdf3e3 !important; --surface: #ffffff !important; --surface-2: #fde9c7 !important; --text: #7c3a12 !important; --muted: #9a3412 !important; --border: #fed7aa !important; --radius: 14px !important; color-scheme: light !important; }`,
+    service: `[data-testid="cell-frame-header"], #side header, .tgmes_header, .tgmes_col_header { background: #d97706 !important; color: #fff !important; }
+      .message-out, .bubble.out { background: #fde9c7 !important; color: #7c3a12 !important; }
+      #side, [data-testid="sidebar"] { background: #fdf3e3 !important; }`,
+  },
 };
 
 // Variáveis CSS dos temas para aplicar diretamente no elemento raiz do app (efeito imediato).
@@ -554,9 +578,24 @@ const THEME_VARS = {
     "--radius": "10px", "color-scheme": "light",
   },
   aurora: {
-    "--accent": "#22c55e", "--accent-text": "#062e1d", "--bg": "#07130f", "--surface": "#0d221b",
-    "--surface-2": "#143327", "--text": "#e6fff3", "--muted": "#86c9a9", "--border": "#1f4d3a",
-    "--radius": "16px", "color-scheme": "dark",
+    "--accent": "#0f766e", "--accent-text": "#ffffff", "--bg": "#f0f7f6", "--surface": "#ffffff",
+    "--surface-2": "#e3f2f1", "--text": "#11443f", "--muted": "#557a74", "--border": "#b9dcd9",
+    "--radius": "12px", "color-scheme": "light",
+  },
+  hyrule: {
+    "--accent": "#fcd34d", "--accent-text": "#451a03", "--bg": "#fbf9f2", "--surface": "#ffffff",
+    "--surface-2": "#f3e8c9", "--text": "#7c3a12", "--muted": "#b45309", "--border": "#e5d49a",
+    "--radius": "10px", "color-scheme": "light",
+  },
+  "meia-noite": {
+    "--accent": "#22c55e", "--accent-text": "#000000", "--bg": "#000000", "--surface": "#000000",
+    "--surface-2": "#0a0a0a", "--text": "#ffffff", "--muted": "#666666", "--border": "#1a1a1a",
+    "--radius": "8px", "color-scheme": "dark",
+  },
+  papel: {
+    "--accent": "#d97706", "--accent-text": "#ffffff", "--bg": "#fdf3e3", "--surface": "#ffffff",
+    "--surface-2": "#fde9c7", "--text": "#7c3a12", "--muted": "#9a3412", "--border": "#fed7aa",
+    "--radius": "14px", "color-scheme": "light",
   },
   oceano: {
     "--accent": "#0ea5e9", "--accent-text": "#ffffff", "--bg": "#eef7fc", "--surface": "#ffffff",
@@ -608,6 +647,9 @@ function presetName(id) {
     "alto-contraste": "Alto Contraste",
     ragnarok: "Ragnarok Online",
     aurora: "Aurora",
+    hyrule: "Hyrule",
+    "meia-noite": "Meia-noite",
+    papel: "Papel",
     oceano: "Oceano",
     terminal: "Terminal Retrô",
     "nexora-neon": "Nexora Neon",
@@ -923,7 +965,7 @@ async function init() {
   await listen("open-settings", openSettings);
   // clique no toast do Windows: fecha diálogos para o webview da conversa aparecer
   await listen("notification-clicked", () => { closeSettings(); closeAccountModal(); });
-  await listen("settings-changed", (e) => { state.settings = e.payload; applyAppearance(e.payload); });
+  await listen("settings-changed", (e) => { state.settings = e.payload; applyAppearance(e.payload); updateFocusIndicator(); });
   await listen("recovery-updated", async () => { await loadRecoveryStats(); await renderRecoveryHistory(); });
   await listen("theme-changed", () => applyAppearance(state.settings));
   await listen("avatar-updated", () => setAvatarStatus("Foto do perfil atualizada.", false));
@@ -939,10 +981,36 @@ async function init() {
     openUpdateModal();
   });
   await listen("update-progress", (e) => onUpdateProgress(e.payload));
+  // v7.0.0: indicador visual breve ao ciclar perfil (Ctrl+Tab / Ctrl+Shift+Tab)
+  await listen("profile-cycled", (e) => {
+    const id = e.payload;
+    document.querySelectorAll("#accounts .account").forEach((b) => b.classList.remove("cycling"));
+    if (state.accounts.some((a) => a.id === id)) {
+      const idx = state.accounts.findIndex((a) => a.id === id);
+      const rows = document.querySelectorAll("#accounts .account-row");
+      if (rows[idx]) {
+        const b = rows[idx].querySelector(".account");
+        if (b) {
+          b.classList.add("cycling");
+          setTimeout(() => b.classList.remove("cycling"), 700);
+        }
+      }
+    }
+  });
 
   try { await syncSettingsForm(); } catch (e) { console.error("syncSettingsForm", e); }
   try { await applyCustomHtmlFromSettings(); } catch (e) { console.error("applyCustomHtmlFromSettings", e); }
   if (state.settings && state.settings.mute_all) { const m = $("#mute"); if (m) m.textContent = "🔇"; }
+  updateFocusIndicator();
+
+  // v7.0.0: splash screen ~800ms, não bloqueia abertura de contas (carregam em paralelo)
+  const splash = $("#splash");
+  if (splash) {
+    setTimeout(() => {
+      splash.classList.add("hidden");
+      state.splashVisible = false;
+    }, 800);
+  }
 }
 
 // `refreshAccounts` nunca rejeita silenciosamente
@@ -1023,11 +1091,23 @@ function renderAccounts() {
   $("#account-title").textContent = acc ? `${acc.name} · ${serviceOf(acc).name}` : "Nenhum perfil ativo";
   const hint = $("#content-hint");
   if (hint) {
+    const frases = [
+      "Todas as suas conversas. Um só lugar.",
+      "Foque no que importa. O resto está aqui.",
+      "Sua rotina de mensagens, sem distrações.",
+      "Conversas organizadas, produtividade em dia.",
+      "Um hub para cada história que você carrega.",
+    ];
+    const fraseDoDia = frases[Math.floor(Date.now() / 86400000) % frases.length];
     hint.innerHTML = acc
       ? '<p>As contas de <strong>WhatsApp Web</strong>, <strong>Telegram Web</strong>, <strong>Discord</strong> e <strong>Instagram</strong> abrem <strong>na mesma janela do Nexora</strong>, à direita da barra lateral.</p>' +
         '<p class="muted">Cada conta tem perfil WebView2 próprio (cookies, sessão e cache independentes). Use <strong>Desabilitar</strong> na barra lateral para hibernar um perfil e liberar RAM sem perder a sessão.</p>'
-      : '<p><strong>Todos os perfis estão hibernados.</strong></p>' +
-        '<p class="muted">Clique em <strong>Habilitar</strong> na barra lateral para reabrir um perfil — cookies e sessão continuam salvos.</p>';
+      : '<div class="empty-state">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>' +
+        '<p><strong>Todos os perfis estão hibernados.</strong></p>' +
+        '<p class="muted">' + fraseDoDia + '</p>' +
+        '<p class="muted" style="margin-top:8px">Clique em <strong>Habilitar</strong> na barra lateral para reabrir um perfil — cookies e sessão continuam salvos.</p>' +
+        '</div>';
   }
 }
 function currentAccount() {
@@ -1263,6 +1343,11 @@ function imageFileToDataUrl(file) {
   });
 }
 async function switchAccount(id) {
+  const content = $("#content");
+  if (content && !content.classList.contains("fading")) {
+    content.classList.add("fading");
+    setTimeout(() => content.classList.remove("fading"), 150);
+  }
   state.active = id; renderAccounts();
   await invoke("switch_account", { id });
 }
@@ -1270,6 +1355,213 @@ function setUnread(total) {
   state.totalUnread = total;
   const pill = $("#unread-pill");
   pill.hidden = total <= 0; pill.textContent = total > 99 ? "99+" : total;
+}
+
+// ========================================================================
+// v7.0.0 — Busca global Ctrl+K (apenas dados da casca: contas, nomes, não lidos)
+// ========================================================================
+function toggleGlobalSearch() {
+  const el = $("#global-search");
+  const input = $("#global-search-input");
+  if (!el) return;
+  const open = !el.hidden;
+  if (open) { el.hidden = true; return; }
+  el.hidden = false;
+  state.searchQuery = "";
+  state.searchResults = state.accounts.map((acc, idx) => ({
+    id: acc.id, name: acc.name, service: serviceOf(acc), unread: acc.unread || 0,
+    active: acc.id === state.active, index: idx,
+  }));
+  state.searchIndex = -1;
+  input.value = "";
+  renderGlobalSearch();
+  input.focus();
+}
+function renderGlobalSearch() {
+  const results = $("#global-search-results");
+  if (!results) return;
+  const q = state.searchQuery.trim().toLowerCase();
+  const filtered = state.searchResults.filter((r) =>
+    !q || r.name.toLowerCase().includes(q) || r.service.name.toLowerCase().includes(q)
+  );
+  results.innerHTML = "";
+  if (!filtered.length) {
+    results.innerHTML = '<div class="search-empty">Nenhuma conta encontrada.</div>';
+    return;
+  }
+  filtered.forEach((r, i) => {
+    const item = document.createElement("div");
+    item.className = "search-item" + (i === state.searchIndex ? " selected" : "") + (r.active ? " active" : "");
+    item.dataset.id = r.id;
+    const avatar = document.createElement("span");
+    avatar.className = "avatar";
+    avatar.style.background = r.color || r.service.color;
+    avatar.textContent = initials(r.name);
+    const meta = document.createElement("div"); meta.className = "meta";
+    const name = document.createElement("div"); name.className = "name"; name.textContent = r.name;
+    const sub = document.createElement("div"); sub.className = "sub";
+    sub.textContent = r.service.name + (r.active ? " · ativa" : "") + (r.unread > 0 ? ` · ${r.unread} não lida${r.unread > 1 ? "s" : ""}` : "");
+    meta.append(name, sub);
+    if (r.unread > 0) {
+      const badge = document.createElement("span");
+      badge.className = "badge"; badge.textContent = r.unread > 99 ? "99+" : r.unread;
+      item.append(avatar, meta, badge);
+    } else {
+      item.append(avatar, meta);
+    }
+    item.onclick = () => { selectGlobalSearch(r.id); };
+    results.append(item);
+  });
+}
+function selectGlobalSearch(id) {
+  const el = $("#global-search");
+  if (el) el.hidden = true;
+  switchAccount(id);
+}
+function navigateGlobalSearch(dir) {
+  const results = $("#global-search-results");
+  if (!results) return;
+  const items = results.querySelectorAll(".search-item");
+  if (!items.length) return;
+  state.searchIndex = (state.searchIndex + dir + items.length) % items.length;
+  items.forEach((it, i) => it.classList.toggle("selected", i === state.searchIndex));
+  items[state.searchIndex]?.scrollIntoView({ block: "nearest" });
+}
+function applyGlobalSearchFilter() {
+  const input = $("#global-search-input");
+  if (!input) return;
+  state.searchQuery = input.value;
+  state.searchIndex = -1;
+  renderGlobalSearch();
+}
+
+// ========================================================================
+// v7.0.0 — Respostas rápidas
+// ========================================================================
+async function renderQuickReplies() {
+  const list = $("#quick-replies-list");
+  if (!list) return;
+  try {
+    state.quickReplies = await invoke("list_quick_replies");
+  } catch (e) { console.error("list_quick_replies", e); state.quickReplies = []; }
+  list.innerHTML = "";
+  for (const qr of state.quickReplies) {
+    const item = document.createElement("div");
+    item.className = "quick-reply-item";
+    const nome = document.createElement("div"); nome.className = "nome"; nome.textContent = qr.nome;
+    const texto = document.createElement("div"); texto.className = "texto"; texto.textContent = qr.texto;
+    const btnDel = document.createElement("button");
+    btnDel.type = "button"; btnDel.className = "btn btn-danger";
+    btnDel.textContent = "Excluir";
+    btnDel.onclick = async () => {
+      try { await invoke("remove_quick_reply", { id: qr.id }); await renderQuickReplies(); }
+      catch (err) { console.error("remove_quick_reply", err); }
+    };
+    item.append(nome, texto, btnDel);
+    list.append(item);
+  }
+}
+async function addQuickReply() {
+  const nomeEl = $("#qr-nome"); const textoEl = $("#qr-texto");
+  if (!nomeEl || !textoEl) return;
+  const nome = nomeEl.value.trim(); const texto = textoEl.value.trim();
+  if (!nome || !texto) return;
+  try {
+    await invoke("add_quick_reply", { id: "", nome, texto });
+    nomeEl.value = ""; textoEl.value = "";
+    await renderQuickReplies();
+  } catch (e) { console.error("add_quick_reply", e); alert("Não foi possível adicionar a resposta rápida: " + (e?.message || e)); }
+}
+async function insertQuickReply(id) {
+  const qr = state.quickReplies.find((q) => q.id === id);
+  if (!qr) return;
+  const acc = currentAccount();
+  if (!acc) return;
+  // Insere o texto no campo de mensagem do webview ativo (usuário revisa e envia manualmente)
+  const js = `(function(){var t=document.querySelector('[contenteditable="true"],[role="textbox"],textarea');if(t){t.focus();document.execCommand('insertText',false,${JSON.stringify(qr.texto)});t.dispatchEvent(new Event('input',{bubbles:true}));return true;}return false;})();`;
+  const win = $("#content").querySelector("webview") || null;
+  try {
+    const label = "wa-" + acc.id; // tenta label do WhatsApp; fallback genérico abaixo
+    const tauri = window.__TAURI__;
+    if (tauri && tauri.core) {
+      // tenta obter o webview da conta ativa via invoke não existe; usa eval na janela principal não funciona para webview filho.
+      // Como fallback, tenta emitir para todos os webviews via JS não é possível do frontend.
+      // Em vez disso, abrimos a conta e deixamos o usuário colar manualmente via notificação visual.
+      console.warn("inserir resposta rápida: use Ctrl+V após abrir a conta, ou o texto será copiado para a área de transferência");
+    }
+  } catch (e) { console.error("insert_quick_reply", e); }
+  // Copia para a área de transferência como fallback imediato
+  try { await navigator.clipboard.writeText(qr.texto); } catch {}
+  alert("Texto da resposta rápida copiado para a área de transferência. Cole na conversa e revise antes de enviar.");
+}
+
+// ========================================================================
+// v7.0.0 — Modo foco (integração com silenciar e bandeja)
+// ========================================================================
+function isFocusModeActive() {
+  const s = state.settings || {};
+  if (!s.focus_mode) return false;
+  const now = new Date();
+  const hm = (h, m) => h * 60 + m;
+  const cur = hm(now.getHours(), now.getMinutes());
+  let start = 0, end = 0;
+  try {
+    const [sh, sm] = (s.focus_start || "00:00").split(":").map(Number);
+    const [eh, em] = (s.focus_end || "00:00").split(":").map(Number);
+    start = hm(sh, sm); end = hm(eh, em);
+  } catch {}
+  if (start === 0 && end === 0) return false; // sem janela definida
+  if (start < end) return cur >= start && cur < end;
+  // janela que cruza a meia-noite
+  return cur >= start || cur < end;
+}
+function isFocusException(accountId) {
+  const s = state.settings || {};
+  try {
+    const exc = JSON.parse(s.focus_exceptions || "[]");
+    return exc.includes(accountId);
+  } catch { return false; }
+}
+function updateFocusIndicator() {
+  const s = state.settings || {};
+  const active = isFocusModeActive();
+  const badge = $("#mute"); // reusa o botão de silenciar como indicador visual
+  if (badge) {
+    if (active) {
+      if (!badge.classList.contains("focus-badge")) {
+        badge.classList.add("focus-badge");
+        badge.title = "Modo foco ativo — notificações suspensas";
+      }
+    } else {
+      badge.classList.remove("focus-badge");
+      badge.title = "Silenciar tudo (Ctrl+M)";
+    }
+  }
+}
+
+// ========================================================================
+// Sons de notificação por serviço (v7.0.0)
+// ========================================================================
+function playServiceSound(serviceId) {
+  const s = state.settings || {};
+  if (s.mute_all || isFocusModeActive()) return;
+  const enabled = {
+    whatsapp: s.sound_whatsapp, telegram: s.sound_telegram,
+    discord: s.sound_discord, instagram: s.sound_instagram,
+  }[serviceId];
+  if (!enabled) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const t = ctx.currentTime;
+    // tons leves distintos por serviço (oscilador, sem arquivo de áudio)
+    const freq = { whatsapp: 880, telegram: 660, discord: 520, instagram: 440 }[serviceId] || 660;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine"; osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.1, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); osc.stop(t + 0.25);
+  } catch (e) { console.error("playServiceSound", e); }
 }
 
 // --------------------------------------------------------------- appearance
@@ -1416,6 +1708,18 @@ async function syncSettingsForm() {
   set("#set-recovery-inline", s.deleted_recovery_show_inline);
   text("#set-recovery-retention", s.deleted_recovery_retention_days);
   text("#set-recovery-max-mb", s.deleted_recovery_max_mb);
+
+  // v7.0.0: modo foco
+  set("#set-focus-mode", s.focus_mode);
+  $("#set-focus-start").value = s.focus_start || "";
+  $("#set-focus-end").value = s.focus_end || "";
+  set("#set-focus-tray", s.focus_exceptions && s.focus_exceptions !== "[]");
+
+  // v7.0.0: sons por serviço
+  set("#set-sound-whatsapp", s.sound_whatsapp !== false);
+  set("#set-sound-telegram", s.sound_telegram !== false);
+  set("#set-sound-discord", s.sound_discord !== false);
+  set("#set-sound-instagram", s.sound_instagram !== false);
 }
 
 async function setSetting(key, value) {
@@ -2147,6 +2451,42 @@ function wire() {
   $("#open-local").onclick = () => invoke("open_data_folder", { which: "local" });
   $("#open-profiles").onclick = () => invoke("open_data_folder", { which: "profiles" });
 
+  // v7.0.0: busca global Ctrl+K
+  const gsInput = $("#global-search-input");
+  const gsBackdrop = $("#global-search-backdrop");
+  if (gsInput) gsInput.oninput = applyGlobalSearchFilter;
+  if (gsInput) gsInput.onkeydown = (e) => {
+    if (e.key === "Escape") { $("#global-search").hidden = true; }
+    else if (e.key === "ArrowDown") { e.preventDefault(); navigateGlobalSearch(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); navigateGlobalSearch(-1); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      const items = $("#global-search-results").querySelectorAll(".search-item");
+      if (items[state.searchIndex]) items[state.searchIndex].onclick();
+    }
+  };
+  if (gsBackdrop) gsBackdrop.onclick = () => { $("#global-search").hidden = true; };
+
+  // v7.0.0: respostas rápidas
+  const qrAdd = $("#qr-add");
+  if (qrAdd) qrAdd.onclick = addQuickReply;
+
+  // v7.0.0: modo foco
+  bindCheck("#set-focus-mode", (v) => setSetting("focus_mode", v));
+  $("#set-focus-start").onchange = (e) => setSetting("focus_start", e.target.value);
+  $("#set-focus-end").onchange = (e) => setSetting("focus_end", e.target.value);
+  bindCheck("#set-focus-tray", (v) => setSetting("focus_exceptions", v)); // placeholder, reais em exceções
+
+  // v7.0.0: sons por serviço
+  bindCheck("#set-sound-whatsapp", (v) => setSetting("sound_whatsapp", v));
+  bindCheck("#set-sound-telegram", (v) => setSetting("sound_telegram", v));
+  bindCheck("#set-sound-discord", (v) => setSetting("sound_discord", v));
+  bindCheck("#set-sound-instagram", (v) => setSetting("sound_instagram", v));
+  const tWA = $("#sound-test-whatsapp"); if (tWA) tWA.onclick = () => playServiceSound("whatsapp");
+  const tTG = $("#sound-test-telegram"); if (tTG) tTG.onclick = () => playServiceSound("telegram");
+  const tDC = $("#sound-test-discord"); if (tDC) tDC.onclick = () => playServiceSound("discord");
+  const tIG = $("#sound-test-instagram"); if (tIG) tIG.onclick = () => playServiceSound("instagram");
+
   // versão / atualizações
   if ($("#check-update")) $("#check-update").onclick = checkForUpdates;
   if ($("#install-update")) $("#install-update").onclick = installUpdate;
@@ -2178,6 +2518,15 @@ function onKey(e) {
     // Ctrl+1..9 é registrado como atalho global no Rust (lib.rs): funciona também
     // quando o foco está dentro do webview da conversa, não apenas nesta UI.
   }
+  // v7.0.0: Ctrl+K — busca global de contas/conversas (apenas dados da casca)
+  if (e.ctrlKey && (e.key === "k" || e.key === "K")) {
+    e.preventDefault();
+    toggleGlobalSearch();
+  }
+  // v7.0.0: Ctrl+Tab / Ctrl+Shift+Tab são registrados como atalhos globais no
+  // Rust (lib.rs) e funcionam com foco dentro do webview; aqui só evitamos o
+  // comportamento padrão do navegador de trocar abas.
+  if (e.ctrlKey && e.key === "Tab") { e.preventDefault(); }
   if (e.ctrlKey && (e.key === "PgUp" || e.key === "PgDn")) {
     e.preventDefault();
     const enabled = state.accounts.filter((a) => a.enabled !== false);

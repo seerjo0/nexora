@@ -7,6 +7,22 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body data-theme="auto">
+    <!-- ===================== Splash screen (v7.0.0) ===================== -->
+    <div id="splash">
+      <div class="splash-logo">N</div>
+      <div class="splash-text">Nexora</div>
+    </div>
+
+    <!-- ===================== Busca global Ctrl+K ===================== -->
+    <div id="global-search" hidden>
+      <div class="backdrop" id="global-search-backdrop"></div>
+      <div class="search-card">
+        <input type="text" id="global-search-input" placeholder="Buscar contas e conversas…" autocomplet="off" />
+        <div class="search-results" id="global-search-results"></div>
+        <div class="search-hint">Ctrl+K para abrir · ↑/↓ para navegar · Enter para abrir · Esc para fechar</div>
+      </div>
+    </div>
+
     <div id="app">
       <aside class="sidebar" id="sidebar">
         <div class="brand">
@@ -50,6 +66,9 @@
             <button class="settings-tab active" data-tab="geral">Geral</button>
             <button class="settings-tab" data-tab="aparencia">Aparência</button>
             <button class="settings-tab" data-tab="notificacoes">Notificações</button>
+            <button class="settings-tab" data-tab="foco">Modo foco</button>
+            <button class="settings-tab" data-tab="respostas-rapidas">Respostas rápidas</button>
+            <button class="settings-tab" data-tab="sons">Sons</button>
             <button class="settings-tab" data-tab="contas">Contas e perfis</button>
             <button class="settings-tab" data-tab="backup">Backup</button>
             <button class="settings-tab" data-tab="downloads">Downloads</button>
@@ -91,6 +110,69 @@
               <label class="row"><input type="checkbox" id="set-notif-message" /> Mostrar o conteúdo da mensagem</label>
               <button class="btn" id="set-notif-test" type="button">Testar notificação</button>
               <p class="note">O nome do perfil (ex.: Pessoal) aparece como título do toast; abaixo vem o contato e a prévia da mensagem.</p>
+            </section>
+
+            <!-- Modo foco (v7.0.0) -->
+            <section class="settings-panel" data-panel="foco">
+              <h2>Modo foco</h2>
+              <p class="note">Não perturbe: suspende notificações nativas em um horário configurável, com exceções por conta. Integra-se ao silenciar geral (Ctrl+M) e à bandeja.</p>
+              <fieldset class="group">
+                <legend>Configuração</legend>
+                <div class="settings-grid">
+                  <label class="row setting-item"><input type="checkbox" id="set-focus-mode" /> Ativar modo foco</label>
+                  <div class="setting-item">
+                    <span class="setting-label">Início</span>
+                    <div class="row"><input type="time" id="set-focus-start" /></div>
+                  </div>
+                  <div class="setting-item">
+                    <span class="setting-label">Término</span>
+                    <div class="row"><input type="time" id="set-focus-end" /></div>
+                  </div>
+                  <label class="row setting-item setting-wide"><input type="checkbox" id="set-focus-tray" /> Mostrar indicador de foco na barra lateral e bandeja</label>
+                </div>
+              </fieldset>
+              <fieldset class="group">
+                <legend>Exceções por conta (não silencia mesmo em foco)</legend>
+                <p class="note">Selecione as contas que continuam gerando notificações durante o modo foco.</p>
+                <div id="focus-exceptions-list" class="quick-replies-list"></div>
+                <p class="note">As exceções funcionam quando o serviço consegue identificar o remetente (caso contrário, o aviso chega normalmente).</p>
+              </fieldset>
+            </section>
+
+            <!-- Respostas rápidas (v7.0.0) -->
+            <section class="settings-panel" data-panel="respostas-rapidas">
+              <h2>Respostas rápidas</h2>
+              <p class="note">Modelos de texto gerenciáveis, inseridos na conversa ativa por atalho ou paleta. O usuário sempre revisa e envia manualmente — nunca há envio automático.</p>
+              <div id="quick-replies-list" class="quick-replies-list"></div>
+              <div class="row">
+                <input type="text" id="qr-nome" placeholder="Nome do modelo" />
+                <input type="text" id="qr-texto" placeholder="Texto da resposta rápida" />
+                <button id="qr-add" class="btn primary" type="button">Adicionar</button>
+              </div>
+              <p class="note">Atalho: Ctrl+Shift+R abre a paleta na conversa ativa. Insere o texto no campo de mensagem do serviço; você revisa e clica em enviar.</p>
+            </section>
+
+            <!-- Sons de notificação (v7.0.0) -->
+            <section class="settings-panel" data-panel="sons">
+              <h2>Sons de notificação</h2>
+              <p class="note">Sons distintos por serviço, arquivos leves e totalmente desativáveis. Ouve apenas quando o Nexora não está em modo foco (ou a conta está em exceções).</p>
+              <fieldset class="group">
+                <legend>Ativar por serviço</legend>
+                <div class="settings-grid">
+                  <label class="row setting-item"><input type="checkbox" id="set-sound-whatsapp" /> WhatsApp</label>
+                  <label class="row setting-item"><input type="checkbox" id="set-sound-telegram" /> Telegram</label>
+                  <label class="row setting-item"><input type="checkbox" id="set-sound-discord" /> Discord</label>
+                  <label class="row setting-item"><input type="checkbox" id="set-sound-instagram" /> Instagram</label>
+                  <label class="row setting-item"><input type="checkbox" id="set-sound-test" /> Ativar sons de teste</label>
+                </div>
+              </fieldset>
+              <div class="row">
+                <button id="sound-test-whatsapp" class="btn" type="button">Testar WhatsApp</button>
+                <button id="sound-test-telegram" class="btn" type="button">Testar Telegram</button>
+                <button id="sound-test-discord" class="btn" type="button">Testar Discord</button>
+                <button id="sound-test-instagram" class="btn" type="button">Testar Instagram</button>
+              </div>
+              <p class="note">Som do sistema (beep nativo) usado quando não há arquivo de áudio personalizado. Desative a opção geral em Configurações → Geral → Silenciar sons para desligar tudo.</p>
             </section>
 
             <!-- Contas e perfis -->

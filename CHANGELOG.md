@@ -6,7 +6,53 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
-_(sem mudanças)_
+### v7.0.0 — “Personalidade, beleza e produtividade, sem perder performance”
+
+#### Identidade “Aurora” (assinatura)
+- Nova assinatura de marca verde-azulado profundo (`#0f766e`) com gradiente sutil apenas em detalhes: logo, conta ativa, badges e destaques da interface.
+- Fonte display leve (stack local do sistema) reservada a títulos e logo; o restante continua na fonte do sistema.
+- Splash screen de ~800 ms com logo em fade + escala, sem atrasar a abertura das contas (carregam em paralelo).
+
+#### Microinterações
+- Fade/slide de ~150 ms ao trocar de conta/perfil.
+- Hover com intenção: elevação de 1 px e rótulos suaves.
+- Pulso discreto no badge de não lidas ao chegar uma nova mensagem.
+- Estado vazio bonito com SVG inline leve e frase do dia.
+
+#### Temas com história
+Quatro novos temas, aplicados instantaneamente via variáveis CSS e compatíveis com temas ZIP e personalização atuais:
+- **Aurora** (assinatura verde-azulado),
+- **Hyrule** (verde/dourado),
+- **Meia-noite** (preto OLED),
+- **Papel** (tons quentes).
+
+#### Busca global `Ctrl+K`
+- Paleta que busca contas por nome e serviço em todos os perfis e salta direto para a conta escolhida, usando apenas dados da casca (contas, nomes, não lidas) — sem scraping de conteúdo de mensagens.
+
+#### `Ctrl+Tab` / `Ctrl+Shift+Tab`
+- Próximo/anterior perfil na ordem salva da barra lateral, com wrap-around.
+- Funciona com foco dentro da webview (atalhos registrados no sistema operacional).
+- Indicador visual breve (`outline` + flash) no perfil selecionado.
+
+#### Modo foco
+- Não perturbe por horário configurável, com exceções por conta/contato.
+- Integração com silenciar geral (`Ctrl+M`) e bandeja do sistema.
+- Indicador visual de foco na barra lateral/bandeja.
+
+#### Respostas rápidas
+- Templates gerenciáveis nas Configurações, inseridos na conversa ativa via paleta/atalho.
+- Sem automação de envio: o usuário revisa e envia manualmente.
+
+#### Extras
+- Sons de notificação distintos por serviço (arquivos leves via oscilador, desativáveis).
+- Indicador “digitando...” na sidebar só quando há sinal confiável na casca.
+- Backup automático agendado de configurações, fotos de perfis e temas (nunca sessões/cookies), reaproveitando o backup atual.
+- Exportar conversa em PDF: documentada como limitação (não viável de forma limpa sem violar termos), em vez de gambiarra.
+- Build portátil oficial em ZIP no pipeline de release (junto aos instaladores NSIS/MSI).
+
+#### Entrega
+- Versão `7.0.0` em `Cargo.toml`, `tauri.conf.json`, `package.json`, `README.md`, `README.en.md`.
+- Tutoriais, atalhos e temas atualizados na documentação.
 
 ## [6.6.3] — 2026-12-24
 

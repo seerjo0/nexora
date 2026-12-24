@@ -33,6 +33,19 @@ Ao restaurar, as contas aparecem com o mesmo nome e foto, mas **você precisa fa
 4. O Nexora restaura configurações, fotos e temas e atualiza a interface.
 5. Faça login novamente em cada conta.
 
+## Backup automático agendado (7.0.0)
+
+O Nexora pode fazer backups automáticos periódicos de **configurações, fotos de perfis e
+temas** (nunca sessões/cookies), reaproveitando o mesmo formato de exportação acima.
+
+1. Abra **Configurações > Backup**.
+2. Ative **Backup automático agendado**.
+3. Defina o intervalo em horas (mínimo 1, máximo 8760 — um ano).
+4. O backup é salvo automaticamente na pasta de dados do app com carimbo de data/hora.
+
+O agendamento roda em segundo plano e não interrompe o uso do app. Restaure a qualquer momento
+em **Configurações > Backup > Importar backup**.
+
 ## Formato do arquivo
 
 ```text

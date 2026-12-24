@@ -81,6 +81,36 @@ O código upstream foi estudado (versão 7.5.2) para manter a paridade de funcio
 Não há reuso de código Python: a implementação é independente e o fork é distribuído sob a
 mesma licença GPL-3.0.
 
+## Novidades na 7.0.0
+
+**Identidade “Aurora”** — assinatura verde-azulado profundo com gradiente sutil apenas em
+detalhes (logo, conta ativa, badges, destaques); fonte display leve só para títulos/logo;
+splash de ~800 ms com fade + escala que não atrasa a abertura das contas.
+
+**Microinterações** — fade/slide ~150 ms ao trocar de conta, hover com intenção (elevação 1 px),
+pulso discreto no badge ao chegar mensagem e estado vazio com SVG inline leve + frase do dia.
+
+**Temas com história** — Aurora (assinatura), Hyrule (verde/dourado), Meia-noite (preto OLED)
+e Papel (tons quentes), aplicados instantaneamente via variáveis CSS e compatíveis com temas
+ZIP e personalização atuais.
+
+**Busca global `Ctrl+K`** — paleta que busca contas por nome e serviço em todos os perfis e
+salta direto para a conta escolhida, usando apenas dados da casca (sem scraping de conteúdo de
+mensagens).
+
+**`Ctrl+Tab` / `Ctrl+Shift+Tab`** — próximo/anterior perfil na ordem salva da barra lateral,
+com wrap-around, funcionando mesmo com foco dentro da webview e indicador visual breve.
+
+**Modo foco** — não perturbe por horário configurável, com exceções por conta, integrado ao
+silenciar geral (`Ctrl+M`) e à bandeja.
+
+**Respostas rápidas** — templates gerenciáveis nas Configurações, inseridos na conversa ativa
+sem automação de envio (usuário revisa e envia manualmente).
+
+**Sons de notificação distintos por serviço**, desativáveis; backup automático agendado de
+configurações, fotos de perfis e temas (nunca sessões/cookies); e **build portátil oficial em
+ZIP** nos assets de release.
+
 ## Recursos
 
 ### Vários serviços, uma janela
@@ -168,19 +198,19 @@ mesma licença GPL-3.0.
 ### Windows (instalador recomendado)
 
 1. Abra a página de **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**.
-2. Baixe **`Nexora_6.6.3_x64-setup.exe`** (NSIS, instalação por usuário).
+2. Baixe **`Nexora_7.0.0_x64-setup.exe`** (NSIS, instalação por usuário).
 3. Execute o instalador. Enquanto não houver certificado configurado, o binário **não é
    assinado digitalmente** e o SmartScreen pode exibir “O Windows protegeu o computador”. Clique
    em **Mais informações → Executar assim mesmo**. Veja a
    **[Code signing policy](docs/CODE_SIGNING.md)** para assinatura, privacidade e verificação.
 4. Abra o Nexora pelo atalho do Menu Iniciar.
 
-Também são publicados instaladores **MSI** (`Nexora_6.6.3_x64_pt-BR.msi` e `en-US`) e uma
-versão **portátil** em ZIP (quando disponível nos assets da release).
+Também são publicados instaladores **MSI** (`Nexora_7.0.0_x64_pt-BR.msi` e `en-US`) e uma
+versão **portátil** em ZIP (nos assets da release).
 
 > [!TIP]
 > Instalação silenciosa (implantação em massa):
-> `Nexora_6.6.3_x64-setup.exe /S /D=C:\Pasta\Nexora`
+> `Nexora_7.0.0_x64-setup.exe /S /D=C:\Pasta\Nexora`
 
 ### Linux (.deb e .rpm)
 
@@ -190,14 +220,14 @@ Baixe o pacote da arquitetura **x86_64** na página de
 **Debian, Ubuntu, Linux Mint e derivados:**
 
 ```bash
-sudo apt install ./Nexora_6.6.3_amd64.deb
+sudo apt install ./Nexora_7.0.0_amd64.deb
 ```
 
 **Fedora, RHEL, openSUSE e derivados:**
 
 ```bash
-sudo dnf install ./Nexora-6.6.3-1.x86_64.rpm
-# openSUSE: sudo zypper install ./Nexora-6.6.3-1.x86_64.rpm
+sudo dnf install ./Nexora-7.0.0-1.x86_64.rpm
+# openSUSE: sudo zypper install ./Nexora-7.0.0-1.x86_64.rpm
 ```
 
 Abra o **Nexora** pelo menu de aplicativos ou execute `nexora` no terminal. Se a janela ficar
@@ -253,7 +283,9 @@ O Nexora tem **atualização OTA** baseada nos releases oficiais do GitHub:
 | Atalho | Ação |
 |---|---|
 | `Ctrl+1` … `Ctrl+9` | Ir para a conta 1–9, mesmo com o foco na conversa (10–16 por clique ou `Ctrl+PgUp`/`Ctrl+PgDn`) |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Próximo / anterior perfil na ordem da barra lateral, com wrap-around (7.0.0) |
 | `Ctrl+PgUp` / `Ctrl+PgDn` | Conta anterior / próxima |
+| `Ctrl+K` | Busca global de contas e conversas (7.0.0) |
 | `Ctrl+N` | Nova conta |
 | `Ctrl+,` | Configurações |
 | `Ctrl+B` | Recolher/expandir a barra lateral |

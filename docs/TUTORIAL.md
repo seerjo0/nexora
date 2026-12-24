@@ -1,12 +1,13 @@
 # Tutorial do Nexora
 
-Guia completo de uso do **Nexora 6.1.1** no Windows e no Linux. Se você só quer instalar e
+Guia completo de uso do **Nexora 7.0.0** no Windows e no Linux. Se você só quer instalar e
 começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 > [!NOTE]
-> O Nexora usa as versões web do **WhatsApp** e do **Telegram** dentro do WebView2 (Windows)
-> ou do WebKitGTK (Linux). Não é um cliente oficial: a criptografia ponta a ponta é feita
-> pelos próprios serviços, e o app apenas exibe a interface web em um perfil isolado por conta.
+> O Nexora usa as versões web do **WhatsApp**, **Telegram**, **Discord** e **Instagram**
+> dentro do WebView2 (Windows) ou do WebKitGTK (Linux). Não é um cliente oficial: a
+> criptografia ponta a ponta é feita pelos próprios serviços, e o app apenas exibe a
+> interface web em um perfil isolado por conta.
 
 ## Índice
 
@@ -21,9 +22,13 @@ começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 9. [Bandeja do sistema](#9-bandeja-do-sistema)
 10. [Aparência e personalização](#10-aparência-e-personalização)
 11. [Deep links](#11-deep-links)
-12. [Dados, backup e migração](#12-dados-backup-e-migração)
-13. [Atualização e desinstalação](#13-atualização-e-desinstalação)
-14. [Solução de problemas](#14-solução-de-problemas)
+12. [Busca global Ctrl+K](#12-busca-global-ctrlk)
+13. [Modo foco](#13-modo-foco)
+14. [Respostas rápidas](#14-respostas-rápidas)
+15. [Sons de notificação](#15-sons-de-notificação)
+16. [Dados, backup e migração](#16-dados-backup-e-migração)
+17. [Atualização e desinstalação](#17-atualização-e-desinstalação)
+18. [Solução de problemas](#18-solução-de-problemas)
 
 ---
 
@@ -33,7 +38,7 @@ começar, veja o [README](../README.md) ou o [guia de instalação](INSTALL.md).
 
 1. Baixe o instalador mais recente em
    **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**:
-   `Nexora_6.1.1_x64-setup.exe`.
+   `Nexora_7.0.0_x64-setup.exe`.
 2. Execute o arquivo. Como o Nexora **não é assinado digitalmente**, o Windows pode exibir
    o aviso do SmartScreen. Clique em **Mais informações → Executar assim mesmo**.
 3. Conclua o assistente. A instalação é **por usuário** (não pede administrador) e cria
@@ -563,6 +568,161 @@ em Picture-in-Picture, que são ignoradas de propósito.
 - Feche e abra o Nexora.
 - Confirme em **Configurações → Contas e perfis** se a prévia aparece.
 - Se a conta foi editada com o app aberto em outra janela, recarregue a lista reiniciando.
+
+### Consumo alto de memória/CPU
+
+Cada conta é um WebView2 completo (processos do Chromium). O consumo cresce com o número de
+contas configuradas. Para reduzir:
+
+- evite CSS/JS customizados pesados;
+- feche mídias/abas internas do serviço que não usa;
+- encerre o app quando não estiver usando (você deixa de receber notificações).
+
+### A atualização não aparece ou falha
+
+- Confirme que está no **5.1.0 ou superior**; o 5.0.0 não tem atualizador.
+- Verifique a conexão com a internet e se `github.com` não está bloqueado por proxy/firewall.
+- Abra **Configurações → Versão** e clique em **Verificar atualizações**.
+- Se a assinatura for inválida, o app recusa o pacote por segurança: baixe novamente das
+  **Releases oficiais** e, se persistir, abra uma issue com o log.
+- Na versão portátil, prefira substituir o `nexora.exe` manualmente.
+
+### Como enviar um relatório útil
+
+Inclua:
+
+- versão do Nexora (canto da barra lateral ou **Configurações**);
+- versão do Windows e do WebView2;
+- passos para reproduzir;
+- comportamento esperado e obtido;
+- trecho do `nexora.log` (e `panic.log`, se existir);
+- captura de tela, se possível.
+
+## 12. Busca global Ctrl+K
+
+Pressione **Ctrl+K** para abrir a paleta de busca. Ela lista todas as contas cadastradas,
+filtradas pelo nome ou pelo serviço (WhatsApp, Telegram, Discord, Instagram). Use **↑/↓** para
+navegar e **Enter** para abrir a conta escolhida. **Esc** fecha a paleta.
+
+A busca usa apenas dados da casca do Nexora (nomes de contas, serviços e não lidas) — nunca
+raspa o conteúdo das conversas dentro dos webviews.
+
+## 13. Modo foco
+
+Em **Configurações > Modo foco**, defina um horário de início e término. Durante esse período,
+o Nexora suspende notificações nativas (exceto para contas marcadas como exceção). O modo foco
+se integra ao silenciar geral (**Ctrl+M**) e mostra um indicador na barra lateral e na bandeja
+quando ativo.
+
+## 14. Respostas rápidas
+
+Em **Configurações > Respostas rápidas**, crie modelos de texto (nome + conteúdo). Na conversa
+aberta, use a paleta para inserir um modelo no campo de mensagem. O texto fica à sua revisão:
+você edita se quiser e clica em **Enviar** manualmente. Nunca há envio automático.
+
+## 15. Sons de notificação
+
+Em **Configurações > Sons**, ative sons distintos por serviço (WhatsApp, Telegram, Discord,
+Instagram). Os sons são leves (gerados pelo próprio app, sem arquivos de áudio pesados) e
+podem ser desativados individualmente ou totalmente pelo silenciar geral. Eles não tocam
+durante o modo foco (salvo contas de exceção).
+
+## 16. Dados, backup e migração
+
+### Backup
+
+Em **Configurações > Backup**, clique em **Exportar configuração**. O arquivo `.zip` contém
+configurações, nomes e cores das contas, fotos de perfis e todos os temas instalados.
+
+**Nunca entram no backup:** contas logadas, cookies, tokens, sessões e caches dos webviews
+(WebView2 no Windows, WebKitGTK no Linux) e dados de conversas locais. Ao restaurar, as contas
+voltam com o mesmo nome e foto, mas você precisa fazer login novamente em cada uma.
+
+### Backup automático agendado (7.0.0)
+
+Em **Configurações > Backup** você pode ativar o **backup automático agendado**, que salva
+periodicamente configurações, fotos de perfis e temas (nunca sessões/cookies) reaproveitando o
+mesmo formato de exportação. O intervalo é configurável em horas.
+
+### Restaurar em outro PC
+
+1. Instale o Nexora no novo computador.
+2. Abra **Configurações > Backup > Importar backup** e selecione o `.zip`.
+3. Faça login novamente em cada conta.
+
+### Apagar tudo
+
+Desinstale o app e apague as pastas:
+- `%APPDATA%\com.nexora.app` (Windows) ou `~/.local/share/com.nexora.app` (Linux)
+- `%LOCALAPPDATA%\com.nexora.app\profiles` (Windows) ou
+  `~/.local/share/com.nexora.app/profiles` (Linux)
+
+## 17. Atualização e desinstalação
+
+### Atualizar pelo app (OTA)
+
+O Nexora verifica atualizações ao iniciar. Em **Configurações → Versão**, clique em
+**Verificar atualizações**, leia as notas e escolha **Baixar e instalar** ou **Depois**.
+
+### Atualizar manualmente (instalador)
+
+Baixe o instalador mais recente das **Releases oficiais** e execute por cima — seus dados e
+configurações são preservados. No Linux, reinstale o `.deb`/`.rpm` mais recente por cima.
+
+### Desinstalar
+
+Use o Painel de Controle (Windows) ou o gerenciador de pacotes (Linux). Para remover todos os
+dados, apague as pastas indicadas em “Apagar tudo” acima.
+
+## 18. Solução de problemas
+
+### O Windows bloqueou o instalador
+
+O binário pode não estar assinado digitalmente até que um certificado seja configurado. Clique
+em **Mais informações → Executar assim mesmo**. Veja a [política de code
+signing](../CODE_SIGNING.md).
+
+### A janela abre em branco / o serviço não carrega
+
+- No Windows, confirme que o **WebView2 Runtime** está instalado.
+- No Linux, confirme `libwebkit2gtk-4.1` e rode
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1 nexora` se houver problemas com drivers NVIDIA.
+
+### “Já existe uma instância” / o atalho não abre uma nova janela
+
+O Nexora permite uma única instância. Clique no ícone da bandeja para restaurar a janela
+existente.
+
+### Não recebo notificações
+
+- Confirme **Configurações → Geral → Mostrar ícone na bandeja** e notificações ativadas.
+- Se o **Modo foco** estiver ativo, as notificações ficam suspensas (exceto exceções).
+- Use o silenciar geral (**Ctrl+M**) para mutar/desmutar todas as contas.
+
+### O ícone da bandeja sumiu
+
+No GNOME, instale a extensão *AppIndicator and KStatusNotifier Item Support*. KDE, XFCE e
+Cinnamon exibem o ícone nativamente.
+
+### O link não abre com clique esquerdo
+
+Verifique **Configurações → Avançado → Links e protocolos**. Links externos sempre abrem no
+navegador padrão.
+
+### O navegador abre, mas fica atrás do Nexora
+
+É o comportamento esperado em algumas versões do Windows; traga a janela do navegador para a
+frente manualmente.
+
+### “Usar foto do WhatsApp” não encontra a foto
+
+A captura é feita **sob demanda, após o login**, e só em páginas autenticadas. Abra a conta,
+aguarde carregar e tente novamente. Você também pode enviar uma imagem do computador.
+
+### A foto não aparece na barra lateral
+
+Confirme que a foto foi salva (menu de contexto da conta → foto do perfil ou upload). Sem foto,
+usa cor + iniciais.
 
 ### Consumo alto de memória/CPU
 

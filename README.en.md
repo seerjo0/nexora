@@ -79,6 +79,36 @@ protocols and NSIS/MSI (.exe/.msi) or .deb/.rpm installers. Version 5.0.0 took t
 The upstream codebase (v7.5.2) was studied for feature parity. No Python code is reused: the
 implementation is independent and distributed under the same GPL-3.0 license.
 
+## What's new in 7.0.0
+
+**"Aurora" identity** — deep teal-green signature with subtle gradients only on details
+(logo, active account, badges, highlights); lightweight display font for titles/logo only;
+~800 ms splash with fade + scale that doesn't delay account opening.
+
+**Microinteractions** — ~150 ms fade/slide when switching accounts, intentional hover (1 px
+lift), discreet badge pulse on new message, and an empty state with inline SVG + phrase of the day.
+
+**Themes with history** — Aurora (signature), Hyrule (green/gold), Meia-noite (OLED black) and
+Papel (warm tones), applied instantly via CSS variables and compatible with ZIP themes and
+current customization.
+
+**Global search `Ctrl+K`** — palette that searches accounts by name and service across all
+profiles and jumps straight to the chosen account, using shell data only (no message content
+scraping).
+
+**`Ctrl+Tab` / `Ctrl+Shift+Tab`** — next/previous profile in sidebar order, with wrap-around,
+working even with focus inside the webview and a brief visual indicator.
+
+**Focus mode** — do-not-disturb by configurable schedule, with per-account exceptions,
+integrated with mute (`Ctrl+M`) and system tray.
+
+**Quick replies** — manageable templates in Settings, inserted into the active conversation
+without auto-send (user reviews and sends manually).
+
+**Distinct notification sounds per service**, disableable; scheduled automatic backup of
+settings, profile photos and themes (never sessions/cookies); and an **official portable ZIP
+build** in release assets.
+
 ## Features
 
 - **WhatsApp Web and Telegram Web** in the same window, with a service selector when
@@ -140,7 +170,7 @@ implementation is independent and distributed under the same GPL-3.0 license.
 ### Windows (recommended installer)
 
 1. Open the **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** page.
-2. Download **`Nexora_6.6.3_x64-setup.exe`** (NSIS, per-user install).
+2. Download **`Nexora_7.0.0_x64-setup.exe`** (NSIS, per-user install).
 3. Run it. Until a certificate is configured, the binary is **not code-signed**, so
    SmartScreen may show “Windows protected your PC”. Click **More info → Run anyway**.
    See the **[Code signing policy](docs/CODE_SIGNING.md)** for signing, privacy and
@@ -151,7 +181,7 @@ MSI installers (`pt-BR` and `en-US`) and a portable ZIP may also be published as
 assets.
 
 > [!TIP]
-> Silent install: `Nexora_6.6.3_x64-setup.exe /S /D=C:\Path\Nexora`
+> Silent install: `Nexora_7.0.0_x64-setup.exe /S /D=C:\Path\Nexora`
 
 ### Linux (.deb and .rpm)
 
@@ -161,14 +191,14 @@ Download the **x86_64** package from the
 **Debian, Ubuntu, Linux Mint and derivatives:**
 
 ```bash
-sudo apt install ./Nexora_6.6.3_amd64.deb
+sudo apt install ./Nexora_7.0.0_amd64.deb
 ```
 
 **Fedora, RHEL, openSUSE and derivatives:**
 
 ```bash
-sudo dnf install ./Nexora-6.6.3-1.x86_64.rpm
-# openSUSE: sudo zypper install ./Nexora-6.6.3-1.x86_64.rpm
+sudo dnf install ./Nexora-7.0.0-1.x86_64.rpm
+# openSUSE: sudo zypper install ./Nexora-7.0.0-1.x86_64.rpm
 ```
 
 Launch **Nexora** from the application menu or run `nexora`. If the window is blank on
@@ -221,7 +251,9 @@ Nexora uses **OTA updates** based on the official GitHub releases:
 | Shortcut | Action |
 |---|---|
 | `Ctrl+1` … `Ctrl+9` | Switch to account 1–9, even while a conversation has focus (10–16 by click or `Ctrl+PgUp`/`Ctrl+PgDn`) |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Previous / next profile in sidebar order, wrap-around (7.0.0) |
 | `Ctrl+PgUp` / `Ctrl+PgDn` | Previous / next account |
+| `Ctrl+K` | Global search for accounts and conversations (7.0.0) |
 | `Ctrl+N` | New account |
 | `Ctrl+,` | Settings |
 | `Ctrl+B` | Collapse/expand sidebar |
