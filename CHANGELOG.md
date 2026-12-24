@@ -8,6 +8,24 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
+## [6.6.2] — 2026-12-24
+
+Notas de lançamento: [docs/releases/v6.6.2.md](docs/releases/v6.6.2.md).
+
+### Alterado
+
+- **Cabeçalho da barra lateral**: logo do Nexora, nome/versão e botão de recolher ficam
+  alinhados horizontalmente, sem empilhar nem quando a barra está recolhida (`Ctrl+B`).
+  O cabeçalho ganhou divisória inferior, logo com sombra suave e botão de recolher estilizado
+  com realce na cor de destaque ao passar o mouse.
+
+### Corrigido
+
+- **Pacotes Linux no GitHub**: o workflow `Release` agora chama `release-linux.yml` diretamente
+  (`workflow_call`), em vez de depender de `release: published` (que o GitHub não dispara quando
+  a release é publicada com `GITHUB_TOKEN`). `.deb`, `.rpm`, `.sig` e `SHA256SUMS-linux.txt`
+  voltam a ser anexados automaticamente em toda release; releases v6.3.0–v6.6.1 foram preenchidas.
+
 ## [6.6.1] — 2026-12-24
 
 Notas de lançamento: [docs/releases/v6.6.1.md](docs/releases/v6.6.1.md).

@@ -50,22 +50,44 @@ body {
 }
 /* Colapsada: só avatares/botões (largura bate com SIDEBAR_COLLAPSED no Rust) */
 .sidebar.collapsed { width: 56px; flex: 0 0 56px; padding: var(--pad) 4px; }
-.sidebar.collapsed .brand-name,
-.sidebar.collapsed .brand-ver,
+.sidebar.collapsed .brand-text,
 .sidebar.collapsed .account-name { display: none; }
-.sidebar.collapsed .brand { flex-wrap: wrap; justify-content: center; padding: 8px 0; gap: 4px; }
-.sidebar.collapsed .collapse-btn { margin-left: 0; }
 .sidebar.collapsed .account { justify-content: center; padding: var(--pad) 0; }
 .sidebar.collapsed .badge { position: absolute; margin-top: -20px; margin-left: 20px; }
 /* rodapé responsivo: empilha os botões p/ não sumirem ao colapsar */
 .sidebar.collapsed .sidebar-footer { flex-direction: column; align-items: center; gap: 4px; }
 .sidebar.collapsed .icon-btn { width: 32px; height: 32px; font-size: 15px; }
 .sidebar.collapsed .sidebar-footer .icon-btn { width: 32px; height: 32px; }
-.brand { display: flex; align-items: center; gap: 8px; padding: 8px; font-weight: 700; }
-.collapse-btn { margin-left: auto; width: 26px; height: 26px; font-size: 14px; flex: 0 0 26px; }
-.brand-logo { width: 24px; height: 24px; border-radius: 6px; }
-.brand-name { font-size: 15px; }
-.brand-ver { color: var(--muted); font-size: 11px; font-weight: 500; }
+/* Cabeçalho: logo + nome/versão + botão de recolher sempre na mesma linha */
+.brand {
+  display: flex; align-items: center; gap: 10px; flex-wrap: nowrap;
+  padding: 8px 6px 10px; margin-bottom: 6px;
+  border-bottom: 1px solid var(--border); font-weight: 700;
+}
+.brand-logo {
+  width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px;
+  box-shadow: 0 2px 8px var(--accent-soft);
+}
+.brand-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.brand-name { font-size: 15px; letter-spacing: .01em; }
+.brand-ver { color: var(--muted); font-size: 10px; font-weight: 500; }
+.collapse-btn {
+  margin-left: auto; width: 28px; height: 28px; flex: 0 0 28px;
+  border-radius: 8px; font-size: 15px;
+  display: grid; place-items: center;
+  color: var(--muted); background: var(--surface-2);
+  transition: color .12s ease, background .12s ease, border-color .12s ease;
+}
+.collapse-btn:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+}
+.sidebar.collapsed .brand { justify-content: center; gap: 2px; padding: 8px 0 10px; }
+.sidebar.collapsed .brand-logo { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 7px; }
+.sidebar.collapsed .brand .collapse-btn {
+  margin-left: 0; width: 22px; height: 22px; flex: 0 0 22px;
+  border-radius: 7px; font-size: 12px;
+}
 
 .accounts { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
 .account {
