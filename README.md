@@ -85,6 +85,7 @@ mesma licença GPL-3.0.
 - **Isolamento real por conta**: cada conta usa um `data_directory` + `profile_identifier`
   exclusivos do webview (WebView2 no Windows, WebKitGTK no Linux), com cookies, IndexedDB,
   cache e storage separados.
+- **Hibernação de perfil**: use **Desabilitar** / **Habilitar** na barra lateral para fechar o webview de um perfil parado e liberar RAM, mantendo cookies e sessão salvos (sem precisar fazer login ao reabilitar).
 - **Arquitetura modular por serviço** no Rust: URL, hosts permitidos, prefixo de janela,
   cor e capacidades vêm de um registro de serviços — fácil de estender.
 - Conta “Pessoal” (WhatsApp) criada no primeiro acesso; criação de contas com serviço, nome e
@@ -163,19 +164,19 @@ mesma licença GPL-3.0.
 ### Windows (instalador recomendado)
 
 1. Abra a página de **[Releases](https://github.com/seerjo0/Nexora/releases/latest)**.
-2. Baixe **`Nexora_6.5.1_x64-setup.exe`** (NSIS, instalação por usuário).
+2. Baixe **`Nexora_6.6.0_x64-setup.exe`** (NSIS, instalação por usuário).
 3. Execute o instalador. Enquanto não houver certificado configurado, o binário **não é
    assinado digitalmente** e o SmartScreen pode exibir “O Windows protegeu o computador”. Clique
    em **Mais informações ? Executar assim mesmo**. Veja a
    **[Code signing policy](docs/CODE_SIGNING.md)** para assinatura, privacidade e verificação.
 4. Abra o Nexora pelo atalho do Menu Iniciar.
 
-Também são publicados instaladores **MSI** (`Nexora_6.5.1_x64_pt-BR.msi` e `en-US`) e uma
+Também são publicados instaladores **MSI** (`Nexora_6.6.0_x64_pt-BR.msi` e `en-US`) e uma
 versão **portátil** em ZIP (quando disponível nos assets da release).
 
 > [!TIP]
 > Instalação silenciosa (implantação em massa):
-> `Nexora_6.5.1_x64-setup.exe /S /D=C:\Pasta\Nexora`
+> `Nexora_6.6.0_x64-setup.exe /S /D=C:\Pasta\Nexora`
 
 ### Linux (.deb e .rpm)
 
@@ -185,14 +186,14 @@ Baixe o pacote da arquitetura **x86_64** na página de
 **Debian, Ubuntu, Linux Mint e derivados:**
 
 ```bash
-sudo apt install ./Nexora_6.5.1_amd64.deb
+sudo apt install ./Nexora_6.6.0_amd64.deb
 ```
 
 **Fedora, RHEL, openSUSE e derivados:**
 
 ```bash
-sudo dnf install ./Nexora-6.5.1-1.x86_64.rpm
-# openSUSE: sudo zypper install ./Nexora-6.5.1-1.x86_64.rpm
+sudo dnf install ./Nexora-6.6.0-1.x86_64.rpm
+# openSUSE: sudo zypper install ./Nexora-6.6.0-1.x86_64.rpm
 ```
 
 Abra o **Nexora** pelo menu de aplicativos ou execute `nexora` no terminal. Se a janela ficar

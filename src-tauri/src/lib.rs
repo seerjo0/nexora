@@ -2565,8 +2565,8 @@ fn open_chat_in_service(app: &AppHandle, service: Service, url: String) {
         let active_id = st.active_account.lock().unwrap().clone();
         let account = accounts
             .iter()
-            .find(|a| a.id == active_id && a.service == service)
-            .or_else(|| accounts.iter().find(|a| a.service == service))
+            .find(|a| a.enabled && a.id == active_id && a.service == service)
+            .or_else(|| accounts.iter().find(|a| a.enabled && a.service == service))
             .cloned();
         (account, active_id)
     };
@@ -5239,14 +5239,20 @@ fn capture_account_avatar(
     state: State<'_, AppState>,
     id: String,
 ) -> Result<(), String> {
-    let service = state
+    let account = state
         .accounts
         .lock()
         .unwrap()
         .iter()
         .find(|a| a.id == id)
-        .map(|a| a.service)
+        .cloned()
         .ok_or_else(|| "Conta não encontrada.".to_string())?;
+    let service = account.service;
+    if !account.enabled {
+        return Err(
+            "Esta conta está hibernada. Clique em Habilitar antes de capturar a foto.".into(),
+        );
+    }
     if !service.supports_avatar_capture() {
         return Err(format!(
             "A captura automática não está disponível para {}. Envie uma imagem do computador para esta conta.",
@@ -5332,6 +5338,84 @@ fn set_account_notifications(
     if let Some(acc) = accounts.iter_mut().find(|a| a.id == id) {
         acc.notifications = enabled;
         save_accounts(&app, &accounts);
+    }
+    Ok(())
+}
+
+/// Fecha o webview filho de uma conta **sem tocar** no perfil WebView2 em disco.
+/// Usado pela hibernação: libera os processos/RAM do serviço mantendo cookies/sessão.
+fn close_account_webview(app: &AppHandle, id: &str) {
+    let label = window_label_for_id(app, id);
+    if let Some(view) = app.get_webview(&label) {
+        if let Err(e) = view.close() {
+            log_line(
+                app,
+                &format!("aviso: não foi possível fechar webview {label}: {e}"),
+            );
+        }
+    }
+}
+
+/// Hiberna (`enabled = false`) ou reativa (`enabled = true`) um perfil.
+///
+/// Desabilitar **fecha o webview** da conta (libera RAM/CPU do serviço) e zera o
+/// contador de não lidas, mas **não apaga** `data_directory` nem o
+/// `profile_identifier` do WebView2: cookies, localStorage e sessão ficam intactos.
+/// Reabilitar recria o webview com o mesmo perfil, retomando a sessão sem novo login.
+#[tauri::command]
+fn set_account_enabled(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    enabled: bool,
+) -> Result<(), String> {
+    // mesma ordem de locks de `activate_account` (active_account → accounts)
+    let active_before = state.active_account.lock().unwrap().clone();
+    let (next_active, total_unread) = {
+        let mut accounts = state.accounts.lock().unwrap();
+        if !accounts.iter().any(|a| a.id == id) {
+            return Err("Conta não encontrada.".into());
+        }
+        {
+            let acc = accounts.iter_mut().find(|a| a.id == id).unwrap();
+            if acc.enabled == enabled {
+                return Ok(());
+            }
+            acc.enabled = enabled;
+            if !enabled {
+                acc.unread = 0;
+            }
+        }
+        let next_active = if !enabled && active_before == id {
+            accounts.iter().find(|a| a.enabled).map(|a| a.id.clone())
+        } else {
+            None
+        };
+        let total_unread = accounts.iter().map(|a| a.unread).sum::<u32>();
+        save_accounts(&app, &accounts);
+        (next_active, total_unread)
+    };
+
+    if !enabled {
+        close_account_webview(&app, &id);
+        log_line(
+            &app,
+            &format!("hibernar perfil conta={id} (sessão preservada)"),
+        );
+        update_tray_badge(&app, total_unread);
+        let _ = app.emit("unread-changed", total_unread);
+        let _ = app.emit("accounts-changed", ());
+        if let Some(next_id) = next_active {
+            activate_account(&app, &next_id);
+        } else {
+            *state.active_account.lock().unwrap() = String::new();
+            let _ = app.emit("active-account", "");
+            schedule_layout(&app);
+        }
+    } else {
+        log_line(&app, &format!("reabilitar perfil conta={id}"));
+        let _ = app.emit("accounts-changed", ());
+        activate_account(&app, &id);
     }
     Ok(())
 }
@@ -6258,18 +6342,35 @@ fn open_external_url(app: AppHandle, target: String) -> Result<(), String> {
 /// Tipo do callback disparado quando o usuário clica no toast.
 type ToastClick = Box<dyn FnOnce() + Send + 'static>;
 
-/// Ativa uma conta (usado pela UI e pelo clique no toast).
+/// Ativa uma conta (usado pela UI, atalhos e pelo clique no toast).
+/// Se o perfil estava hibernado, ele é reabilitado automaticamente (a sessão em
+/// disco é preservada) para que clicar na conta ou usar `Ctrl+1..9` sempre funcione.
 fn activate_account(app: &AppHandle, id: &str) {
     let st = app.state::<AppState>();
     *st.active_account.lock().unwrap() = id.to_string();
-    let account = st
-        .accounts
-        .lock()
-        .unwrap()
-        .iter()
-        .find(|a| a.id == id)
-        .cloned();
+    let account = {
+        let mut accounts = st.accounts.lock().unwrap();
+        let acc = accounts.iter().find(|a| a.id == id).cloned();
+        if let Some(current) = acc.as_ref() {
+            if !current.enabled {
+                if let Some(entry) = accounts.iter_mut().find(|a| a.id == id) {
+                    entry.enabled = true;
+                }
+                save_accounts(app, &accounts);
+                let _ = app.emit("accounts-changed", ());
+                log_line(
+                    app,
+                    &format!("reativar perfil hibernado ao abrir conta={id}"),
+                );
+            }
+        }
+        acc
+    };
     if let Some(acc) = account {
+        let acc = Account {
+            enabled: true,
+            ..acc
+        };
         // add_child BLOQUEIA esperando a main thread → nunca chamar da main thread.
         let a = app.clone();
         std::thread::spawn(move || {
@@ -6848,7 +6949,7 @@ pub fn run() {
                         log_line(&opener, &format!("create webview erro: {}", e));
                     }
                 }
-                if let Some(first) = to_open.first() {
+                if let Some(first) = to_open.iter().find(|a| a.enabled) {
                     *st.active_account.lock().unwrap() = first.id.clone();
                 }
                 log_line(&opener, "webviews iniciais criados");
@@ -6928,6 +7029,7 @@ pub fn run() {
             set_account_avatar,
             capture_account_avatar,
             set_account_notifications,
+            set_account_enabled,
             set_account_custom,
             set_account_zoom,
             switch_account,

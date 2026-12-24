@@ -950,6 +950,10 @@ async function refreshAccounts() {
   try {
     state.accounts = await invoke("list_accounts");
   } catch (e) { console.error("list_accounts", e); state.accounts = state.accounts || []; }
+  if (!state.accounts.some((a) => a.id === state.active && a.enabled !== false)) {
+    const first = state.accounts.find((a) => a.enabled !== false);
+    state.active = first ? first.id : "";
+  }
   renderAccounts();
   renderAccountSettings();
 }
@@ -959,10 +963,17 @@ function renderAccounts() {
   const nav = $("#accounts");
   nav.innerHTML = "";
   for (const [i, acc] of state.accounts.entries()) {
-    const btn = document.createElement("button");
+    const active = acc.enabled !== false;
     const svc = serviceOf(acc);
-    btn.className = "account" + (acc.id === state.active ? " active" : "");
-    btn.title = `${acc.name} · ${svc.name}${i < 9 ? ` · Ctrl+${i + 1}` : ""}`;
+    const row = document.createElement("div");
+    row.className = "account-row";
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "account" + (acc.id === state.active && active ? " active" : "") + (active ? "" : " hibernated");
+    btn.title = active
+      ? `${acc.name} · ${svc.name}${i < 9 ? ` · Ctrl+${i + 1}` : ""}`
+      : `${acc.name} · ${svc.name} · Hibernado (clique para reabilitar)`;
     btn.onclick = () => switchAccount(acc.id);
 
     const avatar = document.createElement(acc.avatar ? "img" : "span");
@@ -986,18 +997,59 @@ function renderAccounts() {
     name.textContent = acc.name;
 
     btn.append(avatar, dot, name);
-    if (acc.unread > 0) {
+    if (acc.unread > 0 && active) {
       const badge = document.createElement("span");
       badge.className = "badge";
       badge.textContent = acc.unread > 99 ? "99+" : acc.unread;
       btn.append(badge);
     }
-    nav.append(btn);
+
+    // Hibernar: fecha o webview (libera RAM) sem apagar cookies/sessão do perfil.
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "account-toggle " + (active ? "is-disabled" : "is-enable");
+    const label = active ? "Desabilitar" : "Habilitar";
+    toggle.title = active
+      ? `Desabilitar ${acc.name} — libera RAM mantendo a sessão salva`
+      : `Habilitar ${acc.name} — reabre o perfil com a sessão salva`;
+    toggle.setAttribute("aria-label", `${label} perfil ${acc.name}`);
+    const icon = document.createElement("span");
+    icon.className = "toggle-icon";
+    icon.textContent = "⏻";
+    const text = document.createElement("span");
+    text.className = "toggle-text";
+    text.textContent = label;
+    toggle.append(icon, text);
+    toggle.onclick = (e) => { e.stopPropagation(); toggleAccountEnabled(acc.id, !active); };
+
+    row.append(btn, toggle);
+    nav.append(row);
   }
   const acc = currentAccount();
-  $("#account-title").textContent = acc ? `${acc.name} · ${serviceOf(acc).name}` : "Nexora";
+  $("#account-title").textContent = acc ? `${acc.name} · ${serviceOf(acc).name}` : "Nenhum perfil ativo";
+  const hint = $("#content-hint");
+  if (hint) {
+    hint.innerHTML = acc
+      ? '<p>As contas de <strong>WhatsApp Web</strong>, <strong>Telegram Web</strong>, <strong>Discord</strong> e <strong>Instagram</strong> abrem <strong>na mesma janela do Nexora</strong>, à direita da barra lateral.</p>' +
+        '<p class="muted">Cada conta tem perfil WebView2 próprio (cookies, sessão e cache independentes). Use <strong>Desabilitar</strong> na barra lateral para hibernar um perfil e liberar RAM sem perder a sessão.</p>'
+      : '<p><strong>Todos os perfis estão hibernados.</strong></p>' +
+        '<p class="muted">Clique em <strong>Habilitar</strong> na barra lateral para reabrir um perfil — cookies e sessão continuam salvos.</p>';
+  }
 }
-function currentAccount() { return state.accounts.find((a) => a.id === state.active) || state.accounts[0]; }
+function currentAccount() {
+  return state.accounts.find((a) => a.id === state.active && a.enabled !== false)
+    || state.accounts.find((a) => a.enabled !== false)
+    || null;
+}
+async function toggleAccountEnabled(id, enabled) {
+  try {
+    await invoke("set_account_enabled", { id, enabled });
+    await refreshAccounts();
+  } catch (e) {
+    console.error("set_account_enabled", e);
+    alert("Não foi possível " + (enabled ? "habilitar" : "desabilitar") + " o perfil: " + (e?.message || e));
+  }
+}
 function initials(name) {
   const words = (name || "").split(/\s+/).filter(Boolean);
   if (!words.length) return "?";
@@ -1060,6 +1112,11 @@ function renderAccountSettings() {
     serviceChip.className = "service-chip";
     serviceChip.style.background = svc.color;
     serviceChip.textContent = svc.name;
+    const statusChip = document.createElement("span");
+    statusChip.className = "profile-status";
+    const active = acc.enabled !== false;
+    statusChip.style.color = active ? "#21c063" : "#e5484d";
+    statusChip.textContent = active ? "Ativado" : "Hibernado";
     const order = document.createElement("span");
     order.className = "profile-order";
     const idx = state.accounts.findIndex((a) => a.id === acc.id);
@@ -1076,7 +1133,7 @@ function renderAccountSettings() {
     down.title = "Mover para baixo (muda Ctrl+" + (Math.min(9, idx + 2)) + ")";
     down.disabled = idx >= state.accounts.length - 1;
     order.append(up, down);
-    serviceRow.append(serviceChip, order);
+    serviceRow.append(serviceChip, statusChip, order);
 
     const nameLabel = document.createElement("label");
     nameLabel.className = "row";
@@ -1117,6 +1174,16 @@ function renderAccountSettings() {
       remove.textContent = "Remover foto";
       actions.append(remove);
     }
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "btn profile-toggle";
+    toggle.textContent = active ? "Desabilitar perfil" : "Habilitar perfil";
+    toggle.title = active
+      ? "Hiberna este perfil e libera RAM sem apagar a sessão"
+      : "Reabre este perfil com a sessão salva";
+    toggle.onclick = () => toggleAccountEnabled(acc.id, !active);
+    actions.append(toggle);
+
     const delProfile = document.createElement("button");
     delProfile.type = "button";
     delProfile.className = "btn profile-delete";
@@ -1518,7 +1585,7 @@ function wire() {
   $("#open-settings").onclick = openSettings;
   $("#close-settings").onclick = closeSettings;
   $("#mute").onclick = toggleMute;
-  $("#reload").onclick = () => invoke("reload_account", { id: currentAccount()?.id });
+  $("#reload").onclick = () => { const acc = currentAccount(); if (acc) invoke("reload_account", { id: acc.id }); };
   $("#collapse").onclick = toggleSidebar;
 
   // fechar modais clicando no fundo / Esc (restaura os webviews)
@@ -2111,7 +2178,7 @@ function onKey(e) {
   if (e.ctrlKey && !e.shiftKey) {
     if (e.key === "n" || e.key === "N") { e.preventDefault(); openAccountModal(); }
     if (e.key === "m" || e.key === "M") { e.preventDefault(); toggleMute(); }
-    if (e.key === "r" || e.key === "R") { e.preventDefault(); invoke("reload_account", { id: currentAccount()?.id }); }
+    if (e.key === "r" || e.key === "R") { e.preventDefault(); const acc = currentAccount(); if (acc) invoke("reload_account", { id: acc.id }); }
     if (e.key === ",") { e.preventDefault(); openSettings(); }
     if (e.key === "b" || e.key === "B") { e.preventDefault(); toggleSidebar(); }
     // Ctrl+1..9 é registrado como atalho global no Rust (lib.rs): funciona também
@@ -2119,9 +2186,10 @@ function onKey(e) {
   }
   if (e.ctrlKey && (e.key === "PgUp" || e.key === "PgDn")) {
     e.preventDefault();
-    const i = state.accounts.findIndex((a) => a.id === currentAccount()?.id);
-    const n = state.accounts.length;
-    if (n) { const j = e.key === "PgUp" ? (i - 1 + n) % n : (i + 1) % n; switchAccount(state.accounts[j].id); }
+    const enabled = state.accounts.filter((a) => a.enabled !== false);
+    const i = enabled.findIndex((a) => a.id === currentAccount()?.id);
+    const n = enabled.length;
+    if (n) { const j = e.key === "PgUp" ? (i - 1 + n) % n : (i + 1) % n; switchAccount(enabled[j].id); }
   }
 }
 

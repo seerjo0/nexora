@@ -135,7 +135,7 @@ implementation is independent and distributed under the same GPL-3.0 license.
 ### Windows (recommended installer)
 
 1. Open the **[Releases](https://github.com/seerjo0/Nexora/releases/latest)** page.
-2. Download **`Nexora_6.5.1_x64-setup.exe`** (NSIS, per-user install).
+2. Download **`Nexora_6.6.0_x64-setup.exe`** (NSIS, per-user install).
 3. Run it. The binary is **not code-signed**, so SmartScreen may show “Windows protected
    your PC”. Click **More info → Run anyway**.
 4. Launch Nexora from the Start Menu shortcut.
@@ -144,7 +144,7 @@ MSI installers (`pt-BR` and `en-US`) and a portable ZIP may also be published as
 assets.
 
 > [!TIP]
-> Silent install: `Nexora_6.5.1_x64-setup.exe /S /D=C:\Path\Nexora`
+> Silent install: `Nexora_6.6.0_x64-setup.exe /S /D=C:\Path\Nexora`
 
 ### Linux (.deb and .rpm)
 
@@ -154,14 +154,14 @@ Download the **x86_64** package from the
 **Debian, Ubuntu, Linux Mint and derivatives:**
 
 ```bash
-sudo apt install ./Nexora_6.5.1_amd64.deb
+sudo apt install ./Nexora_6.6.0_amd64.deb
 ```
 
 **Fedora, RHEL, openSUSE and derivatives:**
 
 ```bash
-sudo dnf install ./Nexora-6.5.1-1.x86_64.rpm
-# openSUSE: sudo zypper install ./Nexora-6.5.1-1.x86_64.rpm
+sudo dnf install ./Nexora-6.6.0-1.x86_64.rpm
+# openSUSE: sudo zypper install ./Nexora-6.6.0-1.x86_64.rpm
 ```
 
 Launch **Nexora** from the application menu or run `nexora`. If the window is blank on

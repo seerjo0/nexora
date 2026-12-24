@@ -8,6 +8,24 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 _(sem mudanças)_
 
+## [6.6.0] — 2026-12-24
+
+Notas de lançamento: [docs/releases/v6.6.0.md](docs/releases/v6.6.0.md).
+
+### Adicionado
+
+- **Hibernação de perfil na barra lateral**: cada conta agora tem um botão **Desabilitar** / **Habilitar**
+  (também disponível em **Configurações > Contas e perfis**, junto ao selo *Ativado* / *Hibernado*).
+  - **Desabilitar** fecha o webview do perfil, liberando a RAM e a CPU usadas pelo serviço (ex.: Discord
+    parado), **sem apagar cookies, localStorage nem a sessão**: o `data_directory` e o
+    `profile_identifier` do WebView2 permanecem intactos.
+  - **Habilitar** recria o webview com o mesmo perfil e retoma a sessão, sem precisar fazer login
+    novamente. Clicar no perfil hibernado ou usar `Ctrl+1..9` / `Ctrl+PgUp/PgDn` também reabilita.
+  - Se o perfil ativo for desabilitado, o Nexora seleciona automaticamente outro perfil ativo (ou
+    exibe um estado vazio quando todos estão hibernados); o contador de não lidas e o ícone da bandeja
+    são atualizados. Perfis hibernados não abrem links de conversa nem disparam notificações.
+  - Na barra lateral recolhida (`Ctrl+B`), o botão aparece como ícone ⏻ com o rótulo completo no tooltip.
+
 ## [6.5.1] — 2026-12-23
 
 Notas de lançamento: [docs/releases/v6.5.1.md](docs/releases/v6.5.1.md).
