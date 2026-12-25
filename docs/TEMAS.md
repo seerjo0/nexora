@@ -1,109 +1,91 @@
-# Manual de Desenvolvimento de Temas — Nexora
+# Manual de Desenvolvimento de Temas ZIP — Nexora (v7.0+)
 
-Este manual explica como criar, empacotar e distribuir **temas ZIP** para o Nexora. Você pode usar esse guia para montar um repositório público de temas (ex.: `seu-usuario/nexora-temas`) e compartilhá-los com outros usuários.
+Este manual descreve exatamente o formato esperado pelo **gerenciador de temas do Nexora**
+(**Configurações > Personalização > Gerenciador de temas**). Anexado abaixo está o contrato
+que uma LLM deve seguir ao gerar temas para o Nexora.
 
-> **Compatibilidade:** exige Nexora **6.0.7+** (recomendado **7.0.0+**). O arquivo `app.html` está disponível desde a 6.0.7; a partir da 6.1.0 o HTML é gerenciado somente pelo tema importado, sem editor na interface. Suporte a **Discord** adicionado na **6.1.8+**.
->
-> **Personalização leve (6.2.0+) e temas com história (7.0.0+):** antes de criar um ZIP, saiba que **Configurações > Personalização** já oferece presets de cores (Aurora, Hyrule, Meia-noite, Papel, Oceano, Terminal Retrô, Nexora Neon e os clássicos), sliders de arredondamento/espacamento/intensidade, escolha de fonte do sistema e tinta discreta por perfil — aplicados na hora, só com variáveis CSS. Aplicar um tema ZIP assume o controle do visual e limpa o preset e os mods ativos.
-
----
-
-## 1. Visão geral
-
-Um tema do Nexora é simplesmente um arquivo **`.zip`** contendo até quatro tipos de recurso:
-
-| Arquivo | Onde é usado | Obrigatório? |
-|---|---|---|
-| `app.css` (ou `*-app.css`) | Interface do próprio Nexora (janela principal, sidebar, configurações, etc.) | Não |
-| `services.css` (ou `*-services.css`) | Injetado nas páginas web do WhatsApp, Telegram e Discord | Não |
-| `services.js` (ou `*-services.js`) | Injetado nas páginas web do WhatsApp, Telegram e Discord | Não |
-| `app.html` (ou `*-app.html`) | Substitui o HTML da interface principal do Nexora (6.0.7+) | Não |
-
-O nome do arquivo pode ser exatamente `app.css` / `services.css` / `services.js` / `app.html`, **ou** qualquer nome terminado em `-app.css`, `-services.css`, `-services.js`, `-app.html` (ex.: `hyrule-app.css`, `dark-services.css`). Isso permite que vários temas coexistam em pastas diferentes dentro de um mesmo ZIP (veja a seção "Subpastas").
+O Nexora atende **quatro serviços**: WhatsApp Web, Telegram Web, Discord e Instagram Direct.
 
 ---
 
-## 2. Estrutura do ZIP
+## 1. Contexto
 
-Formato simples (arquivos na raiz):
-
-```
-meu-tema.zip
-├── app.css
-├── services.css
-├── services.js
-└── app.html      (opcional, a partir do 6.0.7)
-```
-
-Formato com subpasta (1 nível de profundidade):
-
-```
-meu-tema.zip
-└── hyrule/
-    ├── hyrule-app.css
-    ├── hyrule-services.css
-    ├── hyrule-services.js
-    └── hyrule-app.html
-```
-
-**Regras importantes:**
-
-- Apenas **1 nível de subpasta** é percorrido pelo instalador.
-- Não coloque arquivos com nomes conflitantes (ex.: dois `*-app.css`) na mesma pasta, pois o primeiro encontrado vence.
-- O ZIP não precisa conter todos os arquivos. Um tema pode ser apenas um `app.css` ou apenas um `services.js`.
+- Nexora: **Rust + Tauri 2**, com **WebView2** no Windows e **WebKitGTK** no Linux.
+  Não há Stylus, Tampermonkey nem `GM_*`.
+- Cada conta abre em uma **webview própria à direita da barra lateral**:
+  `web.whatsapp.com`, `web.telegram.org/a/`, `discord.com/channels/@me` e
+  `www.instagram.com/direct/inbox/`.
+- **Um tema ativo por vez.** Aplicar recarrega as contas automaticamente.
+- O CSS e o JS de serviços são **globais**: o mesmo `services.css` e `services.js` entram
+  nos quatro serviços. O Instagram **não recebe nenhum shim do Nexora**, mas o JS global do
+  tema **é executado nele também**: por padrão, restrinja o JS a WhatsApp, Telegram e Discord.
 
 ---
 
-## 3. Criando o CSS da interface (`app.css` / `*-app.css`)
+## 2. Arquivos do tema
 
-Esse CSS é injetado no **próprio app Nexora** (janela principal, não nas páginas dos serviços). Você pode sobrescrever variáveis CSS, estilizar seletores do app e adicionar novos componentes.
-
-### Variáveis CSS expostas pelo app
-
-Você pode redefinir essas variáveis no `:root` do seu `app.css`:
-
-```css
-:root {
-  /* Cores principais */
-  --accent: #21c063;            /* cor de destaque (botões, ativos, links) */
-  --accent-text: #ffffff;       /* texto sobre a cor de destaque */
-
-  /* Superfícies */
-  --bg: #f4f5f7;                /* fundo da aplicação */
-  --surface: #ffffff;           /* fundo de cards/panels */
-  --surface-2: #eceef1;         /* fundo secundário (nav das configurações) */
-
-  /* Textos */
-  --text: #111b21;              /* texto primário */
-  --muted: #66717a;             /* texto secundário/diminuído */
-
-  /* Bordas */
-  --border: #d0d4d8;            /* cor de borda padrão */
-  --radius: 10px;               /* raio de borda padrão */
-  --pad: 8px;                   /* espaçamento base */
-
-  /* Fonte */
-  --font: "Segoe UI", system-ui, sans-serif;
-  --font-size: 13px;
-}
+```
+app.css        CSS da interface do Nexora (janela principal, sidebar, configurações, etc.)
+services.css   CSS injetado em WhatsApp, Telegram, Discord e Instagram
+services.js    JS injetado (global) nos quatro serviços
+app.html       HTML que substitui o painel principal (personalização profunda)
 ```
 
-### Exemplo prático de `app.css`
+Todos são opcionais. Os nomes podem ser exatos (`app.css`) ou terminar em sufixo
+(`-app.css`, `-services.css`, `-services.js`, `-app.html`). O instalador lê a **raiz do ZIP**
+e **1 nível de subpasta**. Não repita o mesmo tipo na mesma pasta: só o primeiro encontrado vale.
+
+### Como separar os serviços
+
+No CSS, use seletores próprios de cada serviço (ids e variáveis são diferentes entre eles, então
+não há conflito). No JS, teste o host:
+
+```js
+const host = location.hostname;
+const whats = host.includes('whatsapp');
+const tele  = host.includes('telegram');
+const disc  = host.includes('discord');
+// Instagram: só CSS, a menos que o usuário peça JS lá
+if (!(whats || tele || disc)) return;
+```
+
+---
+
+## 3. app.css (interface do app)
+
+Redefina as variáveis em `:root, [data-theme]`, com `!important`:
+
+```
+--accent --accent-text --bg --surface --surface-2
+--text --muted --border --radius --pad --font --font-size
+```
+
+**Seletores úteis:** `.sidebar`, `.brand-name`, `.accounts`, `.account`,
+`.account.active`, `.content`, `.content-header`, `.icon-btn`, `.btn.primary`,
+`.settings-tab.active`, `.theme-item.active`, `.modal`.
+
+**Mantenha a largura da barra lateral**, pois o Rust posiciona as webviews com base nela.
+O app não sabe se o serviço está em modo dia ou noite: o `app.css` é estático.
+
+### Exemplo de `app.css`
 
 ```css
 /* Tema "Hyrule" — exemplo */
 
-/* 1. Cores */
-:root {
-  --accent: #f59e0b;
-  --accent-text: #ffffff;
-  --bg: #fdfbf7;
-  --surface: #fffbeb;
-  --surface-2: #fef3c7;
-  --text: #451a03;
-  --muted: #92400e;
-  --border: #fcd34d;
-  --radius: 16px;
+/* 1. Cores (sempre com !important para vencer presets/ZIPs) */
+:root, [data-theme] {
+  --accent: #f59e0b !important;
+  --accent-text: #ffffff !important;
+  --bg: #fdfbf7 !important;
+  --surface: #fffbeb !important;
+  --surface-2: #fef3c7 !important;
+  --text: #451a03 !important;
+  --muted: #92400e !important;
+  --border: #fcd34d !important;
+  --radius: 16px !important;
+  --pad: 8px !important;
+  --font: "Segoe UI", system-ui, sans-serif !important;
+  --font-size: 13px !important;
 }
 
 /* 2. Botões primários */
@@ -140,254 +122,297 @@ Você pode redefinir essas variáveis no `:root` do seu `app.css`:
 
 ---
 
-## 4. Criando CSS/JS para os serviços (`services.*`)
+## 4. WhatsApp Web
 
-Esses arquivos são injetados nas **páginas web do WhatsApp Web, Telegram Web e Discord** (dentro dos webviews de cada conta). Você pode usá-los para:
+As classes geradas mudam; prefira **ids, atributos e variáveis**:
 
-- Ocultar elementos (QR code, banners, sugestões)
-- Mudar cores da interface do serviço
-- Injetar botões ou funcionalidades extras
-- Aplicar modo escuro forçado no serviço
-
-### Exemplo de `services.css`
-
-```css
-/* Oculta o banner "Use o WhatsApp no seu computador" */
-div[role="banner"], .landing-window { display: none !important; }
-
-/* Força cores escuras no WhatsApp Web (experimental) */
-[data-testid="cell-frame-container"] { background: #1a1a1a !important; }
-span[data-testid="default-user-avatar"] { background: #4f4f4f !important; }
-
-/* Discord: oculta a barra de convite "Nitro" */
-[class*="banner"] { display: none !important; }
-
-/* Discord: ajusta a cor da barra lateral */
-[class*="sidebar"] { background: #23272a !important; }
+```
+#app #side #pane-side #main #main header #main footer
+.message-in .message-out  #pane-side [role="row"]
+#main footer [contenteditable="true"]
+[data-asset-chat-background-dark]
+--background-default --panel-background --incoming-background
+--outgoing-background --primary --secondary --teal
+--WDS-surface-default --WDS-content-default --WDS-accent
 ```
 
-### Exemplo de `services.js`
+---
 
-```javascript
-// Exemplo: injeta um aviso no canto da página do serviço
-(function(){
-  const el = document.createElement('div');
-  el.textContent = 'Tema Nexora ativo';
-  el.style.position = 'fixed';
-  el.style.top = '8px';
-  el.style.right = '8px';
-  el.style.zIndex = '999999';
-  el.style.background = '#21c063';
-  el.style.color = '#000';
-  el.style.padding = '6px 10px';
-  el.style.borderRadius = '6px';
-  el.style.fontSize = '12px';
-  document.body.appendChild(el);
+## 5. Telegram Web A
+
+```
+#LeftColumn #MiddleColumn .MiddleHeader
+.Message .Message.own .message-content
+.middle-column-footer #editable-message-text
+--color-background --color-background-secondary --color-background-own
+--color-text --color-text-secondary --color-primary
+--color-chat-hover --color-chat-active --color-borders
+```
+
+> Esses seletores vêm de conhecimento geral das páginas e **não são garantidos**. Se o usuário
+> não enviar o HTML atual, diga o que ficou sem verificação.
+
+---
+
+## 6. Discord
+
+O Discord é uma aplicação React cujas classes têm **sufixo gerado**
+(ex.: `chatContent_a7d72e`, ou `chatContent-3KubbW` em versões antigas). **Nunca use a classe
+completa**: use um trecho estável com `[class*="..."]`.
+
+### Variáveis de cor
+
+O Discord define as cores como variáveis nos elementos de tema (`html` e `body` com
+`.theme-dark`, `.theme-light`, `.theme-darker`, `.theme-midnight` e, na interface nova,
+`.visual-refresh`). Para sobrescrever, use `!important` em `html`, `body` e nesses elementos:
+
+```css
+html, html body, html [class*="theme-"], html [class*="visual-refresh"] {
+  --background-primary: #0a0a12 !important;     /* área do chat */
+  --background-secondary: #11111c !important;   /* lista de canais */
+  --background-secondary-alt: #11111c !important;
+  --background-tertiary: #0a0a12 !important;    /* lista de servidores */
+  --background-floating: #11111c !important;    /* menus e popouts */
+  --background-modifier-hover: #0a0a12 !important;
+  --background-modifier-active: #0a0a12 !important;
+  --background-modifier-selected: #0a0a12 !important;
+  --background-accent: #0a0a12 !important;
+  --channeltextarea-background: #0a0a12 !important;
+  --input-background: #0a0a12 !important;
+  --text-normal: #ffffff !important;
+  --text-default: #ffffff !important;
+  --text-strong: #ffffff !important;
+  --text-muted: #888888 !important;
+  --header-primary: #ffffff !important;
+  --header-secondary: #aaaaaa !important;
+  --channels-default: #0a0a12 !important;
+  --interactive-normal: #ffffff !important;
+  --interactive-hover: #ffffff !important;
+  --interactive-active: #ffffff !important;
+  --text-link: #00a2ff !important;
+  --brand-500: #5865f2 !important;
+  --brand-experiment: #5865f2 !important;
+  --brand-experiment-560: #4752c4 !important;
+  --brand-experiment-600: #3d45b8 !important;
+  --scrollbar-thin-thumb: #555555 !important;
+  --scrollbar-auto-thumb: #555555 !important;
+  /* família nova (interface atualizada) */
+  --background-base-lowest: #0a0a12 !important;
+  --background-surface-high: #11111c !important;
+  --chat-background-default: #0a0a12 !important;
+  --border-subtle: #222222 !important;
+  --border-normal: #333333 !important;
+}
+```
+
+- A família antiga está confirmada em temas de 2026.
+- A família "base/surface" pertence à interface nova e **não foi confirmada**: defina as duas
+  e avise o usuário quando algo não pegar.
+- Variáveis de cor aceitam **só cor**: gradientes e imagens vão em `background` nos seletores,
+  não nas variáveis.
+
+### Seletores estáveis
+
+```
+section[class*="title_"]           cabeçalho do canal
+[class*="chatContent_"]            área do chat
+[class*="channelTextArea_"]        caixa do campo de mensagem
+[class*="sidebar_"] [class*="guilds_"]   lista de canais / de servidores
+[role="textbox"][data-slate-editor="true"]   campo de texto (editor Slate)
+```
+
+### Regras do Discord
+
+- O Discord **não tem botão de enviar no desktop**: o envio é a tecla Enter no editor Slate.
+  Enter com a lista de sugestões aberta (emojis, menções) seleciona a sugestão e não envia:
+  aceite esse erro ao contar envios.
+- Os seletores acima vêm de conhecimento geral e **não foram testados no app**. Peça ao
+  usuário o HTML ou a classe do elemento se algo não pegar e declare o que ficou sem
+  verificação.
+- O tema deve ser **só visual**. Não envie mensagens, não chame a API do Discord e não
+  automatize a conta (self-bots violam os termos do serviço).
+
+---
+
+## 7. Instagram
+
+O Instagram é uma **webview oficial, sem shim do Nexora**. Todas as classes são embaralhadas
+(ex.: `x1abc23`): **não use seletores de classe**. O que funciona é sobrescrever as variáveis
+de cor `--ig-*`, que usam **trios RGB** (sem `rgb()`), e o fundo do `html` e do `body`.
+
+```css
+[id^="mount_"] {                      /* raiz do app do Instagram */
+  --ig-primary-background: 10, 10, 18 !important;
+  --ig-secondary-background: 10, 10, 18 !important;
+  --ig-elevated-background: 10, 10, 18 !important;
+  --ig-highlight-background: 10, 10, 18 !important;
+  --ig-banner-background: 10, 10, 18 !important;
+  --ig-primary-text: 255, 255, 255 !important;
+  --ig-secondary-text: 200, 200, 200 !important;
+  --ig-tertiary-text: 150, 150, 150 !important;
+  --ig-separator: 50, 50, 50 !important;
+  --ig-elevated-separator: 60, 60, 60 !important;
+  --ig-stroke: 40, 40, 40 !important;
+  --ig-link: 0, 149, 246 !important;
+  --ig-primary-button: 0, 149, 246 !important;
+  --ig-secondary-button: 100, 100, 100 !important;
+  --ig-badge: 255, 0, 0 !important;
+}
+html:has([id^="mount_"]),
+html:has([id^="mount_"]) body {
+  background: rgb(10, 10, 18) !important; }
+```
+
+- Declare as variáveis em trio (ex.: `--meu-fundo-rgb: 10, 10, 18`) para usar em ambos os
+  formatos: `var(--meu-fundo-rgb)` nos `--ig-*` e `rgb(var(--meu-fundo-rgb))` em `background`.
+- Escopo tudo com `[id^="mount_"]` ou `html:has([id^="mount_"])` para não afetar os outros
+  serviços, já que o `services.css` é global.
+- Os nomes `--ig-*` vêm de estilos de comunidade e **não foram testados no Nexora**: avise o
+  usuário. Só CSS: nunca envie mensagens nem automatize a conta.
+
+---
+
+## 8. Splash screen e identidade Aurora (Nexora 7)
+
+A janela principal tem um **splash de ~800 ms** na abertura e variáveis da identidade Aurora.
+Tudo é estilizável pelo `app.css`:
+
+```
+#splash            fundo do splash (usa var(--surface))
+.splash-logo       caixa 64x64 com a letra "N" e fundo var(--aurora-gradient)
+.splash-text       texto "Nexora"
+.brand-logo        <img src="icon.png"> do cabeçalho da barra lateral
+--aurora --aurora-soft --aurora-gradient --aurora-accent-text
+                   (busca global, destaques e splash; defina também no app.css)
+```
+
+- Trocar o "N" por uma imagem: `font-size: 0` no `.splash-logo`,
+  `background: url(data:...) center/contain no-repeat`, `border-radius: 0` e
+  `box-shadow: none`, todos com `!important`.
+- Trocar o logo da barra lateral: `.brand-logo { content: url(data:...); }` (é um `img`).
+- O `app.css` só entra depois que o app carrega, então o splash pode piscar no visual padrão
+  por uma fração de segundo.
+
+---
+
+## 9. Contrato do services.js
+
+Roda dentro da página do serviço, **sem acesso à API do Tauri**. Deve ser uma IIFE idempotente
+(pode rodar de novo a cada recarga):
+
+```js
+(() => {
+  if (window.__meuTema || !/whatsapp|telegram|discord/.test(location.hostname)) return;
+  window.__meuTema = true;
+  // ...
 })();
 ```
 
-> **Atenção:** WhatsApp, Telegram e Discord usam **classes dinâmicas** (CSS modules, ex.: `x1i10hfl`, classes tipo `abc123xyz`). Seletores podem quebrar quando os serviços atualizam. Para o Discord, prefira seletores por atributo (`img[src*="/avatars/"]`) ou por texto visível. Teste e mantenha seus temas com versões revisadas.
+### Regras rígidas
 
-### Dicas específicas para o Discord
-
-O Discord usa classes CSS geradas dinamicamente (CSS modules). Para estilizar elementos do Discord de forma mais estável:
-
-```css
-/* Imagens de avatar do Discord (cdn.discordapp.com) */
-img[src*="/avatars/"] {
-  border-radius: 50% !important;
-  border: 2px solid var(--accent) !important;
-}
-
-/* Canais e servidores - prefira atributos de aria ou data */
-[aria-label*="canal" i],
-[aria-label*="channel" i] {
-  color: var(--text) !important;
-}
-```
+- **Não altere `document.title` nem `window.Notification`.** O Nexora usa o título da página
+  como canal interno de notificações (Discord, WhatsApp e Telegram) e substitui
+  `Notification` por um shim antes do seu script.
+- **Proibido:** `fetch`, XHR, WebSocket, scripts ou imagens remotas, ler mensagens ou
+  contatos, cookies, `innerHTML` e `eval`. Use `localStorage` só com uma chave própria do
+  tema.
+- Animações com `pointer-events: none`, até 30 fps, respeitando `prefers-reduced-motion`.
+  Som desligado por padrão.
+- Faixa fixa no topo sem cobrir a página: reserve espaço com `margin-top` e altura
+  `calc(100% - faixa)` no `body`. Aplique `position: relative` no `body` só em WhatsApp e
+  Telegram, pois o Discord posiciona o próprio layout.
+- Detectar envio: no WhatsApp e no Telegram, Enter em `[contenteditable]` ou clique no botão
+  de enviar; no Discord, Enter no editor `[data-slate-editor="true"]`. Conte o evento, nunca
+  leia o texto.
 
 ---
 
-## 5. Criando o HTML da interface (`app.html` / `*-app.html`)
+## 10. app.html (personalização profunda)
 
-**Disponível a partir do Nexora 6.0.7.**
-
-O `app.html` permite **substituir completamente o HTML da interface principal** do app (o bloco `<main class="content">`). Isso é a "personalização profunda".
-
-### Como funciona
-
-Quando um tema com `app.html` é aplicado:
-
-1. O backend grava o conteúdo em `custom_html_app`.
-2. O frontend substitui `<main class="content">` pelo HTML do tema.
-3. O botão recarregar (`#reload`) é reatribuído automaticamente.
-
-### Exemplo de `app.html`
+O conteúdo de `app.html` substitui o `innerHTML` de `main.content` da janela principal. A
+partir da 6.1.0 o HTML é gerenciado somente pelo tema importado (não há editor na interface).
+O original é restaurado em **Limpar personalização**.
 
 ```html
-<!-- Exemplo de painel principal personalizado -->
-<div class="custom-main">
-  <header class="custom-header">
-    <h1>🦁 Nexora — Tema Hyrule</h1>
-    <div class="custom-actions">
-      <button id="reload">🔄 Recarregar</button>
+<main class="content" id="content">
+  <header class="content-header">
+    <div class="account-title" id="account-title">Nexora</div>
+    <div class="content-actions">
+      <button id="reload" class="icon-btn">⟳</button>
+      <span class="unread-pill" id="unread-pill" hidden>0</span>
     </div>
   </header>
-
-  <div class="custom-body">
-    <aside class="custom-sidebar">
-      <h3>Minhas contas</h3>
-      <div id="custom-accounts-list">Carregando contas…</div>
-    </aside>
-
-    <main class="custom-chat">
-      <h2>Selecione uma conta</h2>
-      <p>O conteúdo da conversa aparecerá aqui.</p>
-    </main>
-  </div>
-</div>
-
-<style>
-  .custom-main { display: flex; flex-direction: column; height: 100vh; font-family: system-ui; }
-  .custom-header { display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
-  .custom-header h1 { margin: 0; font-size: 18px; color: var(--text); }
-  .custom-body { display: flex; flex: 1; overflow: hidden; }
-  .custom-sidebar { width: 260px; border-right: 1px solid var(--border); padding: 16px; background: var(--surface-2); overflow-y: auto; }
-  .custom-chat { flex: 1; padding: 24px; background: var(--bg); overflow-y: auto; color: var(--text); }
-  .custom-actions button { background: var(--accent); color: var(--accent-text); border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
-</style>
-
-<script>
-  // Exemplo de interação simples no HTML customizado
-  document.getElementById('reload')?.addEventListener('click', () => {
-    window.location.reload();
-  });
-</script>
+  <section class="hint" id="content-hint"></section>
+</main>
 ```
 
-### Cuidados com `app.html`
-
-- Se você remover elementos que o app depende (ex.: `#accounts`, `#reload`, `#account-title`), partes da UI podem parar de funcionar.
-- O app tenta reatribuir o handler de `#reload`, mas listeners de outros elementos são perdidos ao substituir `innerHTML`. Use `addEventListener` diretamente no seu HTML ou chame funções globais do app.
-- Para voltar ao padrão, use **Limpar personalização** ou **Restaurar visual padrão** na aba Personalização (o HTML do tema também é removido).
+- Mantenha os ids `#reload`, `#account-title` e `#unread-pill`. A barra lateral fica **fora**
+  do `app.html`.
+- As webviews das contas são nativas e ficam por cima: o `app.html` aparece principalmente sem
+  conta aberta. Confirme no app.
+- `<script>` inserido via `innerHTML` **não executa**: use CSS (`hover`, `:checked`,
+  `details`) ou o `services.js`. Atributos como `onclick` executam, e a janela principal tem
+  acesso ao Tauri (sem CSP): trate o `app.html` como código confiável e evite `onerror`,
+  `onload` e `invoke`.
+- Use as variáveis do app (`var(--surface)`, `var(--text)`, `var(--accent)`). Sem imagens ou
+  fontes remotas.
+- **`#content-hint`:** o app reescreve o `innerHTML` desse elemento (texto do painel, frase
+  do dia e o aviso de perfis hibernados). Inclua
+  `<section class="hint" id="content-hint"></section>` vazio dentro do layout e decore ao
+  redor, sem texto fixo.
+- Ao aplicar, o `app.html` só é gravado se tiver conteúdo: um tema sem `app.html` mantém o
+  HTML do anterior.
 
 ---
 
-## 6. Como empacotar o tema
+## 11. Imagens no tema
 
-1. Crie uma pasta com os arquivos do tema.
-2. Compacte para `.zip` (não use `.rar`, `.7z`, etc.).
-3. Teste localmente antes de distribuir.
-
-### Teste rápido no Windows PowerShell
-
-```powershell
-# Cria um ZIP de exemplo
-Compress-Archive -Path "caminho\da\pasta\do\tema\*" -DestinationPath "meu-tema.zip"
-```
-
-### Teste rápido no Linux
-
-```bash
-zip -r meu-tema.zip caminho/da/pasta/do/tema/
-```
+- Embuta como **data URI em base64** (`webp`, com alpha para fundo transparente). Prefira
+  tamanhos pequenos: splash e painel ~200 px, logo da barra lateral ~48 px, marca d'água ~320
+  px com opacidade baixa (5 a 8%) já aplicada no arquivo.
+- Locais comuns: splash (`.splash-logo`), logo da barra lateral (`.brand-logo`), imagem no
+  `app.html`, marca d'água no fundo das conversas (`background` em camadas:
+  `url(...) center / tamanho no-repeat, gradiente`) e ícone pequeno em faixas do
+  `services.js`.
+- Evite imagens grandes: cada data URI vai dentro do CSS injetado em todas as contas.
 
 ---
 
-## 7. Como instalar e aplicar um tema no Nexora
+## 12. Empacotar, instalar e atualizar
 
-1. Abra o Nexora e vá em **Configurações > Personalização**.
-2. Em **Gerenciador de temas (ZIP)**, clique em **Selecionar arquivo** e escolha o `.zip`.
-3. Clique em **Instalar tema** e informe um nome curto (ex.: `hyrule`).
-4. O tema aparece na lista. Clique em **Aplicar** (ou selecione o rádio).
-5. O app aplica CSS/JS/HTML e **recarrega automaticamente** as páginas das contas.
-6. Se o tema tiver `app.html`, a interface do app é substituída automaticamente — não existe campo de edição de HTML na UI.
-7. Use **Renomear** para mudar o nome de um tema instalado ou **Excluir** para removê-lo.
-
-Para voltar ao padrão:
-
-- **Limpar CSS/tema personalizado**: remove todo CSS/JS/HTML customizado e restaura o visual original.
-- **Restaurar visual padrão**: mesmo efeito, sem a confirmação extra.
+- Compacte em `.zip` (não rar ou 7z): `zip -r meu-tema.zip .` dentro da pasta do tema.
+- Instalar: **Selecionar arquivo**, **Instalar tema**, nome curto sem `/` nem `\`, depois
+  **Aplicar**.
+- Atualizar: reinstale com o mesmo nome (sobrescreve a pasta) e clique em **Aplicar** de novo.
 
 ---
 
-## 8. Boas práticas e armadilhas
+## 13. Visual e conteúdo
 
-| Boa prática | Por quê |
-|---|---|
-| Use nomes com prefixo do tema (`hyrule-app.css`) | Evita conflitos se vários temas estiverem instalados |
-| Teste em um perfil secundário antes de distribuir | CSS/JS podem quebrar o layout do serviço |
-| Não dependa de classes dinâmicas (`x1i10hfl`, classes tipo `abc123`) | Mudam a cada atualização do WhatsApp/Telegram/Discord |
-| Mantenha `app.html` simples e responsivo | Substitui toda a UI principal |
-| Forneça um `README` no seu repositório de temas | Ajuda outros usuários a instalar e adaptar |
-| Para Discord, prefira seletores por atributo (`img[src*="/avatars/"]`) | Classes CSS do Discord são geradas dinamicamente (CSS modules) |
-
-**Armadilhas comuns:**
-
-- Colocar dois arquivos `*-app.css` na mesma pasta → só o primeiro é lido.
-- Esquecer que `services.js` roda no contexto da página do serviço, não do app → não pode acessar APIs do Tauri diretamente.
-- Substituir `#accounts` ou `#reload` no `app.html` sem recriar a funcionalidade → sidebar e recarregar param de funcionar.
-- Esperar que seletores do WhatsApp funcionem no Discord → o Discord usa estrutura de DOM completamente diferente.
+- Contraste de texto de pelo menos **4,5:1**, inclusive nas mensagens e nos botões com a cor
+  de destaque.
+- Fontes locais com fallback; imagens pequenas como data URI.
+- Imagens e símbolos de franquias podem ser usados quando o usuário envia o arquivo: embuta-o
+  no tema. Não redesenhe nem invente logotipos ou personagens de memória: se a imagem não foi
+  enviada, peça o arquivo ou crie arte original.
 
 ---
 
-## 9. Publicando seu repositório de temas
+## 14. Roteiro de teste (entrega esperada)
 
-Você pode criar um repositório público (ex.: `github.com/seu-usuario/nexora-temas`) contendo:
+Todos os arquivos completos, a árvore do ZIP, o comando para compactar e um roteiro de teste:
 
-```
-nexora-temas/
-├── hyrule/
-│   ├── hyrule.zip
-│   └── preview.png
-├── escuridao/
-│   ├── escuridao.zip
-│   └── preview.png
-├── catalogo.md        (lista de temas, versões, capturas)
-└── README.md
-```
+1. Nos **quatro serviços** (WhatsApp, Telegram, Discord e Instagram), claro e escuro.
+2. Barra lateral recolhida (`Ctrl+B`).
+3. Trocar de tema.
+4. Atualizar tema (reinstalar com o mesmo nome e clicar em Aplicar).
+5. Limpar para voltar ao padrão (**Limpar personalização**).
 
-No `README` do seu repositório, informe:
-
-1. Versão mínima do Nexora exigida (ex.: **6.0.7+** para temas com `app.html`).
-2. Como instalar (Configurações > Personalização > Instalar tema).
-3. Capturas de tela de cada tema.
-4. Licença dos temas (recomendado manter compatível com GPL-3.0-or-later do Nexora, ou declarar claramente).
+Liste o que não pôde ser verificado, principalmente:
+- Seletores do Discord (classes geradas dinamicamente).
+- Variáveis do Instagram (`--ig-*`, não testadas no Nexora).
 
 ---
 
-## 10. Exemplo completo de tema (estrutura para copiar)
-
-```
-meu-tema/
-├── meu-tema-app.css       (interface do app)
-├── meu-tema-services.css  (WhatsApp/Telegram/Discord)
-├── meu-tema-services.js   (WhatsApp/Telegram/Discord)
-├── meu-tema-app.html      (opcional: UI profunda, 6.0.7+)
-└── preview.png            (opcional: para seu repositório de temas)
-```
-
-Compacte tudo em `meu-tema.zip` e distribua.
-
----
-
-## Perguntas frequentes
-
-**O tema funciona em Windows e Linux?**  
-Sim. O ZIP é multiplataforma. A única diferença é que no Linux o webview é WebKitGTK (não Chromium), então alguns seletores avançados de CSS/JS podem se comportar diferentemente nas páginas do serviço (WhatsApp, Telegram e Discord).
-
-**Posso usar o mesmo tema para WhatsApp, Telegram e Discord?**  
-Sim. Os arquivos `services.css` e `services.js` são injetados em todos os três serviços. Porém, lembre-se de que cada serviço tem sua própria estrutura de DOM — seletores que funcionam no WhatsApp provavelmente não funcionarão no Discord, e vice-versa. Teste separadamente para cada serviço.
-
-**Posso atualizar um tema já instalado?**  
-Sim. Reinstale o ZIP com o mesmo nome; ele sobrescreve a pasta do tema. Depois clique em **Aplicar** novamente.
-
-**Posso ter vários temas instalados ao mesmo tempo?**  
-Sim. Só um fica **ativo** por vez. Os outros permanecem instalados na lista para trocar rapidamente.
-
-**O `app.html` apaga as contas configuradas?**  
-Não. Contas, sessões e perfis continuam intactos. Apenas a aparência da janela principal muda.
-
----
-
-*Este manual faz parte da documentação do Nexora 6.1.13+. Para dúvidas, abra uma issue no repositório do Nexora ou no seu repositório de temas.*
+*Este manual faz parte da documentação do Nexora 7.0+. Para dúvidas, abra uma issue no
+repositório do Nexora ou no seu repositório de temas.*
