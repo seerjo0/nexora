@@ -2077,7 +2077,8 @@ function wire() {
   // paste (Ctrl+V) — captura imagem do clipboard
   document.addEventListener("paste", (e) => {
     try {
-      const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+      const dt = e.clipboardData || e.originalEvent.clipboardData;
+      const items = dt ? dt.items : [];
       for (let i = 0; i < items.length; i++) {
         if (items[i].type && items[i].type.startsWith("image/")) {
           e.preventDefault();
@@ -2088,6 +2089,15 @@ function wire() {
           reader.readAsDataURL(file);
           return;
         }
+      }
+      // No Linux, WebKitGTK < 2.54.1 omite imagens do clipboardData. Se não
+      // houver texto (colagem de imagem do navegador/screenshot), pede a imagem
+      // ao clipboard GTK nativo. Nos demais sistemas o comando retorna null.
+      const types = dt && dt.types ? Array.from(dt.types) : [];
+      if (!types.includes("text/plain") && !e.defaultPrevented) {
+        invoke("read_clipboard_image")
+          .then((data) => { if (data) usePastedImage(data); })
+          .catch(() => {});
       }
     } catch (err) { console.error("paste image", err); }
   }, false);

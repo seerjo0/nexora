@@ -285,6 +285,15 @@ Arraste arquivos do Explorador diretamente para a conversa aberta. O Nexora desa
 manipulador de drag-and-drop do Tauri e deixa o **HTML5 nativo** do serviço cuidar do envio
 — inclusive para múltiplos arquivos.
 
+### Colar imagem de fora (`Ctrl+V`)
+
+Copie uma imagem de um navegador, de outro aplicativo ou faça um print e cole dentro da
+conversa com `Ctrl+V`: a imagem é entregue ao campo de mensagem do WhatsApp, Telegram ou
+Discord. No **Linux**, o WebKitGTK (versões anteriores à 2.54.1) não expõe imagens do
+clipboard no evento `paste` da página; o Nexora lê a imagem diretamente do clipboard GTK
+e a entrega ao serviço, sem alterar a colagem de texto. Colar uma imagem na janela principal
+também define a foto de perfil da conta ativa.
+
 ### Downloads
 
 Em **Configurações → Downloads**:

@@ -6,6 +6,18 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### [7.0.2] — 29/12/2026
+
+#### Corrigido
+
+- **Linux — colar imagem de fora para dentro da conversa (`Ctrl+V`):** o WebKitGTK anterior à
+  versão 2.54.1 omite imagens do `clipboardData` no evento `paste` (screenshots chegam sem
+  tipos e “Copiar imagem” de navegador chega só com `text/html`). O Nexora agora lê a imagem
+  diretamente do clipboard GTK e entrega ao campo de mensagem do WhatsApp, Telegram e Discord
+  como um `paste` com `File`, sem afetar a colagem de texto e sem injetar shim no Instagram.
+  O mesmo fallback permite colar uma imagem na janela principal para foto de perfil no Linux.
+- `Cargo.lock`: sincronizada a versão `7.0.1` do pacote (antes permanecia em `7.0.0`).
+
 ### v7.0.0 — “Personalidade, beleza e produtividade, sem perder performance”
 
 #### Identidade “Aurora” (assinatura)

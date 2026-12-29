@@ -1547,6 +1547,12 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
             } else {
                 String::new()
             });
+        // Linux: fallback de colagem de imagem do clipboard para as conversas
+        // (WebKitGTK < 2.54.1 omite imagens do clipboardData do paste).
+        #[cfg(target_os = "linux")]
+        {
+            builder = builder.initialization_script(LINUX_CLIPBOARD_PASTE_JS);
+        }
     }
     let mut builder = builder
         // **arrastar-e-soltar arquivos no WhatsApp**: o Tauri por padrão instala um handler
@@ -4226,6 +4232,81 @@ const USER_AGENT_SHIM_JS: &str = r#"
 })();
 "#;
 
+/// Fallback de colagem de imagem no Linux (WebKitGTK < 2.54.1).
+///
+/// O WebKitGTK esconde imagens do clipboard no `clipboardData` do evento `paste`
+/// (WebKit 303434 / 325114): um screenshot vira `types: []` e "Copiar imagem" de
+/// um navegador vira só `["text/html"]` com a tag `<img>`. O Rust lê o PNG direto
+/// do clipboard GTK e este script entrega a imagem ao serviço como um
+/// `ClipboardEvent('paste')` com `DataTransfer`/`File`, que o WebKitGTK aceita.
+/// Texto normal segue o caminho nativo sem alteração. Não é injetado no Instagram
+/// (que não recebe nenhum shim do Nexora).
+#[cfg(target_os = "linux")]
+const LINUX_CLIPBOARD_PASTE_JS: &str = r#"
+(function () {
+  if (window.__nexoraLinuxPaste) return;
+  window.__nexoraLinuxPaste = true;
+  var busy = false;
+
+  function pasteTarget() {
+    var el = document.activeElement || document.body;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+      el = el.shadowRoot.activeElement;
+    }
+    return el || document.body;
+  }
+
+  function dispatchPaste(transfer) {
+    var ev = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: transfer
+    });
+    (pasteTarget()).dispatchEvent(ev);
+  }
+
+  document.addEventListener('paste', async function (e) {
+    if (!e.isTrusted || busy || !window.__TAURI_INTERNALS__) return;
+    var dt = e.clipboardData;
+    var types = dt && dt.types ? Array.from(dt.types) : [];
+    // WebKitGTK >= 2.54.1 (ou qualquer outro motor) já entrega a imagem no evento.
+    for (var i = 0; i < types.length; i++) {
+      if (types[i].indexOf('image/') === 0) return;
+    }
+    // Colagem de texto comum: deixa o navegador/serviço tratar normalmente.
+    if (types.indexOf('text/plain') !== -1) return;
+
+    e.preventDefault();
+    busy = true;
+    try {
+      var data = await window.__TAURI_INTERNALS__.invoke('read_clipboard_image');
+      if (typeof data === 'string' && data.indexOf('data:image/') === 0) {
+        var comma = data.indexOf(',');
+        var mime = (data.slice(5, comma).match(/^image\/[a-z0-9.+-]+/i) || ['image/png'])[0];
+        var bin = atob(data.slice(comma + 1));
+        var bytes = new Uint8Array(bin.length);
+        for (var j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+        var file = new File([bytes], 'image.png', { type: mime });
+        var transfer = new DataTransfer();
+        transfer.items.add(file);
+        dispatchPaste(transfer);
+      } else if (dt && types.length) {
+        // Clipboard sem imagem: preserva o conteúdo original (ex.: HTML sem <img>).
+        var fallback = new DataTransfer();
+        for (var k = 0; k < types.length; k++) {
+          try { fallback.setData(types[k], dt.getData(types[k])); } catch (_) {}
+        }
+        dispatchPaste(fallback);
+      }
+    } catch (err) {
+      console.warn('[nexora] fallback de imagem do clipboard:', err);
+    } finally {
+      busy = false;
+    }
+  }, true);
+})();
+"#;
+
 /// Shim de notificação do Discord: intercepta a Notification API da página antes
 /// dos scripts do Discord e envia o payload pelo título (marcador DI). Mesmo
 /// padrão do shim do WhatsApp/Telegram, sem depender de seletores DOM instáveis.
@@ -5241,6 +5322,39 @@ fn reorder_accounts(
     drop(ordered);
     let _ = app.emit("accounts-changed", ());
     Ok(snapshot)
+}
+
+/// Lê uma imagem do clipboard do sistema (Linux/GTK) como data URL PNG.
+///
+/// Necessário porque o WebKitGTK < 2.54.1 omite imagens do `clipboardData` no
+/// evento `paste` (WebKit 303434 / 325114): screenshots chegam com `types: []`
+/// e "Copiar imagem" de navegador chega só com `text/html`. Nos demais sistemas
+/// o próprio motor entrega o arquivo no paste, então retornamos `None`.
+#[tauri::command]
+async fn read_clipboard_image() -> Result<Option<String>, String> {
+    #[cfg(target_os = "linux")]
+    {
+        use base64::{engine::general_purpose::STANDARD, Engine as _};
+        use std::time::Duration;
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        // GtkClipboard exige a main thread do GTK; `request_image` responde de
+        // forma assíncrona, sem bloquear o loop de eventos nem o clipboard owner.
+        gtk::glib::idle_add_once(move || {
+            let clipboard = gtk::Clipboard::get(&gtk::gdk::Atom::intern("CLIPBOARD"));
+            clipboard.request_image(move |_, pixbuf| {
+                let data = pixbuf
+                    .and_then(|p| p.save_to_bufferv("png", &[]).ok())
+                    .map(|bytes| format!("data:image/png;base64,{}", STANDARD.encode(bytes)));
+                let _ = tx.send(data);
+            });
+        });
+        Ok(rx.recv_timeout(Duration::from_secs(3)).ok().flatten())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        Ok(None)
+    }
 }
 
 #[tauri::command]
@@ -7190,6 +7304,7 @@ pub fn run() {
             reorder_accounts,
             set_account_color,
             set_account_avatar,
+            read_clipboard_image,
             capture_account_avatar,
             set_account_notifications,
             set_account_enabled,

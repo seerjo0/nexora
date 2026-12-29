@@ -1,6 +1,6 @@
 [package]
 name = "nexora"
-version = "7.0.1"
+version = "7.0.2"
 description = "Nexora - hub multichat modular para Windows e Linux (WhatsApp + Telegram), fork do ZapZap, reescrito em Rust + Tauri 2"
 authors = ["Nexora contributors"]
 edition = "2021"
@@ -40,6 +40,12 @@ tauri-plugin-global-shortcut = "2"
 
 # Notificações nativas + clique: Windows (WinRT/AUMID) e Linux (zbus, sem libdbus).
 notify-rust = "4"
+
+# Leitura nativa do clipboard no Linux (GTK3): necessária porque o WebKitGTK < 2.54.1
+# omite imagens do clipboard no evento DOM `paste` (bug WebKit 303434/325114).
+# `gtk` já é dependência do Tauri no Linux, então não adiciona peso ao build.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
 
 # Registro do AppUserModelID (toasts nativos do Windows em app não empacotado)
 [target.'cfg(windows)'.dependencies]
