@@ -30,6 +30,7 @@
     "autostart:allow-is-enabled",
     "deep-link:default",
     "window-state:default",
-    "dialog:allow-open"
+    "dialog:allow-open",
+    "allow-app-commands"
   ]
 }

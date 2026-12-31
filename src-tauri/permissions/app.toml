@@ -1,0 +1,65 @@
+# Comandos do aplicativo liberados para a casca local (janela `main` e webviews filhas).
+# Necessário porque a existência de qualquer arquivo em `src-tauri/permissions/`
+# cria o manifesto `__app-acl__` e faz o Tauri 2 exigir permissão explícita para
+# TODOS os comandos registrados em `generate_handler!`, inclusive os chamados de
+# origem local. Sem esta permissão, a casca não carrega contas/configurações.
+# As origens remotas (serviços web) continuam restritas à capability
+# `linux-clipboard-paste`, que libera apenas os dois comandos do clipboard.
+[[permission]]
+identifier = "allow-app-commands"
+description = "Permite à casca local do Nexora invocar os comandos registrados pelo aplicativo."
+commands.allow = [
+  "app_version",
+  "check_update",
+  "install_update",
+  "restart_app",
+  "list_accounts",
+  "add_account",
+  "remove_account",
+  "delete_account_profile",
+  "rename_account",
+  "reorder_accounts",
+  "set_account_color",
+  "set_account_avatar",
+  "read_clipboard_image",
+  "nexora_paste_log",
+  "capture_account_avatar",
+  "set_account_notifications",
+  "set_account_enabled",
+  "set_account_custom",
+  "set_account_zoom",
+  "switch_account",
+  "reload_account",
+  "open_devtools",
+  "set_mute",
+  "get_settings",
+  "set_setting",
+  "set_settings",
+  "recovery_stats",
+  "recovery_list",
+  "recovery_export",
+  "recovery_clear",
+  "recovery_cleanup",
+  "set_autostart",
+  "is_autostart",
+  "open_data_folder",
+  "open_external_url",
+  "notify",
+  "set_webviews_visible",
+  "set_sidebar_collapsed",
+  "list_themes",
+  "install_theme",
+  "apply_theme_zip",
+  "remove_theme",
+  "rename_theme",
+  "clear_custom_css",
+  "export_backup",
+  "import_backup",
+  "get_custom_html",
+  "set_custom_html",
+  "reload_all_accounts",
+  "refresh_account_styles",
+  "list_quick_replies",
+  "add_quick_reply",
+  "remove_quick_reply",
+]

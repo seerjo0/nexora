@@ -6,6 +6,18 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### [7.0.4] — 31/12/2026
+
+#### Corrigido
+
+- **Barra lateral e casca vazias na v7.0.3:** a criação de `src-tauri/permissions/clipboard.toml`
+  ativou o manifesto `__app-acl__` do Tauri 2, que passa a exigir permissão explícita para
+  **todos** os comandos registrados via `generate_handler!` — inclusive chamadas locais da casca.
+  Como a capability padrão só listava permissões de plugins, `list_accounts`, `get_settings` e
+  demais comandos eram rejeitados pelo ACL e a interface não carregava. Adicionada a permissão
+  `allow-app-commands` em `src-tauri/permissions/app.toml`, concedida apenas à capability local
+  `default` (sem `remote`), mantendo o acesso remoto restrito aos dois comandos do clipboard.
+
 ### [7.0.3] — 31/12/2026
 
 #### Corrigido

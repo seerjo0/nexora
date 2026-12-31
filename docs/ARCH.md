@@ -23,7 +23,7 @@ usam o mesmo formato.
 sha256sum -c --ignore-missing SHA256SUMS-linux.txt
 
 # 3. Instale (o pacman instala as dependências automaticamente):
-sudo pacman -U ./nexora-7.0.3-1-x86_64.pkg.tar.zst
+sudo pacman -U ./nexora-7.0.4-1-x86_64.pkg.tar.zst
 ```
 
 Dependências de runtime declaradas no pacote: `webkit2gtk-4.1`, `gtk3` e

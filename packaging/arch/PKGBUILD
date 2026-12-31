@@ -3,7 +3,7 @@
 # A release oficial também publica o .pkg.tar.zst pronto; este arquivo permite
 # compilar/empacotar localmente ou publicar no AUR.
 pkgname=nexora
-pkgver=7.0.3
+pkgver=7.0.4
 pkgrel=1
 pkgdesc='Nexora — hub multichat nativo para Linux: WhatsApp, Telegram, Discord e Instagram (Tauri 2 / WebKitGTK)'
 arch=('x86_64')
