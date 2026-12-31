@@ -1,0 +1,7 @@
+# Permissões de aplicativo para o fallback de colagem de imagem no Linux.
+# Referenciadas apenas pela capability `linux-clipboard-paste`, restrita a Linux
+# e às origens oficiais de WhatsApp, Telegram e Discord (nunca Instagram).
+[[permission]]
+identifier = "allow-clipboard-paste"
+description = "Lê uma imagem do clipboard GTK e registra diagnóstico de colagem no log do Nexora."
+commands.allow = ["read_clipboard_image", "nexora_paste_log"]

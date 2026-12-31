@@ -6,6 +6,26 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### [7.0.3] — 31/12/2026
+
+#### Corrigido
+
+- **Linux — colar imagem de fora na conversa (`Ctrl+V`), correção definitiva:** na v7.0.2 o comando
+  `read_clipboard_image` era bloqueado pelo ACL do Tauri 2 porque a chamada vinha de uma origem
+  remota (`https://web.whatsapp.com`, `https://web.telegram.org`, `https://discord.com`) sem
+  capability `remote` explícita. Adicionada a permissão de aplicativo
+  `src-tauri/permissions/clipboard.toml` (`allow-clipboard-paste`) e a capability
+  `linux-clipboard-paste` (somente Linux, restrita à casca e às origens oficiais de WhatsApp,
+  Telegram e Discord). O fallback agora também lê arquivos de imagem copiados no gerenciador
+  (`text/uri-list`) e `<img src="data:image/...">` em HTML, registra diagnósticos em `nexora.log`
+  e tenta `insertImage` se o serviço não consumir o `paste` sintético.
+
+#### Adicionado
+
+- **Arch Linux e derivados:** a CI passa a publicar pacote nativo `nexora-<versão>-1-x86_64.pkg.tar.zst`
+  (gerado com `makepkg` em `archlinux:base-devel`), além de `packaging/arch/PKGBUILD` e
+  `docs/ARCH.md` com instruções de instalação (`pacman -U`) e empacotamento/AUR.
+
 ### [7.0.2] — 29/12/2026
 
 #### Corrigido

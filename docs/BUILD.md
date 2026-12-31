@@ -57,6 +57,16 @@ sudo dnf install -y webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel \
 O `rpm`/`rpm-build` é usado pelo empacotador; o `patchelf` é necessário para bundles
 AppImage (não usados aqui, mas mantidos para builds completos).
 
+No **Arch Linux e derivados**, para compilar do código-fonte:
+
+```bash
+sudo pacman -Syu --needed base-devel webkit2gtk-4.1 gtk3 libayatana-appindicator \
+  librsvg libxdo openssl curl wget file patchelf rpm-tools nodejs npm
+```
+
+Para instalar o pacote pronto (`.pkg.tar.zst`) ou usar o `PKGBUILD` do AUR, veja
+[`docs/ARCH.md`](ARCH.md).
+
 ## Clonar e instalar dependências
 
 ```powershell

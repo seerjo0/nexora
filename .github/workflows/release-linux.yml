@@ -1,6 +1,6 @@
 name: Release (Linux)
 
-# Gera os pacotes .deb e .rpm e anexa à release já existente.
+# Gera os pacotes .deb, .rpm e .pkg.tar.zst (Arch Linux / derivados) e anexa à release já existente.
 #
 # Formas de disparar:
 #   • Automaticamente como job do workflow `Release` (workflow_call), após a
@@ -42,6 +42,9 @@ jobs:
   build:
     name: Build .deb and .rpm
     runs-on: ubuntu-22.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
 
     steps:
       - name: Resolve tag
@@ -186,3 +189,112 @@ jobs:
           done
           printf 'Anexando: %s\n' "${files[@]}"
           gh release upload "$tag" "${files[@]}" --clobber
+
+  arch:
+    name: Build Arch package (.pkg.tar.zst)
+    needs: build
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    steps:
+      - name: Install build tools
+        run: pacman -Syu --noconfirm --needed binutils libarchive curl fakeroot sudo git github-cli
+
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.build.outputs.tag }}
+
+      - name: Download .deb artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nexora-linux-${{ needs.build.outputs.tag }}
+          path: pkg-in
+
+      - name: Repack as native Arch Linux package
+        shell: bash
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          ver="$VERSION"
+          deb=$(find pkg-in -name "Nexora_${ver}_amd64.deb" -print -quit)
+          if [ -z "$deb" ]; then
+            echo "Pacote .deb da versão $ver não encontrado." >&2
+            exit 1
+          fi
+          pkgname=$(basename "$deb")
+          sum=$(sha256sum "$deb" | awk '{print $1}')
+          mkdir -p arch-build
+          cp "$deb" arch-build/
+          cp LICENSE arch-build/
+          cd arch-build
+          cat > PKGBUILD <<EOF
+          # Maintainer: Nexora contributors
+          pkgname=nexora
+          pkgver=${ver}
+          pkgrel=1
+          pkgdesc='Nexora — hub multichat nativo para Linux: WhatsApp, Telegram, Discord e Instagram (Tauri 2 / WebKitGTK)'
+          arch=('x86_64')
+          url='https://github.com/seerjo0/nexora'
+          license=('GPL-3.0-or-later')
+          depends=('libayatana-appindicator' 'webkit2gtk-4.1' 'gtk3')
+          source=('${pkgname}')
+          sha256sums=('${sum}')
+
+          package() {
+            ar x "\$srcdir/${pkgname}"
+            mkdir -p "\$pkgdir"
+            bsdtar -xf data.tar.* -C "\$pkgdir"
+            install -Dm644 "\$startdir/LICENSE" "\$pkgdir/usr/share/licenses/nexora/LICENSE"
+          }
+          EOF
+          # makepkg (pacman >= 7) recusa rodar como root: usa um usuário sem privilégios.
+          useradd -m -s /bin/bash builder
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          su builder -c "cd '$PWD' && makepkg --noconfirm --nocheck"
+          pkg=$(find . -maxdepth 1 -name 'nexora-*.pkg.tar.zst' -print -quit)
+          [ -n "$pkg" ] || { echo "makepkg não gerou .pkg.tar.zst" >&2; exit 1; }
+          cp "$pkg" "$GITHUB_WORKSPACE/out/"
+          (cd "$GITHUB_WORKSPACE/out" && sha256sum "$(basename "$pkg")" > SHA256SUMS-arch.txt)
+          cat "$GITHUB_WORKSPACE/out/SHA256SUMS-arch.txt"
+
+      - name: Upload Arch package (workflow)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-arch-${{ needs.build.outputs.tag }}
+          path: |
+            out/*.pkg.tar.zst
+            out/SHA256SUMS-arch.txt
+          if-no-files-found: error
+
+      - name: Wait for release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ needs.build.outputs.tag }}"
+          for _ in $(seq 1 30); do
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Release $tag encontrada."
+              exit 0
+            fi
+            echo "Aguardando a release $tag..."
+            sleep 10
+          done
+          echo "Release $tag não encontrada." >&2
+          exit 1
+
+      - name: Attach Arch package to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ needs.build.outputs.tag }}"
+          gh release upload "$tag" out/*.pkg.tar.zst out/SHA256SUMS-arch.txt --clobber
+          # Atualiza SHA256SUMS-linux.txt para incluir também o pacote Arch.
+          gh release download "$tag" --pattern 'SHA256SUMS-linux.txt' --dir sums --clobber
+          cat sums/SHA256SUMS-linux.txt out/SHA256SUMS-arch.txt | sort -u > sums/SHA256SUMS-linux-new.txt
+          mv sums/SHA256SUMS-linux-new.txt sums/SHA256SUMS-linux.txt
+          gh release upload "$tag" sums/SHA256SUMS-linux.txt --clobber

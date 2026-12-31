@@ -291,8 +291,12 @@ Copie uma imagem de um navegador, de outro aplicativo ou faça um print e cole d
 conversa com `Ctrl+V`: a imagem é entregue ao campo de mensagem do WhatsApp, Telegram ou
 Discord. No **Linux**, o WebKitGTK (versões anteriores à 2.54.1) não expõe imagens do
 clipboard no evento `paste` da página; o Nexora lê a imagem diretamente do clipboard GTK
-e a entrega ao serviço, sem alterar a colagem de texto. Colar uma imagem na janela principal
-também define a foto de perfil da conta ativa.
+e a entrega ao serviço, sem alterar a colagem de texto (inclusive imagens copiadas do
+gerenciador de arquivos ou `<img>` em HTML). Colar uma imagem na janela principal também define
+a foto de perfil da conta ativa. Em caso de dúvida, os diagnósticos ficam em
+`~/.config/com.nexora.app/logs/nexora.log` (linhas `linux_paste:` / `clipboard_image:`).
+No Arch Linux e derivados, instale o pacote nativo `.pkg.tar.zst` com `pacman -U`; veja
+[`docs/ARCH.md`](ARCH.md).
 
 ### Downloads
 

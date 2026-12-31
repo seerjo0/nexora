@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "linux-clipboard-paste",
+  "description": "Somente no Linux: permite o fallback de colagem de imagem do clipboard GTK na casca e nas origens oficiais de WhatsApp, Telegram e Discord. Não se aplica ao Instagram.",
+  "platforms": ["linux"],
+  "local": true,
+  "windows": ["main", "wa-*", "tg-*", "dc-*"],
+  "remote": {
+    "urls": [
+      "https://web.whatsapp.com/*",
+      "https://web.telegram.org/*",
+      "https://discord.com/*",
+      "https://*.discord.com/*",
+      "https://discordapp.com/*",
+      "https://*.discordapp.com/*"
+    ]
+  },
+  "permissions": ["allow-clipboard-paste"]
+}

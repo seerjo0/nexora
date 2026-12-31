@@ -1,0 +1,24 @@
+# Maintainer: Nexora contributors
+# Modelo de PKGBUILD para Arch Linux e derivados (Manjaro, EndeavourOS, CachyOS...).
+# A release oficial também publica o .pkg.tar.zst pronto; este arquivo permite
+# compilar/empacotar localmente ou publicar no AUR.
+pkgname=nexora
+pkgver=7.0.3
+pkgrel=1
+pkgdesc='Nexora — hub multichat nativo para Linux: WhatsApp, Telegram, Discord e Instagram (Tauri 2 / WebKitGTK)'
+arch=('x86_64')
+url='https://github.com/seerjo0/nexora'
+license=('GPL-3.0-or-later')
+depends=('libayatana-appindicator' 'webkit2gtk-4.1' 'gtk3')
+source=("Nexora_${pkgver}_amd64.deb::https://github.com/seerjo0/nexora/releases/download/v${pkgver}/Nexora_${pkgver}_amd64.deb")
+# Substitua SKIP pelo SHA-256 correspondente em SHA256SUMS-linux.txt ao enviar ao AUR.
+sha256sums=('SKIP')
+
+package() {
+  ar x "$srcdir/Nexora_${pkgver}_amd64.deb"
+  mkdir -p "$pkgdir"
+  bsdtar -xf data.tar.* -C "$pkgdir"
+  if [ -f "$startdir/../../LICENSE" ]; then
+    install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/nexora/LICENSE"
+  fi
+}

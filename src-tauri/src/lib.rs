@@ -4248,6 +4248,14 @@ const LINUX_CLIPBOARD_PASTE_JS: &str = r#"
   window.__nexoraLinuxPaste = true;
   var busy = false;
 
+  function log(msg) {
+    try {
+      if (window.__TAURI_INTERNALS__) {
+        window.__TAURI_INTERNALS__.invoke('nexora_paste_log', { message: String(msg) });
+      }
+    } catch (_) {}
+  }
+
   function pasteTarget() {
     var el = document.activeElement || document.body;
     while (el && el.shadowRoot && el.shadowRoot.activeElement) {
@@ -4256,13 +4264,24 @@ const LINUX_CLIPBOARD_PASTE_JS: &str = r#"
     return el || document.body;
   }
 
-  function dispatchPaste(transfer) {
+  function dispatchPaste(transfer, dataUrl) {
     var ev = new ClipboardEvent('paste', {
       bubbles: true,
       cancelable: true,
       clipboardData: transfer
     });
-    (pasteTarget()).dispatchEvent(ev);
+    var handled = (pasteTarget()).dispatchEvent(ev);
+    log('paste sintético consumido=' + ev.defaultPrevented + ' alvo=' + handled);
+    if (!ev.defaultPrevented && dataUrl) {
+      // Nenhum ouvinte do serviço aceitou o evento sintético: tenta a inserção
+      // direta no editor (contenteditable) como último recurso.
+      try {
+        var el = pasteTarget();
+        if (el.focus) el.focus();
+        document.execCommand('insertImage', false, dataUrl);
+        log('insertImage fallback executado');
+      } catch (_) {}
+    }
   }
 
   document.addEventListener('paste', async function (e) {
@@ -4276,11 +4295,13 @@ const LINUX_CLIPBOARD_PASTE_JS: &str = r#"
     // Colagem de texto comum: deixa o navegador/serviço tratar normalmente.
     if (types.indexOf('text/plain') !== -1) return;
 
+    log('paste sem imagem: types=[' + types.join(',') + ']');
     e.preventDefault();
     busy = true;
     try {
       var data = await window.__TAURI_INTERNALS__.invoke('read_clipboard_image');
       if (typeof data === 'string' && data.indexOf('data:image/') === 0) {
+        log('imagem do clipboard recebida: ' + data.length + ' chars');
         var comma = data.indexOf(',');
         var mime = (data.slice(5, comma).match(/^image\/[a-z0-9.+-]+/i) || ['image/png'])[0];
         var bin = atob(data.slice(comma + 1));
@@ -4289,16 +4310,19 @@ const LINUX_CLIPBOARD_PASTE_JS: &str = r#"
         var file = new File([bytes], 'image.png', { type: mime });
         var transfer = new DataTransfer();
         transfer.items.add(file);
-        dispatchPaste(transfer);
+        dispatchPaste(transfer, data);
       } else if (dt && types.length) {
         // Clipboard sem imagem: preserva o conteúdo original (ex.: HTML sem <img>).
         var fallback = new DataTransfer();
         for (var k = 0; k < types.length; k++) {
           try { fallback.setData(types[k], dt.getData(types[k])); } catch (_) {}
         }
-        dispatchPaste(fallback);
+        dispatchPaste(fallback, null);
+      } else {
+        log('clipboard GTK sem imagem');
       }
     } catch (err) {
+      log('erro no fallback: ' + err);
       console.warn('[nexora] fallback de imagem do clipboard:', err);
     } finally {
       busy = false;
@@ -5324,6 +5348,15 @@ fn reorder_accounts(
     Ok(snapshot)
 }
 
+/// Registra diagnóstico do fallback de colagem do clipboard no Linux em
+/// `%APPDATA%/com.nexora.app/logs/nexora.log` (no Linux, `~/.config/com.nexora.app/logs`).
+#[tauri::command]
+fn nexora_paste_log(app: AppHandle, message: String) -> Result<(), String> {
+    let clean: String = message.chars().take(400).collect();
+    log_line(&app, &format!("linux_paste: {clean}"));
+    Ok(())
+}
+
 /// Lê uma imagem do clipboard do sistema (Linux/GTK) como data URL PNG.
 ///
 /// Necessário porque o WebKitGTK < 2.54.1 omite imagens do `clipboardData` no
@@ -5331,28 +5364,113 @@ fn reorder_accounts(
 /// e "Copiar imagem" de navegador chega só com `text/html`. Nos demais sistemas
 /// o próprio motor entrega o arquivo no paste, então retornamos `None`.
 #[tauri::command]
-async fn read_clipboard_image() -> Result<Option<String>, String> {
+async fn read_clipboard_image(app: AppHandle) -> Result<Option<String>, String> {
     #[cfg(target_os = "linux")]
     {
         use base64::{engine::general_purpose::STANDARD, Engine as _};
+        use gtk::gdk::Atom;
+        use gtk::gdk_pixbuf::Pixbuf;
         use std::time::Duration;
+        use url::Url;
+
+        fn png_data_url(p: &Pixbuf) -> Option<(usize, String)> {
+            let bytes = p.save_to_bufferv("png", &[]).ok()?;
+            let len = bytes.len();
+            Some((
+                len,
+                format!("data:image/png;base64,{}", STANDARD.encode(bytes)),
+            ))
+        }
 
         let (tx, rx) = std::sync::mpsc::channel();
-        // GtkClipboard exige a main thread do GTK; `request_image` responde de
+        // GtkClipboard exige a main thread do GTK; as requisições respondem de
         // forma assíncrona, sem bloquear o loop de eventos nem o clipboard owner.
+        // Ordem de tentativas: imagem binária (screenshots, GIMP, navegadores),
+        // arquivo de imagem copiado no gerenciador (`text/uri-list`) e, por fim,
+        // `<img src="data:image/...">` em HTML (alguns navegadores só expõem HTML).
         gtk::glib::idle_add_once(move || {
-            let clipboard = gtk::Clipboard::get(&gtk::gdk::Atom::intern("CLIPBOARD"));
-            clipboard.request_image(move |_, pixbuf| {
-                let data = pixbuf
-                    .and_then(|p| p.save_to_bufferv("png", &[]).ok())
-                    .map(|bytes| format!("data:image/png;base64,{}", STANDARD.encode(bytes)));
-                let _ = tx.send(data);
+            let clipboard = gtk::Clipboard::get(&Atom::intern("CLIPBOARD"));
+            let cb_image = clipboard.clone();
+            cb_image.request_image(move |_, pixbuf| {
+                if let Some(data) = pixbuf.and_then(png_data_url) {
+                    let _ = tx.send(Some(data));
+                    return;
+                }
+                let tx_uri = tx.clone();
+                let cb_uri = clipboard.clone();
+                let cb_uri_inner = clipboard.clone();
+                cb_uri.request_contents(&Atom::intern("text/uri-list"), move |_, sel| {
+                    let uri = String::from_utf8_lossy(&sel.data()).into_owned();
+                    // `text/uri-list` pode vir com várias linhas e comentários `#`.
+                    let first = uri
+                        .lines()
+                        .map(str::trim)
+                        .find(|l| !l.is_empty() && !l.starts_with('#'))
+                        .unwrap_or("");
+                    if let Ok(url) = Url::parse(first) {
+                        if url.scheme() == "file" {
+                            if let Ok(path) = url.to_file_path() {
+                                if let Ok(p) = Pixbuf::from_file(&path) {
+                                    if let Some(data) = png_data_url(&p) {
+                                        let _ = tx_uri.send(Some(data));
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let tx_html = tx_uri.clone();
+                    let cb_html = cb_uri_inner.clone();
+                    cb_html.request_contents(&Atom::intern("text/html"), move |_, sel| {
+                        let html_data = sel.data();
+                        let html = String::from_utf8_lossy(&html_data);
+                        // Aceita apenas data URL de imagem embutida no HTML;
+                        // texto/HTML comum não é convertido em imagem.
+                        let out = html.split("data:image/").nth(1).and_then(|rest| {
+                            let comma = rest.find(',')?;
+                            let mime = rest[..comma]
+                                .chars()
+                                .take_while(|c| {
+                                    c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '+' | '-')
+                                })
+                                .collect::<String>();
+                            let end = rest[comma + 1..]
+                                .find(|c: char| {
+                                    !(c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '=')
+                                })
+                                .map(|i| comma + 1 + i)
+                                .unwrap_or(rest.len());
+                            if !mime.starts_with("image/") || end <= comma + 1 {
+                                return None;
+                            }
+                            Some((
+                                end - comma - 1,
+                                format!("data:image/{mime},{}", &rest[comma + 1..end]),
+                            ))
+                        });
+                        let _ = tx_html.send(out);
+                    });
+                });
             });
         });
-        Ok(rx.recv_timeout(Duration::from_secs(3)).ok().flatten())
+        match rx.recv_timeout(Duration::from_secs(3)) {
+            Ok(Some((len, data))) => {
+                log_line(&app, &format!("clipboard_image: PNG {len} bytes"));
+                Ok(Some(data))
+            }
+            Ok(None) => {
+                log_line(&app, "clipboard_image: nenhuma imagem no clipboard GTK");
+                Ok(None)
+            }
+            Err(_) => {
+                log_line(&app, "clipboard_image: timeout consultando clipboard GTK");
+                Ok(None)
+            }
+        }
     }
     #[cfg(not(target_os = "linux"))]
     {
+        let _ = app;
         Ok(None)
     }
 }
@@ -7305,6 +7423,7 @@ pub fn run() {
             set_account_color,
             set_account_avatar,
             read_clipboard_image,
+            nexora_paste_log,
             capture_account_avatar,
             set_account_notifications,
             set_account_enabled,
