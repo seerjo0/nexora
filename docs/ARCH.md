@@ -1,10 +1,11 @@
 # Nexora no Arch Linux e derivados
 
-A partir da **v7.0.3**, cada release publica pacotes nativos para:
+A partir da **v7.0.4**, cada release publica pacotes nativos para:
 
 | Formato | Arquivo | Como instalar |
 | --- | --- | --- |
 | **Arch Linux / derivados (nativo)** | `nexora-<versão>-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./nexora-<versão>-1-x86_64.pkg.tar.zst` |
+| **AppImage (distros com FUSE 2)** | `Nexora_<versão>-x86_64.AppImage` | `chmod +x ./Nexora_<versão>-x86_64.AppImage && ./Nexora_<versão>-x86_64.AppImage` |
 | Debian / Ubuntu / Mint | `Nexora_<versão>_amd64.deb` | `sudo apt install ./Nexora_<versão>_amd64.deb` |
 | Fedora / RHEL / openSUSE | `Nexora-<versão>-1.x86_64.rpm` | `sudo dnf install ./Nexora-<versão>-1.x86_64.rpm` |
 
@@ -28,6 +29,14 @@ sudo pacman -U ./nexora-7.0.4-1-x86_64.pkg.tar.zst
 
 Dependências de runtime declaradas no pacote: `webkit2gtk-4.1`, `gtk3` e
 `libayatana-appindicator`. Não é necessário `.deb`, `debtap` nem conversão manual.
+
+## AppImage
+
+O `.AppImage` é gerado a partir do mesmo `.deb` oficial (AppDir com `AppRun`,
+`.desktop` e ícone) e não exige instalação nem `sudo`. Ainda precisa das bibliotecas
+de runtime do sistema (`webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`) e de
+FUSE 2 para execução direta; sem FUSE, use `--appimage-extract` e rode
+`./squashfs-root/AppRun`.
 
 ## Compilar/empacotar com PKGBUILD (ou publicar no AUR)
 

@@ -1,6 +1,6 @@
 name: Release (Linux)
 
-# Gera os pacotes .deb, .rpm e .pkg.tar.zst (Arch Linux / derivados) e anexa à release já existente.
+# Gera os pacotes .deb, .rpm, .pkg.tar.zst (Arch Linux / derivados) e .AppImage e anexa à release já existente.
 #
 # Formas de disparar:
 #   • Automaticamente como job do workflow `Release` (workflow_call), após a
@@ -198,7 +198,7 @@ jobs:
       image: archlinux:base-devel
     steps:
       - name: Install build tools
-        run: pacman -Syu --noconfirm --needed binutils libarchive curl fakeroot sudo git github-cli
+        run: pacman -Syu --noconfirm --needed binutils libarchive curl fakeroot sudo git jq
 
       - name: Checkout tag
         uses: actions/checkout@v4
@@ -277,8 +277,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${{ needs.build.outputs.tag }}"
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/$tag"
           for _ in $(seq 1 30); do
-            if gh release view "$tag" >/dev/null 2>&1; then
+            if curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api" -o /dev/null; then
               echo "Release $tag encontrada."
               exit 0
             fi
@@ -293,10 +294,143 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           tag="${{ needs.build.outputs.tag }}"
-          gh release upload "$tag" out/*.pkg.tar.zst out/SHA256SUMS-arch.txt --clobber
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          id=$(curl -fsSL "${auth[@]}" "$api/releases/tags/$tag" | jq -r '.id')
+          [ -n "$id" ] && [ "$id" != "null" ] || { echo "Release $tag não encontrada." >&2; exit 1; }
+          upload() {
+            local file="$1" name="${2:-$(basename "$1")}" existing
+            existing=$(curl -fsSL "${auth[@]}" "$api/releases/$id/assets" \
+              | jq -r --arg n "$name" '.[] | select(.name == $n) | .id' | head -n1)
+            [ -z "$existing" ] || curl -fsSL -X DELETE "${auth[@]}" "$api/releases/assets/$existing" >/dev/null
+            curl -fsSL -X POST "${auth[@]}" -H "Content-Type: application/octet-stream" \
+              --data-binary "@$file" "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/$id/assets?name=$name" >/dev/null
+            echo "Anexado: $name"
+          }
+          upload out/nexora-*.pkg.tar.zst
+          upload out/SHA256SUMS-arch.txt
           # Atualiza SHA256SUMS-linux.txt para incluir também o pacote Arch.
-          gh release download "$tag" --pattern 'SHA256SUMS-linux.txt' --dir sums --clobber
+          mkdir -p sums
+          curl -fsSL "${auth[@]}" -o sums/SHA256SUMS-linux.txt \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/SHA256SUMS-linux.txt"
           cat sums/SHA256SUMS-linux.txt out/SHA256SUMS-arch.txt | sort -u > sums/SHA256SUMS-linux-new.txt
-          mv sums/SHA256SUMS-linux-new.txt sums/SHA256SUMS-linux.txt
-          gh release upload "$tag" sums/SHA256SUMS-linux.txt --clobber
+          upload sums/SHA256SUMS-linux-new.txt SHA256SUMS-linux.txt
+
+  appimage:
+    name: Build AppImage (.AppImage)
+    needs: [build, arch]
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    steps:
+      - name: Install build tools
+        run: pacman -Syu --noconfirm --needed binutils libarchive curl fakeroot jq sudo git
+
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.build.outputs.tag }}
+
+      - name: Download .deb artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nexora-linux-${{ needs.build.outputs.tag }}
+          path: pkg-in
+
+      - name: Repack as AppImage
+        shell: bash
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          ver="$VERSION"
+          deb=$(find pkg-in -name "Nexora_${ver}_amd64.deb" -print -quit)
+          [ -n "$deb" ] || { echo "Pacote .deb da versão $ver não encontrado." >&2; exit 1; }
+
+          # appimagetool é distribuído como AppImage: extraímos o runtime para
+          # não depender de FUSE dentro do container do CI; o runtime type2 e o
+          # mksquashfs já vêm embutidos na ferramenta.
+          curl -fsSL -o appimagetool.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool.AppImage
+          ./appimagetool.AppImage --appimage-extract >/dev/null
+          curl -fsSL -o runtime-x86_64 \
+            https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+
+          mkdir -p deb-extract AppDir out
+          (cd deb-extract && ar x "../$deb" && bsdtar -xf data.tar.* -C ../AppDir)
+          cp AppDir/usr/share/applications/Nexora.desktop AppDir/Nexora.desktop
+          sed -i 's/^Exec=.*/Exec=AppRun/' AppDir/Nexora.desktop
+          cp AppDir/usr/share/icons/hicolor/256x256@2/apps/nexora.png AppDir/nexora.png
+          cp AppDir/nexora.png AppDir/.DirIcon
+          cat > AppDir/AppRun <<'EOF'
+          #!/bin/bash
+          HERE="$(dirname "$(readlink -f "$0")")"
+          export LD_LIBRARY_PATH="$HERE/usr/lib:${LD_LIBRARY_PATH:-}"
+          export GST_PLUGIN_PATH="$HERE/usr/lib/Nexora/gstreamer-1.0:${GST_PLUGIN_PATH:-}"
+          exec "$HERE/usr/bin/nexora" "$@"
+          EOF
+          chmod +x AppDir/AppRun
+          ARCH=x86_64 ./squashfs-root/AppRun --no-appstream --runtime-file runtime-x86_64 \
+            AppDir "out/Nexora_${ver}-x86_64.AppImage"
+          (cd out && sha256sum "Nexora_${ver}-x86_64.AppImage" > SHA256SUMS-appimage.txt)
+          cat out/SHA256SUMS-appimage.txt
+
+      - name: Upload AppImage (workflow)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-appimage-${{ needs.build.outputs.tag }}
+          path: |
+            out/*.AppImage
+            out/SHA256SUMS-appimage.txt
+          if-no-files-found: error
+
+      - name: Wait for release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ needs.build.outputs.tag }}"
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/$tag"
+          for _ in $(seq 1 30); do
+            if curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api" -o /dev/null; then
+              echo "Release $tag encontrada."
+              exit 0
+            fi
+            echo "Aguardando a release $tag..."
+            sleep 10
+          done
+          echo "Release $tag não encontrada." >&2
+          exit 1
+
+      - name: Attach AppImage to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="${{ needs.build.outputs.tag }}"
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          id=$(curl -fsSL "${auth[@]}" "$api/releases/tags/$tag" | jq -r '.id')
+          [ -n "$id" ] && [ "$id" != "null" ] || { echo "Release $tag não encontrada." >&2; exit 1; }
+          upload() {
+            local file="$1" name="${2:-$(basename "$1")}" existing
+            existing=$(curl -fsSL "${auth[@]}" "$api/releases/$id/assets" \
+              | jq -r --arg n "$name" '.[] | select(.name == $n) | .id' | head -n1)
+            [ -z "$existing" ] || curl -fsSL -X DELETE "${auth[@]}" "$api/releases/assets/$existing" >/dev/null
+            curl -fsSL -X POST "${auth[@]}" -H "Content-Type: application/octet-stream" \
+              --data-binary "@$file" "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/$id/assets?name=$name" >/dev/null
+            echo "Anexado: $name"
+          }
+          upload "out/Nexora_${VERSION}-x86_64.AppImage"
+          upload out/SHA256SUMS-appimage.txt
+          # Atualiza SHA256SUMS-linux.txt para incluir também o AppImage.
+          mkdir -p sums
+          curl -fsSL "${auth[@]}" -o sums/SHA256SUMS-linux.txt \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/SHA256SUMS-linux.txt"
+          cat sums/SHA256SUMS-linux.txt out/SHA256SUMS-appimage.txt | sort -u > sums/SHA256SUMS-linux-new.txt
+          upload sums/SHA256SUMS-linux-new.txt SHA256SUMS-linux.txt
