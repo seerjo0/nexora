@@ -144,7 +144,7 @@ jobs:
           fi
 
       - name: Upload artifacts (workflow)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-linux-${{ steps.tag.outputs.tag }}
           path: |
@@ -264,7 +264,7 @@ jobs:
           cat "$GITHUB_WORKSPACE/out/SHA256SUMS-arch.txt"
 
       - name: Upload Arch package (workflow)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-arch-${{ needs.build.outputs.tag }}
           path: |
@@ -380,7 +380,7 @@ jobs:
           cat out/SHA256SUMS-appimage.txt
 
       - name: Upload AppImage (workflow)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-appimage-${{ needs.build.outputs.tag }}
           path: |
