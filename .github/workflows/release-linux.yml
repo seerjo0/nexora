@@ -253,7 +253,9 @@ jobs:
           useradd -m -s /bin/bash builder
           mkdir -p "$GITHUB_WORKSPACE/out"
           chown -R builder:builder "$GITHUB_WORKSPACE"
-          su builder -c "cd '$PWD' && makepkg --noconfirm --nocheck"
+          # --nodeps: o binário já vem compilado no .deb; só declaramos as
+          # dependências de runtime no .PKGINFO (não instalamos GTK/WebKit no CI).
+          su builder -c "cd '$PWD' && makepkg --noconfirm --nocheck --nodeps"
           pkg=$(find . -maxdepth 1 -name 'nexora-*.pkg.tar.zst' -print -quit)
           [ -n "$pkg" ] || { echo "makepkg não gerou .pkg.tar.zst" >&2; exit 1; }
           cp "$pkg" "$GITHUB_WORKSPACE/out/"
