@@ -239,6 +239,7 @@ jobs:
           url='https://github.com/seerjo0/nexora'
           license=('GPL-3.0-or-later')
           depends=('libayatana-appindicator' 'webkit2gtk-4.1' 'gtk3')
+          options=(!debug)
           source=('${pkgname}')
           sha256sums=('${sum}')
 
