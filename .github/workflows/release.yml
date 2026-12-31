@@ -169,9 +169,10 @@ jobs:
           }
           New-Item -ItemType Directory -Force -Path "updater" | Out-Null
           gh release download $tag -p latest.json --dir updater --clobber
-          $json = Get-Content "updater/latest.json" -Raw | ConvertFrom-Json
-          $json.notes = (Get-Content $notesPath -Raw)
-          $json | ConvertTo-Json -Depth 20 | Out-File "updater/latest.json" -Encoding utf8 -NoNewline
+          $utf8 = [System.Text.UTF8Encoding]::new($false)
+          $json = [System.IO.File]::ReadAllText((Resolve-Path "updater/latest.json").Path, $utf8) | ConvertFrom-Json
+          $json.notes = [System.IO.File]::ReadAllText((Resolve-Path $notesPath).Path, $utf8)
+          [System.IO.File]::WriteAllText((Resolve-Path "updater/latest.json").Path, ($json | ConvertTo-Json -Depth 20 -Compress), $utf8)
           gh release upload $tag "updater/latest.json" --clobber
           Write-Host "latest.json atualizado com as notas de $notesPath"
 
