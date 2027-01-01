@@ -1554,6 +1554,14 @@ fn create_or_focus_account_window(app: &AppHandle, account: &Account) -> tauri::
             builder = builder.initialization_script(LINUX_CLIPBOARD_PASTE_JS);
         }
     }
+    // Linux: sem o plugin `autoaudiosink`, qualquer mídia aborta o WebKitWebProcess.
+    // Aplica a todas as contas (inclusive Instagram), antes do carregamento da página.
+    #[cfg(target_os = "linux")]
+    {
+        if !linux_gst_audio_ok() {
+            builder = builder.initialization_script(LINUX_NO_GST_AUDIO_SINK_JS);
+        }
+    }
     let mut builder = builder
         // **arrastar-e-soltar arquivos no WhatsApp**: o Tauri por padrão instala um handler
         // OLE que CONSOME o drag-drop e impede o HTML5 nativo do WebView2. Desativar →
@@ -4331,6 +4339,86 @@ const LINUX_CLIPBOARD_PASTE_JS: &str = r#"
 })();
 "#;
 
+/// Campo `autoaudiosink` do GStreamer disponível no sistema (Linux).
+///
+/// No Linux, `WebCore::MediaPlayerPrivateGStreamer::createAudioSink()` chama
+/// `abort()` (WTFCrash) quando um `<audio>`/`<video>` dispara o carregamento de
+/// mídia e o elemento `autoaudiosink` (plugin `autodetect`, `gst-plugins-good`)
+/// não está instalado. Isso derruba o `WebKitWebProcess` da conta, deixa a
+/// webview presa no splash/carregamento e só recupera reiniciando o Nexora.
+#[cfg(target_os = "linux")]
+static LINUX_GST_AUDIO_OK: OnceLock<bool> = OnceLock::new();
+
+#[cfg(target_os = "linux")]
+fn linux_gst_audio_ok() -> bool {
+    *LINUX_GST_AUDIO_OK.get_or_init(|| {
+        if let Ok(status) = std::process::Command::new("gst-inspect-1.0")
+            .arg("autoaudiosink")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+        {
+            if status.success() {
+                return true;
+            }
+        }
+        // Sem `gst-inspect-1.0` (ou sem resultado): procura o .so do plugin.
+        let mut dirs: Vec<PathBuf> = Vec::new();
+        if let Ok(extra) = std::env::var("GST_PLUGIN_PATH") {
+            dirs.extend(std::env::split_paths(&extra));
+        }
+        for base in [
+            "/usr/lib/gstreamer-1.0",
+            "/usr/lib64/gstreamer-1.0",
+            "/usr/lib/x86_64-linux-gnu/gstreamer-1.0",
+            "/usr/lib/aarch64-linux-gnu/gstreamer-1.0",
+        ] {
+            dirs.push(PathBuf::from(base));
+        }
+        dirs.iter().any(|dir| {
+            ["libgstautodetect.so", "libgstautoaudiosink.so"]
+                .iter()
+                .any(|so| dir.join(so).is_file())
+        })
+    })
+}
+
+/// Última linha de defesa para sistemas Linux sem `gst-plugins-good`: impede que
+/// `<audio>`/`<video>` carreguem mídia e abortem o WebKitWebProcess. Só é
+/// injetado quando `autoaudiosink` está ausente; com o plugin instalado, o áudio
+/// e o vídeo dos serviços continuam funcionando normalmente.
+#[cfg(target_os = "linux")]
+const LINUX_NO_GST_AUDIO_SINK_JS: &str = r#"
+(function () {
+  if (window.__nexoraNoGstAudioSink) return;
+  window.__nexoraNoGstAudioSink = true;
+  var P = HTMLMediaElement.prototype;
+  var src = Object.getOwnPropertyDescriptor(P, 'src');
+  if (src && src.set) {
+    Object.defineProperty(P, 'src', {
+      configurable: true,
+      enumerable: src.enumerable,
+      get: src.get,
+      set: function () {}
+    });
+  }
+  P.setAttribute = function (name) {
+    if (String(name).toLowerCase() === 'src') return;
+    return Element.prototype.setAttribute.apply(this, arguments);
+  };
+  ['appendChild', 'insertBefore', 'replaceChild'].forEach(function (fn) {
+    var orig = Node.prototype[fn];
+    P[fn] = function (node) {
+      if (node && node.nodeType === 1 && node.tagName === 'SOURCE') return node;
+      return orig.apply(this, arguments);
+    };
+  });
+  P.load = function () {};
+  P.play = function () { return Promise.resolve(); };
+  P.pause = function () {};
+})();
+"#;
+
 /// Shim de notificação do Discord: intercepta a Notification API da página antes
 /// dos scripts do Discord e envia o payload pelo título (marcador DI). Mesmo
 /// padrão do shim do WhatsApp/Telegram, sem depender de seletores DOM instáveis.
@@ -7035,6 +7123,16 @@ pub fn run() {
                 &app_handle,
                 &format!("setup start v{} (tauri), accounts dir={}", APP_VERSION, accounts_file(&app_handle).display()),
             );
+            // Diagnóstico do GStreamer no Linux (ver `linux_gst_audio_ok`).
+            #[cfg(target_os = "linux")]
+            {
+                if !linux_gst_audio_ok() {
+                    log_line(
+                        &app_handle,
+                        "AVISO Linux: GStreamer 'autoaudiosink' ausente (instale gst-plugins-good); mídia de <audio>/<video> desativada para evitar abort do WebKitWebProcess",
+                    );
+                }
+            }
 
             // AppUserModelID nativo (Windows) — Tauri usa `identifier`, reforçamos.
             #[cfg(windows)]

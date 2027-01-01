@@ -24,19 +24,21 @@ usam o mesmo formato.
 sha256sum -c --ignore-missing SHA256SUMS-linux.txt
 
 # 3. Instale (o pacman instala as dependências automaticamente):
-sudo pacman -U ./nexora-7.0.4-1-x86_64.pkg.tar.zst
+sudo pacman -U ./nexora-7.0.5-1-x86_64.pkg.tar.zst
 ```
 
-Dependências de runtime declaradas no pacote: `webkit2gtk-4.1`, `gtk3` e
-`libayatana-appindicator`. Não é necessário `.deb`, `debtap` nem conversão manual.
+Dependências de runtime declaradas no pacote: `webkit2gtk-4.1`, `gtk3`,
+`libayatana-appindicator` e `gst-plugins-good` (elemento `autoaudiosink`, exigido
+pelo WebKitGTK para áudio/vídeo nos serviços). Não é necessário `.deb`, `debtap`
+nem conversão manual.
 
 ## AppImage
 
 O `.AppImage` é gerado a partir do mesmo `.deb` oficial (AppDir com `AppRun`,
 `.desktop` e ícone) e não exige instalação nem `sudo`. Ainda precisa das bibliotecas
-de runtime do sistema (`webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`) e de
-FUSE 2 para execução direta; sem FUSE, use `--appimage-extract` e rode
-`./squashfs-root/AppRun`.
+de runtime do sistema (`webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`,
+`gst-plugins-good`) e de FUSE 2 para execução direta; sem FUSE, use
+`--appimage-extract` e rode `./squashfs-root/AppRun`.
 
 ## Compilar/empacotar com PKGBUILD (ou publicar no AUR)
 

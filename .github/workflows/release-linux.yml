@@ -98,6 +98,7 @@ jobs:
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
+            gstreamer1.0-plugins-good \
             patchelf \
             rpm
 
@@ -238,7 +239,9 @@ jobs:
           arch=('x86_64')
           url='https://github.com/seerjo0/nexora'
           license=('GPL-3.0-or-later')
-          depends=('libayatana-appindicator' 'webkit2gtk-4.1' 'gtk3')
+          # gst-plugins-good fornece o elemento `autoaudiosink`/`scaletempo`: sem ele,
+          # o WebKitGTK aborta o WebProcess ao carregar <audio>/<video> nos serviços.
+          depends=('libayatana-appindicator' 'webkit2gtk-4.1' 'gtk3' 'gst-plugins-good')
           options=(!debug)
           source=('${pkgname}')
           sha256sums=('${sum}')

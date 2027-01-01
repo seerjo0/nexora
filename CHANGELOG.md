@@ -6,6 +6,26 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### [7.0.5] — 01/01/2027
+
+#### Corrigido
+
+- **Linux — sessão do perfil congela no splash/carregamento e só volta ao reiniciar:**
+  `coredumpctl` e a stack symbolicada identificaram `SIGABRT` recorrente em
+  `WebKitWebProcess` dentro de `WebCore::MediaPlayerPrivateGStreamer::createAudioSink()`,
+  disparado por `HTMLMediaElement::loadResource()` quando um `<audio>`/`<video>` do
+  WhatsApp/Telegram inicia mídia sem o plugin GStreamer `autoaudiosink`
+  (`gst-plugins-good`) instalado. O `WebKitWebProcess` da conta abortava e deixava a
+  webview presa no último quadro. Agora o Nexora detecta `autoaudiosink` no startup,
+  registra aviso acionável em `nexora.log` e, quando o plugin falta, injeta um guard
+  que bloqueia o carregamento de mídia em vez de derrubar o processo; com o plugin
+  presente, áudio e vídeo seguem normais.
+- **Dependências de empacotamento Linux:** `gst-plugins-good` declarado em
+  `packaging/arch/PKGBUILD`, no PKGBUILD gerado pelo CI para `.pkg.tar.zst` e em
+  `bundle.linux.deb.depends`/`bundle.linux.rpm.depends` (`gstreamer1.0-plugins-good`)
+  para `.deb`/`.rpm`. O AppImage passa a exigir `gst-plugins-good` no sistema (documentado
+  no README e em `docs/ARCH.md`).
+
 ### [7.0.4] — 31/12/2026
 
 #### Corrigido

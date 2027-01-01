@@ -191,8 +191,13 @@ ZIP** nos assets de release.
 **Linux**
 - **x86_64 com glibc 2.35+** (Ubuntu 22.04+, Debian 12+, Fedora 36+, Linux Mint 21+ e
   derivados).
-- **WebKitGTK 4.1**, **GTK 3** e **AppIndicator** — o `.deb`/`.rpm` declara e instala as
-  dependências pelo gerenciador de pacotes.
+- **WebKitGTK 4.1**, **GTK 3**, **AppIndicator** e **GStreamer plugins Good**
+  (`gst-plugins-good` no Arch/Fedora, `gstreamer1.0-plugins-good` no Debian/Ubuntu) —
+  o `.deb`/`.rpm` declara e instala as dependências pelo gerenciador de pacotes. Sem
+  `gst-plugins-good` (elemento `autoaudiosink`), o WebKitGTK aborta o processo da
+  webview ao reproduzir áudio/vídeo; o Nexora detecta a falta do plugin e desativa a
+  mídia para não congelar a sessão, mas instale o pacote para ter som/vídeo completos.
+  O **AppImage** usa os plugins GStreamer do sistema, portanto também exige o pacote.
 - Sem Python, Java ou runtime adicional.
 
 ### Windows (instalador recomendado)
@@ -314,7 +319,7 @@ preservar as sessões; para remover tudo, desinstale e apague essas duas pastas.
 “Desenvolvimento para desktop com C++” e **WebView2**.
 
 **Linux:** **Rust**, **Node.js 18+**, `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`,
-`libayatana-appindicator3-dev`, `librsvg2-dev` e `build-essential`.
+`libayatana-appindicator3-dev`, `librsvg2-dev`, `gst-plugins-good` e `build-essential`.
 
 ```powershell
 git clone https://github.com/seerjo0/Nexora.git
