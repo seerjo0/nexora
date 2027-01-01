@@ -3701,11 +3701,12 @@ const WA_AVATAR_CAPTURE_JS: &str = r#"
       var h = img.naturalHeight || img.height || 0;
       if (!w || !h) return '';
       var s = Math.min(w, h);
-      // O título da página é truncado em 4096 caracteres pelo WebView2. O payload
-      // é base64, então precisamos de uma imagem pequena: WebP em 128px e, se
-      // necessário, reduzindo tamanho/qualidade até caber com folga.
-      var sizes = [128, 112, 96, 80];
-      var quals = [0.8, 0.66, 0.52, 0.4];
+      // O título da página é truncado pelo WebView2 (Windows, ~4096 chars) e
+      // pelo WebKitGTK (Linux, limite menor/imprevisível). O payload é base64,
+      // então precisamos de uma imagem bem pequena: WebP em 80px e, se necessário,
+      // reduzindo tamanho/qualidade até caber com folga de segurança.
+      var sizes = [80, 72, 64, 56];
+      var quals = [0.7, 0.55, 0.42, 0.3];
       var last = '';
       var c = document.createElement('canvas');
       var ctx = c.getContext('2d');
@@ -3724,10 +3725,10 @@ const WA_AVATAR_CAPTURE_JS: &str = r#"
           }
           if (!d) return '';
           last = d;
-          if (d.length <= 2900) return d;
+          if (d.length <= 2400) return d;
         }
       }
-      return last.length <= 2900 ? last : '';
+      return last.length <= 2400 ? last : '';
     } catch (e) { return ''; }
   }
   function viaBlob(src, done) {
@@ -4665,7 +4666,15 @@ fn handle_captured_avatar(app: &AppHandle, id: &str, data: &str, service: Servic
         } else {
             "avatar do servico nao encontrado"
         };
-        log_line(app, &format!("{reason} conta={id}"));
+        log_line(
+            app,
+            &format!(
+                "{reason} conta={id} service={} len={} head={:?}",
+                service.display_name(),
+                data.len(),
+                &data[..data.len().min(120)]
+            ),
+        );
         let _ = app.emit("avatar-capture-failed", ());
     }
 }
