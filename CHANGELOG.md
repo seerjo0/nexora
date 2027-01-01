@@ -6,6 +6,24 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### [7.0.7] — 01/01/2027
+
+#### Adicionado
+
+- **Linux — auto-update (OTA) de .deb/.rpm:** o `latest.json` publicado nas
+  releases agora inclui entradas `linux-x86_64-deb`, `linux-x86_64-rpm`,
+  `linux-x86_64-arch` e `linux-x86_64-appimage`. No Linux, o comando
+  `install_update` lê o `latest.json`, detecta o gerenciador de pacotes
+  (dpkg/rpm/pacman), baixa o pacote correspondente com `curl`, instala com
+  `pkexec` e reinicia o app automaticamente. Não é mais necessário abrir o
+  navegador e baixar manualmente.
+
+#### Corrigido
+
+- **Linux — dependência `gst-plugins-good` declarada nos pacotes:** já estava em
+  `packaging/arch/PKGBUILD` e no `bundle.linux.deb.depends`/`bundle.linux.rpm.depends`;
+  agora também no workflow de CI para build dos pacotes.
+
 ### [7.0.6] — 01/01/2027
 
 #### Corrigido

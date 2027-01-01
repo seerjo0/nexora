@@ -5089,18 +5089,140 @@ async fn check_update(app: AppHandle) -> Result<UpdateInfo, String> {
 /// executado pelo plugin; ao terminar, o app reinicia. No Linux não há suporte
 /// à instalação automática de .deb/.rpm pelo plugin, então abre a página de
 /// releases para o usuário baixar manualmente.
+/// Baixa a atualização assinada e a instala. No Windows (NSIS) o instalador é
+/// executado pelo plugin; ao terminar, o app reinicia. No Linux, lê o
+/// `latest.json` do GitHub Releases, extrai a URL do .deb (Debian/Ubuntu) ou
+/// .rpm (Fedora/RHEL) apropriado para a distro, baixa com `curl`, instala com
+/// privilégios elevados via `pkexec` e reinicia o app.
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
-        let _ = app.shell().open(
-            "https://github.com/seerjo0/nexora/releases/latest".to_string(),
-            None,
+        use serde::Deserialize;
+
+        #[derive(Deserialize)]
+        struct LatestJson {
+            version: String,
+            platforms: serde_json::Map<String, serde_json::Value>,
+        }
+
+        let current = app.package_info().version.to_string();
+        let latest_url = "https://github.com/seerjo0/nexora/releases/latest/download/latest.json";
+
+        // Lê o latest.json diretamente via HTTP (sem validação de minisign no Linux).
+        let tmp_dir = std::env::temp_dir();
+        let latest_path = tmp_dir.join("nexora-latest.json");
+        let status = std::process::Command::new("curl")
+            .args(["-L", "--fail", "--silent", "--show-error", "--output"])
+            .arg(&latest_path)
+            .arg(latest_url)
+            .status()
+            .map_err(|e| format!("não foi possível executar curl: {e}"))?;
+        if !status.success() {
+            return Err("falha ao baixar latest.json (HTTP status não-sucesso).".into());
+        }
+        let latest_text = std::fs::read_to_string(&latest_path)
+            .map_err(|e| format!("não foi possível ler latest.json: {e}"))?;
+        let _ = std::fs::remove_file(&latest_path);
+        let latest: LatestJson = serde_json::from_str(&latest_text)
+            .map_err(|e| format!("não foi possível interpretar latest.json: {e}"))?;
+
+        if latest.version == current {
+            return Err("Nenhuma atualização disponível.".into());
+        }
+
+        log_line(
+            &app,
+            &format!(
+                "atualização disponível no Linux: {} -> {}",
+                current, latest.version
+            ),
         );
-        return Err(
-            "No Linux, atualize baixando o .deb/.rpm na página de releases (aberta no navegador)."
-                .into(),
+
+        // Detecta o gerenciador de pacotes e escolhe o asset Linux correspondente.
+        let (pkg_key, pkg_name, install_cmd) =
+            if std::process::Command::new("dpkg")
+                .arg("--version")
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false)
+            {
+                ("linux-x86_64-deb", format!("Nexora_{}_amd64.deb", latest.version), "pkexec dpkg -i")
+            } else if std::process::Command::new("rpm")
+                .arg("--version")
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false)
+            {
+                ("linux-x86_64-rpm", format!("Nexora-{}-1.x86_64.rpm", latest.version), "pkexec rpm -i")
+            } else if std::process::Command::new("pacman")
+                .arg("--version")
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false)
+            {
+                ("linux-x86_64-arch", format!("nexora-{}-1-x86_64.pkg.tar.zst", latest.version), "pkexec pacman -U --noconfirm")
+            } else {
+                return Err(
+                    "Nenhum gerenciador de pacotes (dpkg/rpm/pacman) encontrado no sistema."
+                        .into(),
+                );
+            };
+
+        let Some(platform) = latest.platforms.get(pkg_key) else {
+            return Err(format!(
+                "Nenhum asset Linux para '{}' publicado nesta release. Atualize manualmente na página de releases.",
+                pkg_key
+            ));
+        };
+
+        let url = platform
+            .get("url")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| format!("Asset '{}' sem URL no latest.json", pkg_key))?;
+
+        let pkg_path = tmp_dir.join(&pkg_name);
+
+        log_line(&app, &format!("baixando atualização Linux: {}", url));
+
+        // Baixa o pacote com curl (presente em praticamente toda distro Linux).
+        let status = std::process::Command::new("curl")
+            .args(["-L", "--fail", "--silent", "--show-error", "--output"])
+            .arg(&pkg_path)
+            .arg(url)
+            .status()
+            .map_err(|e| format!("não foi possível executar curl: {e}"))?;
+        if !status.success() {
+            return Err("falha ao baixar o pacote (HTTP status não-sucesso).".into());
+        }
+
+        let size = std::fs::metadata(&pkg_path)
+            .map(|m| m.len())
+            .unwrap_or(0);
+        log_line(
+            &app,
+            &format!("pacote baixado: {} ({} bytes)", pkg_name, size),
         );
+
+        // Instala com privilégios elevados via pkexec.
+        let parts: Vec<&str> = install_cmd.split_whitespace().collect();
+        let status = std::process::Command::new(parts[0])
+            .args(&parts[1..])
+            .arg(&pkg_path)
+            .status()
+            .map_err(|e| format!("não foi possível executar {}: {e}", install_cmd))?;
+        if !status.success() {
+            return Err(format!(
+                "falha ao instalar o pacote {} (código de saída não-zero)",
+                pkg_name
+            ));
+        }
+
+        // Remove o pacote baixado e reinicia o app.
+        let _ = std::fs::remove_file(&pkg_path);
+        log_line(&app, "atualização Linux instalada; reiniciando");
+        app.restart();
+        Ok(())
     }
     #[cfg(not(target_os = "linux"))]
     {
