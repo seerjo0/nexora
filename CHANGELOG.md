@@ -6,6 +6,18 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### [7.0.6] — 01/01/2027
+
+#### Corrigido
+
+- **WhatsApp — foto do perfil não era capturada ("Não encontrei a foto do perfil"):** o
+  payload base64 da imagem capturada via `document.title` estava sendo truncado pelo
+  WebKitGTK/Linux, deixando a imagem binária incompleta (falta o EOI do JPEG ou IEND
+  do PNG) e a validação rejeitava o data URL. A captura agora gera uma imagem menor
+  (80 px, qualidade reduzida) e limita o payload a ~2400 caracteres, garantindo que
+  caiba no título da página. Adicionado log detalhado de diagnóstico quando a validação
+  falhar.
+
 ### [7.0.5] — 01/01/2027
 
 #### Corrigido
