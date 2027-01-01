@@ -44,7 +44,7 @@ jobs:
           if ($env:TAURI_SIGNING_PRIVATE_KEY -eq '') { throw "Configure o secret TAURI_SIGNING_PRIVATE_KEY para reassinar o latest.json." }
 
       - name: Checkout da tag publicada
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ inputs.tag }}
 
