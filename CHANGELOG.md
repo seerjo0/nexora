@@ -6,6 +6,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### [7.0.8] — 01/01/2027
+
+#### Corrigido
+
+- **Workflow de release Linux:** o passo "Atualiza latest.json com plataformas Linux" falhava porque `GH_TOKEN` não estava exportado para as chamadas da API do GitHub que descobrem os URLs dos assets .deb/.rpm/.AppImage. Adicionado `GH_TOKEN` ao `env` desse passo.
+
 ### [7.0.7] — 01/01/2027
 
 #### Adicionado

@@ -483,6 +483,7 @@ jobs:
       - name: Adiciona entradas Linux ao latest.json
         shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
           VERSION: ${{ steps.tag.outputs.version }}
         run: |
